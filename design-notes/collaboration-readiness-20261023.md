@@ -28,7 +28,7 @@
 | 本地开发服务 | `dev:node -- --port 3180` 启动，浏览器确认阅读台渲染并显示需求入口 |
 | 独立复核 | 检查实际暂存差异、脚本和协作说明；367 组附件的 Git blob 全部相等，两目录属性均为 `-text`，未发现阻断项 |
 
-第二次构建修复了首次干净克隆暴露的 Windows 换行问题，没有放宽哈希校验。
+第二次构建修复了首次干净克隆暴露的 Windows 换行问题，没有放宽哈希校验。 构建图片的[处理清单](collaboration-readiness-20261023/image-cleanup.json)和[最终校验](collaboration-readiness-20261023/image-validation.json)随本记录保存。
 
 ## GitHub 最终克隆验证
 

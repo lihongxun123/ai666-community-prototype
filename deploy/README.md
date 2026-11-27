@@ -2,6 +2,8 @@
 
 # 研究室阿里云部署
 
+2026-11-20 已清理审计包中历次研究站的本地安装包和截图。下文的 `tmp/` 路径记录当时的构建来源。现行构建和部署入口见 [GitHub Actions 说明](GITHUB_ACTIONS.md)。
+
 2026-10-10 已发布至 https://research.yuandaokeji.com/ 。研究室、C 端 PC/移动端与 B 端原型共用此入口；这是研究与原型展示服务，不代表真实业务系统上线。原 Sites 发布保持第 61 版。
 
 ## 当前发布版本（2026-10-10）
@@ -34,7 +36,7 @@
 - 独立站点配置：`/opt/1panel/www/conf.d/research.yuandaokeji.com.conf`。
 - 安装包：`/home/admin/research-20261007-02-node.tar.gz`，188989512 字节。
 - SHA-256：`c81dd6543f3cac5a3a0b92b960d6c07f99e4a07cc038af75fa8fee616fc3271d`，服务器校验通过。
-- 本地对应产物：仓库 `tmp/research-release-20261007/dist/standalone`。源码提交 `5fe8ac1b0aa6a08aed2b35ff1122fdc70de17e0a`，GitHub 标签 `research-20261007-02`。包含当前 C/B 原型及两期需求阅读台；第二期设计进行中。
+- 本地对应产物：审计包中的 `tmp/research-20261007-02-node.tar.gz`，解包后由 `server.js` 启动。源码提交 `5fe8ac1b0aa6a08aed2b35ff1122fdc70de17e0a`，GitHub 标签 `research-20261007-02`。包含当前 C/B 原型及两期需求阅读台；第二期设计进行中。
 - 回退目录：`/opt/research-room/releases/20261007-01`；上一配置保存在 `.env.previous-20261007-02`。
 
 ## 更新与回退
