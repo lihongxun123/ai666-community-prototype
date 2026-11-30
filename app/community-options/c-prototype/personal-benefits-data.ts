@@ -21,7 +21,7 @@ export function personalPointsSample(now=Date.now()){
   const account=pointAccount(now);
   return {...account,rows:account.events.map(event=>({
     id:event.id,title:event.title,date:communityDate(event.at),points:event.delta,
-    status:event.status||(event.delta>=0?'已到账':'已扣除'),target:event.target,
+    status:event.status||(event.delta>=0?'已到账':'已扣除'),source:event.source,target:event.target,
   })),expiries:account.remaining.flatMap(batch=>batch.expires?[{
     id:batch.id,title:batch.title,points:batch.points,expiresAt:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(batch.expires),
   }]:[])};

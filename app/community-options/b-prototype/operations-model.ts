@@ -1,7 +1,7 @@
 import {initialTaxonomyRows} from './taxonomy-adapter';
 import { prototypeStore, shopRecords, checkinRecords } from '../c-prototype/storage';
 import { readEventConfigs, readPublishedEventConfigs, saveEventDraft, publishEventConfig, type EventConfig } from './retained-event-config';
-import { readShopSites, readShopProducts, readStock, readActivitySubmissions } from './operations-data';
+import { defaultActivitySubmission, readShopSites, readShopProducts, readStock, readActivitySubmissions } from './operations-data';
 import { defaultSlots } from '../c-prototype/slots';
 
 export type Bucket = 'circles'|'topics'|'taxonomy'|'features'|'slots'|'events'|'submissions'|'sites'|'products'|'stock'|'redemptions'|'points'|'checkin'|'invite';
@@ -12,18 +12,39 @@ export type OperationsData = { modelBannerMigrated?:boolean; placementsMigrated?
 export const opKey='bp-operations-management-v1';
 const manualGrantKey='white-activity-manual-grants';
 const grantStorage=()=>new URLSearchParams(location.search).get('embed')==='1'?prototypeStore:localStorage;
+export type ActivityGrantReceipt={id:string;createdAt?:number;rows:OpRow[];checked:boolean;retry:OpRow[]};
+const activityGrantReceiptsKey=(code:string)=>'white-activity-grant-receipts:'+code;
+export function readActivityGrantReceipts(code:string):ActivityGrantReceipt[]{
+ if(typeof window==='undefined')return [];
+ try{
+  const storage=grantStorage();
+  const saved=JSON.parse(storage.getItem(activityGrantReceiptsKey(code))||'null');
+  if(Array.isArray(saved))return saved;
+  const previous=storage===localStorage?JSON.parse(sessionStorage.getItem('white-grant-receipt:'+code)||'null'):null;
+  return previous?[previous]:[];
+ }catch{return [];}
+}
+export function saveActivityGrantReceipt(code:string,receipt:ActivityGrantReceipt){
+ const previous=readActivityGrantReceipts(code);
+ const receipts=previous.some(item=>item.id===receipt.id)
+  ? previous.map(item=>item.id===receipt.id?receipt:item)
+  : [receipt,...previous];
+ grantStorage().setItem(activityGrantReceiptsKey(code),JSON.stringify(receipts));
+ return receipts;
+}
 const row=(id:string,name:string,type:string,status='已发布',extra:Partial<OpRow>={}):OpRow=>({id,name,type,status,order:10,...extra});
 export const eventRow=(config:EventConfig):OpRow=>row(config.code,config.name,config.type,config.status,{order:config.sort_order,config,count:config.tasks.length,published:true});
 export function seedOperations():OperationsData {
  const events=readEventConfigs().map(eventRow);
  const imported=readActivitySubmissions().map(s=>row(s.id,s.title,s.kind==='post'?'帖子':'作品','已接受',{activity:s.activityCode,activityName:s.activityName,submittedAt:s.submittedAt,contentStatus:s.contentStatus,eligibility:s.eligibility==='valid'?'通过':'待核验',review:'待评审',reward:s.reward==='success'?'已到账':'待判定',reason:s.reviewReason||'',material:s.body||s.title}));
+ const sample=defaultActivitySubmission;
  return {revision:0,logs:[],rows:{
  circles:[row('ci-image','影像练习圈','圈子','开放',{summary:'照片修复与构图讨论',announcement:'分享过程，也欢迎提出问题。',cover:'restore',pins:['post-1'],postIds:['post-1'],count:24,published:true}),row('ci-visual','视觉创作圈','圈子','关闭',{summary:'产品视觉、光线与配色',announcement:'暂时关闭新发帖，历史内容仍可浏览。',cover:'perfume',pins:[],postIds:[],count:16,published:true})],
  topics:[row('tp-perfume','电商营销','专题','已发布',{summary:'从产品图片到展示短片',cover:'perfume',refs:['work-sea'],published:true}),row('tp-launch','商品上新内容指南','专题','已发布',{summary:'从卖点梳理到商品套图，再到视频表达',cover:'perfume',refs:['app-selling','tutorial-selling','app-suite','tutorial-suite','app-storyboard','tutorial-storyboard'],sections:[{id:'selling',title:'卖点梳理',summary:'把产品特点整理成清晰的表达。',refs:['app-selling','tutorial-selling']},{id:'images',title:'商品套图',summary:'为同一件商品准备一致的展示图片。',refs:['app-suite','tutorial-suite']},{id:'video',title:'视频表达',summary:'把静态素材延展为有节奏的展示短片。',refs:['app-storyboard','tutorial-storyboard']}],published:true}),row('tp-restore','图像修复','专题','已发布',{summary:'修复方法与案例',cover:'restore',refs:['work-1','tutorial-1'],published:true})],
  taxonomy:[...initialTaxonomyRows().map(t=>row(t.id,t.name,t.type,t.status,{...t,count:0})),row('tag-new','新手友好','教程标签','启用',{count:6,order:30})],
- features:[row('ft-work','首页爆款作品','作品推荐','已发布',{refs:['work-1'],published:true}),row('ft-post','PC交流推荐','帖子推荐','已发布',{refs:['post-1'],published:true}),row('ft-app','PC全部应用顺序','应用排序','已发布',{refs:['app-1'],published:true}),row('ft-banner','精选应用Banner','应用推荐','草稿',{refs:[],published:false}),row('ft-search-topic','搜索默认专题','专题推荐','草稿',{refs:[]}),row('ft-search-app','搜索默认应用','应用推荐','草稿',{refs:[]}),row('ft-hotwords','搜索推荐词','推荐词','已发布',{words:['旧照修复','产品海报'],refs:[],published:true})],
+ features:[row('ft-work','首页爆款作品','作品推荐','已发布',{refs:['work-1'],published:true}),row('ft-post','PC交流推荐','帖子推荐','已发布',{refs:['post-1'],published:true}),row('ft-banner','精选应用Banner','应用推荐','草稿',{refs:[],published:false}),row('ft-search-topic','搜索默认专题','专题推荐','草稿',{refs:[]}),row('ft-search-app','搜索默认应用','应用推荐','草稿',{refs:[]}),row('ft-hotwords','搜索推荐词','推荐词','已发布',{words:['旧照修复','产品海报'],refs:[],published:true})],
  slots:defaultSlots.map((s,i)=>row(s.id,s.title,s.type,s.status,{...s,order:i+1,published:true})),events,
- submissions:imported.length?imported:[row('sub-demo-1','旧照修复练习','作品','已接受',{activity:'ai_image_challenge',activityName:'生图挑战',user:'用户 · 017',period:'202610',submittedAt:1791266400000,contentStatus:'公开',eligibility:'通过',review:'待评审',reward:'待判定',reason:'',material:'作品图片及提示词已随投稿保留。',work:'work-1'}),row('sub-demo-2','构图讨论与练习','帖子','已接受',{activity:'prompt_co_creation',activityName:'Prompt 共创计划',user:'用户 · 032',period:'202610',submittedAt:1791266400000,contentStatus:'下架',eligibility:'待核验',review:'待评审',reward:'待判定',reason:'要求公开，需先核对当前状态。',material:'原投稿正文已保留；公开入口当前不可访问。',work:'post-1'})],
+ submissions:imported.length?imported:[row(sample.id,sample.title,'作品','已接受',{activity:sample.activityCode,activityName:sample.activityName,user:sample.accountId,period:sample.period,submittedAt:sample.submittedAt,contentStatus:'公开',eligibility:'通过',review:'待评审',reward:'待判定',reason:'',material:sample.body,work:sample.contentId}),row('sub-demo-2','构图讨论与练习','帖子','已接受',{activity:'prompt_co_creation',activityName:'Prompt 共创计划',user:'用户 · 032',period:'202610',submittedAt:1791266400000,contentStatus:'下架',eligibility:'待核验',review:'待评审',reward:'待判定',reason:'要求公开，需先核对当前状态。',material:'原投稿正文已保留；公开入口当前不可访问。',work:'post-1'})],
  sites:readShopSites().map(s=>row(s.id,s.name,'站点','启用',{url:s.url,summary:s.remark})),
  products:readShopProducts().map(p=>row(p.id,p.name,'卡密商品',p.status,{price:p.price,siteId:p.siteId,site:p.site,summary:p.description,start:p.start,end:p.end})),
  stock:readStock().map(s=>row(s.id,'[CARD_CODE]','演示卡密',s.status,{productId:s.productId,code:'[DEMO_CARD_CODE:'+s.id+']',recordId:s.recordId,createdAt:s.createdAt})),
@@ -35,6 +56,7 @@ export function seedOperations():OperationsData {
 }
 export function readOperations():OperationsData {
  let data:OperationsData|undefined;try {const raw=prototypeStore.getItem(opKey);if(raw){const parsed=JSON.parse(raw) as OperationsData;if(parsed.rows&&parsed.logs)data=parsed;}}catch{/* preserve seeded review state */}data=data||seedOperations();
+ data.rows.features=data.rows.features.filter(item=>item.id!=='ft-app');
  if(!data.modelBannerMigrated){
   const banner=defaultSlots.find(slot=>slot.type==='模型广场 Banner');
   if(banner&&!data.rows.slots.some(slot=>slot.id===banner.id))data.rows.slots.push(row(banner.id,banner.title,banner.type,banner.status,{...banner,published:true}));
@@ -76,6 +98,8 @@ export function readOperations():OperationsData {
  const plan=data.rows.checkin.find(x=>x.type==='自然周计划');if(plan&&!Array.isArray(plan.rewards)){plan.rewards=Array.from({length:7},(_,i)=>({day_index:i+1,points:Number(plan.daily??20)}));plan.streak_rewards=[{streak_days:3,points:Number(plan.milestone3??20)},{streak_days:5,points:Number(plan.milestone5??30)},{streak_days:7,points:Number(plan.milestone7??50)}];delete plan.daily;delete plan.milestone3;delete plan.milestone5;delete plan.milestone7;delete plan.expireDays;}
  // Accepted C records remain authoritative; B processing adds status without changing their identity/material.
  const submissions=readActivitySubmissions();for(const s of submissions){const previous=data.rows.submissions.find(r=>r.id===s.id);const next=row(s.id,s.title,s.kind==='post'?'帖子':'作品','已接受',{...previous,activity:s.activityCode,activityName:s.activityName,submittedAt:s.submittedAt,user:s.accountId||previous?.user,period:s.period||previous?.period,work:s.contentId||previous?.work,contentStatus:s.contentStatus==='approved'?'公开':s.contentStatus,material:s.body||s.title,eligibility:s.eligibility==='passed'||s.eligibility==='valid'?'通过':previous?.eligibility||'待核验',review:previous?.review||'待评审',reward:s.reward==='issued'||s.reward==='success'?'已到账':previous?.reward||'待判定'});data.rows.submissions=previous?data.rows.submissions.map(r=>r.id===s.id?next:r):[next,...data.rows.submissions];}
+ const sample=data.rows.submissions.find(item=>item.id===defaultActivitySubmission.id);
+ if(sample)sample.user=defaultActivitySubmission.accountId;
  for(const r of shopRecords()){const previous=data.rows.redemptions.find(x=>x.id===r.id);const next=row(r.id,r.name,'卡密兑换',r.status==='success'?'成功':r.status==='pending'?'兑换处理中':'失败',{...previous,productId:r.productId,price:r.price,site:r.site,at:r.createdAt,code:'[DEMO_CARD_CODE:'+r.id+']',user:'当前演示用户'});data.rows.redemptions=previous?data.rows.redemptions.map(x=>x.id===r.id?next:x):[next,...data.rows.redemptions];}
  for(const r of checkinRecords()){const id='cp-checkin-'+r.date;if(!data.rows.checkin.some(x=>x.id===id))data.rows.checkin.push(row(id,'当前演示用户','签到记录','已签到',{at:r.date,points:r.points,week:'北京时间自然周',streak:'以原签到结果为准'}));}
  data.rows.stock=readStock().map(s=>row(s.id,'[CARD_CODE]','演示卡密',s.status,{...data!.rows.stock.find(x=>x.id===s.id),status:s.status,productId:s.productId,code:'[DEMO_CARD_CODE:'+s.id+']',recordId:s.recordId,createdAt:s.createdAt}));

@@ -1,6 +1,13 @@
 // Shared local records for the research prototype's B/C paths.
 import {prototypeStore} from '../c-prototype/storage';
+import {defaultAccountId} from '../active-account';
 export type ActivitySubmission={id:string;title:string;body?:string;kind:string;activityCode:string|null;activityName:string|null;contentStatus:string;eligibility:string;reward:string;submittedAt:number;reviewReason?:string;contentId?:string;accountId?:string;period?:string;taskCode?:string;awardPoints?:number;rewardAt?:number;expiresAt?:number;revokedAt?:number;revokedPoints?:number};
+export const defaultActivitySubmission: ActivitySubmission = {
+  id:'sub-demo-1', title:'旧照修复练习', body:'作品图片及提示词已随投稿保留。',
+  kind:'work', activityCode:'ai_image_challenge', activityName:'生图挑战',
+  contentStatus:'approved', eligibility:'passed', reward:'ready', submittedAt:1791266400000,
+  contentId:'work-1', accountId:defaultAccountId, period:'202610',
+};
 export type ShopSite={id:string;name:string;url:string;remark:string};
 export type ShopProduct={id:string;name:string;price:number;stock:number;status:'可兑换'|'已停用';delivery:string;siteId:string;site:string;description:string;start?:string;end?:string};
 export const siteDefaults:ShopSite[]=[{id:'dy',name:'多元探索',url:'https://duoyuanx.com',remark:''},{id:'mirror',name:'镜像站',url:'https://chat.duoyuanx.com',remark:''},{id:'makenow',name:'MakeNow 画布',url:'https://dream.duoyuanx.com',remark:''}];

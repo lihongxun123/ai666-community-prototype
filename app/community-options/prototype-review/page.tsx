@@ -21,8 +21,8 @@ import {
   appReviewIds,
 } from './app-review';
 const sections = [
-  { id: 'c', name: 'C 端', route: 'c-prototype', pages: allPages },
-  { id: 'b', name: 'B 端', route: 'b-prototype', pages: bPages },
+  { id: 'c', name: '用户端', route: 'c-prototype', pages: allPages },
+  { id: 'b', name: '运营后台', route: 'b-prototype', pages: bPages },
   { id: 'cross', name: '跨产品', route: 'cross-prototype', pages: crossPages },
 ];
 // Reader ownership is independent of product navigation and page implementation modules.
@@ -211,18 +211,18 @@ export default function Review() {
   const changeDevice=(value:string)=>{const deviceQuery=new URLSearchParams(context);if(section==='c'&&page.id==='create-result')deviceQuery.set('state',noteState);const dest=deviceDestination(page.id,deviceQuery.toString(),value);setDevice(value);if(section==='c'){setPageId(dest.id);setContext(dest.query);}setFlat(false);setInspected(null);setAnnotations(false);setRestart(n=>n+1);};
   const activeTab=new URLSearchParams(context).get('tab')||'works';
     const chooseIteration=(value:number)=>{setIteration(value);setCommon(false);setNotesOpen(false);setFlat(false);setOverlays(false);setInspected(null);if(value===2){setSection('c');setPageId('app');setContext('');return;}const sec=section==='cross'?'c':section;const candidates=sections.find(s=>s.id===sec)!.pages.filter(p=>pageIterations(sec,p.id).includes(value)&&(sec!=='c'||readerVisible(p.id,device)));setSection(sec);if(!candidates.some(p=>p.id===pageId)){setPageId(candidates[0].id);setContext('');}};
-  const iterationNav=<nav className="rv-iterations" aria-label="迭代分组">{iterations.map(i=><button key={i.id} aria-pressed={iteration===i.id} onClick={()=>chooseIteration(i.id)}><strong>{i.id}. {i.title}</strong><small>{i.status}</small></button>)}</nav>;
+  const iterationNav=<nav className="rv-iterations" aria-label="评审范围">{iterations.map(i=><button key={i.id} aria-pressed={iteration===i.id} onClick={()=>chooseIteration(i.id)}><strong>{i.title}</strong><small>{i.status}</small></button>)}</nav>;
   if(!ready)return <main className="rv-main" aria-busy="true"/>;
   const sharedPanel=<dialog ref={sharedDialog} className="rv-shared-dialog"><header><strong>公共说明</strong><button onClick={()=>sharedDialog.current?.close()} aria-label="关闭公共说明">关闭</button></header><SharedRequirements/></dialog>;
-  if(iteration===2&&section!=='cross')return <div className="rv-shell"><aside className="rv-sidebar"><a href="/">← 返回研究室</a><h1>多元拾光</h1><p>原型阅读台</p>{iterationNav}<button className="rv-shared-entry" onClick={()=>sharedDialog.current?.showModal()}>公共说明</button><nav aria-label="互通链路">{[['makenow-app','AI应用'],['makenow-result','AIGC继续创作']].map(([id,label])=><button key={id} aria-current={chain===id?'page':undefined} onClick={()=>setChain(id)}>{label}</button>)}</nav></aside>{sharedPanel}<main className="rv-main"><div className="rv-toolbar"><h2>MakeNow 互通 · 进行中</h2><nav>{[['plan','产品方案'],['prototype','页面原型'],['requirements','页面需求'],['flow','模块流程']].map(([id,label])=><button key={id} aria-pressed={deepMode===id} onClick={()=>setDeepMode(id)}>{label}</button>)}</nav></div><DeepIntegration chain={chain} mode={deepMode}/></main></div>;
+  if(iteration===2&&section!=='cross')return <div className="rv-shell"><aside className="rv-sidebar"><a className="rv-research-link" href="/community-options/current-product">产品与首期范围</a><h1>多元拾光</h1><p>白版评审工作台</p>{iterationNav}<button className="rv-shared-entry" onClick={()=>sharedDialog.current?.showModal()}>公共说明</button><nav aria-label="互通链路">{[['makenow-app','AI应用'],['makenow-result','AIGC继续创作']].map(([id,label])=><button key={id} aria-current={chain===id?'page':undefined} onClick={()=>setChain(id)}>{label}</button>)}</nav></aside>{sharedPanel}<main className="rv-main"><div className="rv-toolbar"><h2>MakeNow 互通 · 进行中</h2><nav>{[['plan','产品方案'],['prototype','页面原型'],['requirements','页面需求'],['flow','模块流程']].map(([id,label])=><button key={id} aria-pressed={deepMode===id} onClick={()=>setDeepMode(id)}>{label}</button>)}</nav></div><DeepIntegration chain={chain} mode={deepMode}/></main></div>;
   return (
     <div
       className={'rv-shell' + (homeSample && !common ? ' rv-home-sample' : '')}
     >
       <aside className="rv-sidebar">
-        <a className="rv-research-link" href="/">← 返回研究室</a>
+        <a className="rv-research-link" href="/community-options/current-product">产品与首期范围</a>
         <h1>多元拾光</h1>
-        <p>原型阅读台</p>
+        <p>白版评审工作台</p>
         {iterationNav}
         <div className="rv-sections">
           {sections.filter(s=>s.id!=='cross').map((s) => (
@@ -374,7 +374,9 @@ export default function Review() {
         {common ? (
           <CommonFeedback section={section}/>
         ) : reading === 'plan' ? (
-          <ProductPlan section={section} page={page} device={device} onRead={readMode}/>
+          <ProductPlan section={section} page={page} device={device} onRead={readMode}>
+            <IterationScope iteration={iteration} section={section} page={page.id}/>
+          </ProductPlan>
         ) : showOverlays ? <OverlayGallery page={page.id} device={device} selection={overlaySelection} onSelect={setOverlaySelection}/> : (<ReviewWorkspace states={flat?pageStates.filter(s=>s!=='normal').map(s=>({id:s,title:stateLabels[s]||s,active:noteState===s})):[]} onStateSelect={s=>inspect(page.id,s)} mobile={section==='c'&&device==='mobile'} open={notesOpen} onClose={()=>setNotesOpen(false)} title={notePage.title+(noteState==='normal'&&!hasBusinessStates?'':' · '+(stateLabels[noteState]||noteState))} tab={notesTab} onTab={setNotesTab} notes={noteContent}>
           {((flat&&hasBusinessStates)||inlineSingleState)?<div className={'rv-review-cards '+(section==='c'&&device==='mobile'?'mobile':'desktop')}>
             {pageStates.filter(state=>inlineSingleState||state!=='normal').map(state=>({p:page,state})).map(({p,state})=>{

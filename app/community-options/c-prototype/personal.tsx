@@ -22,7 +22,8 @@ import { checkinRecords, pointBalance, subscribePointsChange,taskHistory, type P
 
 import { prototypeStore as sessionStorage, getFavorites, toggleFavorite, currentTarget } from './storage';
 import { sampleCircles, samplePosts, currentContentCircles, contentCircleId, contentCircleName } from './content-data';
-import { readActivitySubmissions, recordDemoActivitySubmission, updateActivitySubmissionContent, type ActivitySubmission } from '../b-prototype/operations-data';
+import { defaultActivitySubmission, readActivitySubmissions, recordDemoActivitySubmission, updateActivitySubmissionContent, type ActivitySubmission } from '../b-prototype/operations-data';
+import {readManualActivityGrants} from '../b-prototype/operations-model';
 import { readPublishedEventConfigs, type EventConfig } from '../b-prototype/retained-event-config';
 import { readCActivities } from './retained-activities';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -244,7 +245,7 @@ function Gate({
   const reviewFixture=typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('embed')==='1';
   if(requiresAccount&&!reviewFixture&&sessionStorage.getItem('cp-auth')!=='1')
     return <Empty title="登录后查看" detail="" action="去登录" onAction={()=>{
-      sessionStorage.setItem('cp-return',currentTarget());
+      sessionStorage.setItem('cp-return',currentTarget({preserveState:true}));
       go('login');
     }}/>;
   return <>{children}</>;
@@ -1275,13 +1276,18 @@ function Activity({ state: requestedState, go }: Props) {
 
 function Submissions({ state, go, embedded=false }: Props & {embedded?:boolean}) {
   const linked=useCSubmissions();
-  let records: (Omit<ActivitySubmission,'submittedAt'> & {submittedAt?:number})[] = readActivitySubmissions().filter(row=>!row.accountId||row.accountId===currentAccountId());
+  const [,refresh]=useState(0);
+  useEffect(()=>subscribePointsChange(()=>refresh(value=>value+1)),[]);
+  const accountId=currentAccountId();
+  const selectedSubmission=typeof window==='undefined'?null:new URLSearchParams(location.search).get('submission');
+  const grants=readManualActivityGrants().filter(row=>row.user===accountId&&row.rewardType==='submission');
+  let records: (Omit<ActivitySubmission,'submittedAt'> & {submittedAt?:number})[] = readActivitySubmissions().filter(row=>!row.accountId||row.accountId===accountId);
   if (!records.length) {
     try { const previous = JSON.parse(sessionStorage.getItem('cp-activity-submission') || 'null'); if (previous) records = [previous]; } catch {}
   }
   records = [...records,
     {id:'sample-review',title:'夏日海岸',kind:'work',activityCode:'ai_image_challenge',activityName:'AI 生图挑战',contentStatus:'review',eligibility:'pending',reward:'pending'},
-    ...(!records.some(record=>record.id?.startsWith('existing-content:published:ai_image_challenge:'))?[{id:'sample-reward',title:'旧照修复练习',kind:'work',activityCode:'ai_image_challenge',activityName:'AI 生图挑战',contentStatus:'approved',eligibility:'passed',reward:'ready'}]:[]),
+    ...(accountId===defaultActivitySubmission.accountId&&!records.some(record=>record.id===defaultActivitySubmission.id||record.id?.startsWith('existing-content:published:ai_image_challenge:'))?[defaultActivitySubmission]:[]),
     {id:'sample-ineligible',title:'产品图练习笔记',kind:'post',activityCode:'meizhourenwu',activityName:'每周创作任务',contentStatus:'public',eligibility:'failed',reward:'pending',reviewReason:'投稿未满足本期活动条件。'},
     {id:'sample-awarded',title:'清晨的海边',kind:'work',activityCode:'ai_image_challenge',activityName:'AI 生图挑战',contentStatus:'approved',eligibility:'passed',reward:'issued'},
   ];
@@ -1299,11 +1305,16 @@ function Submissions({ state, go, embedded=false }: Props & {embedded?:boolean})
         ) : (
           <>
             {records.map((record,index)=>{
-              const ownedId=record.contentId||(record.id?.startsWith('existing-content:')?decodeURIComponent(record.id.split(':')[1]):record.id==='sample-reward'?'published':record.id);
+              const isDefaultSubmission=record.id===defaultActivitySubmission.id;
+              const ownedId=isDefaultSubmission?'published':record.contentId||(record.id?.startsWith('existing-content:')?decodeURIComponent(record.id.split(':')[1]):record.id);
               let override:ContentOverride|undefined;try{override=JSON.parse(sessionStorage.getItem('cp-personal-content-state')||'{}')[ownedId||''];}catch{}
-              const status=record.contentId?record.contentStatus:override?.status||record.contentStatus,deleted=status==='deleted',limited=status==='banned'||status==='removed'&&override?.removalSource!=='author';
+              const status=record.contentId&&!isDefaultSubmission?record.contentStatus:override?.status||record.contentStatus,deleted=status==='deleted',limited=status==='banned'||status==='removed'&&override?.removalSource!=='author';
+              const grant=grants.find(award=>award.submission===record.id);
+              const reward=grant?grant.revokedAt?'revoked':'issued':record.reward;
+              const awardPoints=grant?Number(grant.points):record.awardPoints;
+              const revokedPoints=grant?Number(grant.revokedPoints||0):record.revokedPoints;
               const open=()=>{let current:SubmissionSnapshot|null=null;try{current=JSON.parse(sessionStorage.getItem('cp-submission')||'null');}catch{};openManagedContent({...record,...((current?.contentId===ownedId)?current:{}),...linked.find(item=>item.contentId===ownedId),id:ownedId,activityCode:record.activityCode||undefined,activityName:record.activityName||undefined,status:status==='approved'?'public':status},go);};
-              return <article className="cp-personal-record cp-submission" key={record.id||index}>{!deleted&&!limited&&<ManagementOpen label={'查看'+record.title} onOpen={open}/>}<ManagementCover src={!deleted&&!limited&&record.id==='sample-reward'?img('restore'):undefined} label={record.kind==='post'?'帖子':'作品'}/><div className="cp-management-info"><strong>{record.title||'未命名内容'}</strong><small>{record.kind==='post'?'帖子':'作品'} · {record.activityName||'活动'}</small><ManagementStatus label={deleted?'原内容已删除':status==='removed'?'原内容已下架':status==='banned'?'原内容已封禁':['public','approved'].includes(status)?'已公开':status==='rejected'?'未通过':status==='withdrawn'?'已撤回':'审核中'}/></div><div className="cp-personal-record-actions">{record.activityCode&&<button onClick={()=>go('activity?item='+record.activityCode)}>查看活动</button>}</div><p className="cp-management-reason">投稿资格 {record.eligibility==='passed'?'已通过':record.eligibility==='failed'?'未通过':'待核对'} · 奖励 {record.reward==='issued'?'已到账'+(record.awardPoints?' '+record.awardPoints+' 积分':''):record.reward==='revoked'?(record.revokedPoints===0?'已结清，未扣分':'已追回'+(record.revokedPoints===undefined?'':' '+record.revokedPoints+' 分')):record.reward==='none'?'无奖励':'待发放'}</p>{record.reviewReason&&<p className="cp-management-reason">{record.reviewReason}</p>}</article>;
+              return <article className="cp-personal-record cp-submission" key={record.id||index} aria-current={selectedSubmission===record.id?'true':undefined}>{!deleted&&!limited&&<ManagementOpen label={'查看'+record.title} onOpen={open}/>}<ManagementCover src={!deleted&&!limited&&isDefaultSubmission?img('restore'):undefined} label={record.kind==='post'?'帖子':'作品'}/><div className="cp-management-info"><strong>{record.title||'未命名内容'}</strong><small>{record.kind==='post'?'帖子':'作品'} · {record.activityName||'活动'}</small><ManagementStatus label={deleted?'原内容已删除':status==='removed'?'原内容已下架':status==='banned'?'原内容已封禁':['public','approved'].includes(status)?'已公开':status==='rejected'?'未通过':status==='withdrawn'?'已撤回':'审核中'}/></div><div className="cp-personal-record-actions">{record.activityCode&&<button onClick={()=>go('activity?item='+record.activityCode)}>查看活动</button>}</div><p className="cp-management-reason">投稿资格 {record.eligibility==='passed'?'已通过':record.eligibility==='failed'?'未通过':'待核对'} · 奖励 {reward==='issued'?'已到账'+(awardPoints?' '+awardPoints+' 积分':''):reward==='revoked'?(revokedPoints===0?'已结清，未扣分':'已追回'+(revokedPoints===undefined?'':' '+revokedPoints+' 分')):reward==='none'?'无奖励':'待发放'}</p>{record.reviewReason&&<p className="cp-management-reason">{record.reviewReason}</p>}</article>;
             })}
 
           </>
@@ -1344,8 +1355,11 @@ function PointsLedger({ state, go }: Props) {
   const [,refresh]=useState(0);
   useEffect(()=>subscribePointsChange(()=>refresh(n=>n+1)),[]);
   const sample=personalPointsSample();
+  const selectedReward=typeof window==='undefined'?null:new URLSearchParams(location.search).get('reward');
+  const selectedRewardRow=useRef<HTMLButtonElement>(null);
+  useEffect(()=>{if(selectedReward)selectedRewardRow.current?.focus();},[selectedReward]);
   if(state==='expiry')return <Gate state={state} go={go}><section className="cp-points-ledger"><header className="cp-points-ledger-heading"><h2>积分到期明细</h2><button onClick={()=>go('points')}>返回积分中心</button></header>{sample.expiries.length?sample.expiries.map(row=><article key={row.id}><div><strong>{row.title}</strong><small>{row.expiresAt} 到期</small></div><b>{row.points} 积分</b></article>):<Empty title="暂无待到期积分"/>}<p className="cp-muted">先使用最早到期的限时积分，限时积分不足时再使用永久积分。</p></section></Gate>;
-  return <Gate state={state} go={go}><section className="cp-points-ledger"><header className="cp-points-ledger-heading"><h2>积分明细</h2><button onClick={()=>go('points?state=expiry')}>查看到期明细 ›</button></header>{state==='empty'?<Empty title="暂无积分记录"/>:sample.rows.map(row=><button className="cp-points-ledger-row" key={row.id} onClick={()=>go(row.target)}><span><strong>{row.title}</strong><small>{row.date==='legacy'?'时间待确认':row.date} · {row.status}</small></span><b className={row.points!==null&&row.points>0?'is-income':'is-expense'}>{pointChange(row.points)}</b></button>)}</section></Gate>;
+  return <Gate state={state} go={go}><section className="cp-points-ledger"><header className="cp-points-ledger-heading"><h2>积分明细</h2><button onClick={()=>go('points?state=expiry')}>查看到期明细 ›</button></header>{state==='empty'?<Empty title="暂无积分记录"/>:sample.rows.map(row=><button className="cp-points-ledger-row" key={row.id} ref={selectedReward===row.id?selectedRewardRow:undefined} aria-current={selectedReward===row.id?'true':undefined} onClick={()=>go(row.target)}><span><strong>{row.title}</strong><small>{row.date==='legacy'?'时间待确认':row.date} · {row.status}</small>{row.source&&<small>{row.source}</small>}</span><b className={row.points!==null&&row.points>0?'is-income':'is-expense'}>{pointChange(row.points)}</b></button>)}</section></Gate>;
 }
 function Checkin({state,go}:Props){
   const [,refresh]=useState(0),[notice,setNotice]=useState('');

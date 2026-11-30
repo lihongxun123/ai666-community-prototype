@@ -79,7 +79,7 @@ export function LoginOverlay({ state, go }: LoginOverlayProps) {
     const destination=state==='activity-ended'?'activity':state==='object-gone'?'mine':target;
     const [page,rest]=destination.split('?');
     const query=new URLSearchParams(rest);
-    query.delete('state');
+    if(['guest','login-expired'].includes(query.get('state')||''))query.delete('state');
     query.set('reader',id);
     go(page+'?'+query.toString());
   };

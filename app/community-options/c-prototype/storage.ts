@@ -90,12 +90,12 @@ export function toggleFavorite(item: Favorite) {
   );
   return !exists;
 }
-export function currentTarget() {
+export function currentTarget({preserveState=false}={}) {
   if (typeof window === 'undefined') return '';
   const q = new URLSearchParams(window.location.search),
     page = q.get('page') || 'home';
   q.delete('page');
-  q.delete('state');
+  if(!preserveState)q.delete('state');
   q.delete('embed');
   return page + (q.size ? '?' + q.toString() : '');
 }

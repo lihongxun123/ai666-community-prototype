@@ -1,16 +1,5 @@
 {
-  "scope": "社区 1.0 定稿的 17 项在白版产品原型中的复验",
-  "environment": "本机 Node 打包版与 Chrome，使用演示账户、作品和积分。",
-  "checkedAt": "2026-11-30T12:09:11.536Z",
-  "counts": {
-    "packaged": 17,
-    "development": 17
-  },
-  "routes": {
-    "sourceEntries": 90,
-    "distinctTargets": 85,
-    "passed": 85
-  },
+  "origin": "http://127.0.0.1:3189",
   "checks": [
     {
       "id": "01",

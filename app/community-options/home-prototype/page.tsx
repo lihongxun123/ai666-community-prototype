@@ -74,7 +74,16 @@ export default function HomePrototype({navigate,initialState='normal'}:{navigate
  </button>;
  return <div className="hp-root">
   <DesktopHeader go={route} onHome={()=>{chooseCategory('全部');window.scrollTo({top:0,behavior:'smooth'})}} onModels={()=>route('model-plaza')}/>
-  <main className="hp-main">{banner&&<button type="button" className="hp-banner" style={{border:0,padding:0,width:'100%',cursor:'pointer'}} onClick={()=>route(resolveSlotTarget(banner.target)?.page||'activities')} aria-label={banner.title}><img src={A+'banner.png'} alt={banner.title}/></button>}
+  <main className="hp-main">
+   <header className="hp-discovery">
+    <h1>看作品，学方法</h1>
+    <nav aria-label="发现创作">
+     <a href="#hp-feed">浏览作品</a>
+     <button onClick={()=>route('tutorials')}>看教程</button>
+     <button onClick={()=>route('topics')}>逛专题</button>
+    </nav>
+   </header>
+   {banner&&<button type="button" className="hp-banner" style={{border:0,padding:0,width:'100%',cursor:'pointer'}} onClick={()=>route(resolveSlotTarget(banner.target)?.page||'activities')} aria-label={banner.title}><img src={A+'banner.png'} alt={banner.title}/></button>}
   <section className="hp-shortcuts" aria-label="快捷创作">{slots.filter(s=>s.type==='金刚区').map(slot=>{const target=resolveSlotTarget(slot.target)?.page||'home';const [sub,icon]=({'MakeNow':['无限画布','brush'],'一句话生成':['想法变成画面','play-circle'],'模型直通车':['找到合适模型','box-3'],'发布帖子':['分享创作想法','lightbulb']} as Record<string,string[]>)[slot.target]||['','arrow-right-s'];return <button key={slot.id} onClick={()=>target==='makenow'?route('canvas-handoff'):target==='model-plaza'?route('model-plaza'):target==='create'?create():route(target)}><Icon name={icon}/><span><strong>{slot.title}</strong>{sub&&<small>{sub}</small>}</span><Icon name="arrow-right-s"/></button>;})}</section>
   <section id="hp-feed" className="hp-feed"><nav className="hp-categories" aria-label="内容分类">{categories.map(c=><button aria-pressed={c===category} className={c===category?'active':''} key={c} onClick={()=>chooseCategory(c)}>{c}</button>)}</nav>
    {search&&<div className="hp-search-summary"><span>“{search}” · {filtered.length} 项内容</span><button onClick={()=>{setSearch('');}}>清除搜索<Icon name="close"/></button></div>}

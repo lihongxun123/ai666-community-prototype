@@ -1,0 +1,65 @@
+{
+  "environment": "本机 Node 打包版 · Chrome",
+  "viewport": {
+    "desktop": [
+      1440,
+      900
+    ],
+    "mobile": [
+      390,
+      844
+    ]
+  },
+  "checks": [
+    {
+      "name": "产品方案",
+      "path": "/community-options/current-product",
+      "note": "首屏说明产品做什么、分期，以及手机、电脑、运营后台和逐页需求的入口。",
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "name": "电脑用户端",
+      "path": "/community-options/c-prototype?page=tutorials&device=pc",
+      "note": "从产品首页进入，首屏可见作品，浏览作品定位到内容流，看教程打开真实教程列表。",
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "name": "运营后台",
+      "path": "/community-options/b-prototype?id=post-2&page=post-detail",
+      "note": "从产品方案直接进审核台，打开默认待审核帖子详情。",
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "name": "逐页需求",
+      "path": "/community-options/prototype-review?section=c&view=search&device=pc&reading=prototype&iteration=1&iterationPlan=2&context=q%3D&notes=requirements",
+      "note": "从搜索产品方案进入页面需求，两处都说明一期六类，白版演示 AI 应用归第二期。",
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "name": "手机游客",
+      "path": "/community-options/c-prototype?id=work-1036&page=work",
+      "note": "从首页打开默认作品，点收藏先显示登录；关闭回原作品且收藏未改变。",
+      "overflow": 0,
+      "passed": true
+    }
+  ],
+  "defaultFlowRegressions": [
+    {
+      "name": "游客入口与登录恢复",
+      "passed": true,
+      "note": "裸入口到首页。游客打开公开作品，收藏触发登录，关闭和刷新后仍为游客。"
+    },
+    {
+      "name": "普通活动发奖与跨端回查",
+      "passed": true,
+      "note": "从默认后台进入活动，两批次可跨标签回查。旧批仅补确认未到账，积分流水定位到本人和原投稿。游客登录前后保持原明细。"
+    }
+  ],
+  "v1CloseoutPassed": 17,
+  "prototypeTargetsPassed": 85,
+  "standaloneSmokePassed": 7
+}

@@ -25,7 +25,10 @@ import {communityTaskTypes} from './community-task-types';
 import type { ColumnsType } from 'antd/es/table';
 import type { EventConfig, EventTask } from './retained-event-config';
 import {
+  readActivityGrantReceipts,
   readOperations,
+  saveActivityGrantReceipt,
+  type ActivityGrantReceipt,
   writeOperations,
   type OpRow,
 } from './operations-model';
@@ -283,10 +286,16 @@ export function ActivityDetail({
   const [dialog, setDialog] = useState<'grant' | 'settle' | null>(null);
   const [rewardForm] = Form.useForm();
   const rewardType = Form.useWatch('rewardType', rewardForm) || 'submission';
-  const receiptKey='white-grant-receipt:'+config.code;
-  const [grantReceipt, setGrantReceipt] = useState<{id:string; rows:OpRow[]; checked:boolean; retry:OpRow[]}|null>(()=>{try{return JSON.parse(sessionStorage.getItem(receiptKey)||'null');}catch{return null;}});
-  useEffect(()=>{if(grantReceipt)sessionStorage.setItem(receiptKey,JSON.stringify(grantReceipt));},[grantReceipt,receiptKey]);
+  const [receipts,setReceipts]=useState(()=>readActivityGrantReceipts(config.code));
+  const [receiptId,setReceiptId]=useState(()=>receipts.find(receipt=>!receipt.checked||receipt.retry.length)?.id||receipts[0]?.id);
+  const grantReceipt=receipts.find(receipt=>receipt.id===receiptId);
+  function selectSavedReceipt(receipt:ActivityGrantReceipt){
+    setReceipts(saveActivityGrantReceipt(config.code,receipt));
+    setReceiptId(receipt.id);
+  }
   const featuredAward = config.extra_config.featured_award ?? {points:100,limit:2};
+  const homepageAward=config.tasks.find(task=>task.name==='首页推荐奖励'&&task.reward_dispatch_mode==='manual'&&task.reward_points>0);
+  const homepageLimit=homepageAward?.quota_rule.scope==='per_period'?homepageAward.quota_rule.limit:0;
   function reload() {
     try {
       setRows(readOperations());
@@ -738,31 +747,33 @@ export function ActivityDetail({
       const historical = db.rows.points.filter(row=>row.source===config.code&&row.status==='已到账'&&(row.rewardType===type||type==='submission'&&!row.rewardType&&row.submission));
       const oldSubmission = (award:OpRow)=>db.rows.submissions.find(row=>row.id===award.submission);
       const keyFor = (row:OpRow)=>type!=='submission'?str(row.work||row.id):str(row.period)+'/'+str(row.user);
+      const cap=type==='featured'?featuredAward.limit:type==='homepage'?homepageLimit:0;
+      const recipientKey=(row:OpRow)=>type==='homepage'?str(row.period)+'/'+str(row.user):str(row.user);
       const priorKeys = new Set(historical.map(award=>str(award.awardKey)||keyFor(oldSubmission(award)||{...award,work:award.submission})));
       const counts = new Map<string,number>();
-      if(type==='featured')for(const award of historical){
-        const user=str(award.user||oldSubmission(award)?.user);
-        counts.set(user,(counts.get(user)||0)+1);
+      if(cap)for(const award of historical){
+        const key=recipientKey(award.user?award:oldSubmission(award)||award);
+        counts.set(key,(counts.get(key)||0)+1);
       }
       const batchId = crypto.randomUUID(), now=Date.now(), grantRows:OpRow[]=[];
       const marked=new Set<string>(), skipped:OpRow[]=[];
       const seen = new Set<string>();
       for(const row of targets){
-        const key=keyFor(row), user=str(row.user);
+        const key=keyFor(row), user=str(row.user), recipient=recipientKey(row);
         if(type==='featured')marked.add(row.id);
         if(seen.has(key))continue;
         seen.add(key);
-        if(priorKeys.has(key)||type==='featured'&&(counts.get(user)||0)>=featuredAward.limit){
+        if(priorKeys.has(key)||cap&&(counts.get(recipient)||0)>=cap){
           skipped.push({...row,user,status:priorKeys.has(key)?'原奖励已到账':'已达个人上限'});
           continue;
         }
-        const points=type==='featured'?featuredAward.points:Number((type==='submission'?v.recipientPoints?.[key]:undefined)??v.points);
+        const points=type==='featured'?featuredAward.points:type==='homepage'&&homepageAward?homepageAward.reward_points:Number((type==='submission'?v.recipientPoints?.[key]:undefined)??v.points);
         if(!Number.isInteger(points)||points<=0)throw new Error('请为每位收奖人填写正整数积分');
         priorKeys.add(key);
-        counts.set(user,(counts.get(user)||0)+1);
+        counts.set(recipient,(counts.get(recipient)||0)+1);
         const expiresAt=now+v.expireDays*86400000;
         grantRows.push({id:'reward-'+crypto.randomUUID(),name:row.name,type:'活动奖励',status:'已到账',order:0,
-          user,points,source:config.code,submission:row.id,contentId:row.work,period:row.period,rewardType:type,
+          user,points,source:config.code,activityName:config.name,submission:row.id,contentId:row.work,period:row.period,rewardType:type,
           awardKey:key,batchId,manualActivityGrant:true,grantedAt:now,expiresAt,expireDays:v.expireDays,
           remark:v.remark,dispatchMode:'manual',at:date(now),expires:date(expiresAt)});
       }
@@ -770,7 +781,7 @@ export function ActivityDetail({
       const paid=retry.length?grantRows.slice(0,-1):grantRows;
       writeOperations({...db,rows:{...db.rows,points:[...paid,...db.rows.points],submissions:db.rows.submissions.map(row=>
         marked.has(row.id)?{...row,featured:true}:paid.some(award=>award.submission===row.id)?{...row,reward:'已到账'}:row)}});
-      setGrantReceipt({id:batchId,rows:[...paid,...skipped],checked:!v.reviewUncertain,retry});
+      selectSavedReceipt({id:batchId,createdAt:now,rows:[...paid,...skipped],checked:!v.reviewUncertain,retry});
       message.success(v.reviewUncertain?'请先查询原批次':'已记录 '+grantRows.length+' 笔奖励');
       setDialog(null);
       setSelected([]);
@@ -787,7 +798,8 @@ export function ActivityDetail({
     for(const row of planned){
       const prior=db.rows.points.find(award=>award.source===row.source&&award.rewardType===row.rewardType&&award.awardKey===row.awardKey&&award.status==='已到账');
       if(prior){if(prior.batchId!==grantReceipt.id)confirmed.push({...row,status:'原奖励已到账'});continue;}
-      const capReached=row.rewardType==='featured'&&db.rows.points.filter(award=>award.source===row.source&&award.rewardType==='featured'&&award.user===row.user&&award.status==='已到账').length>=featuredAward.limit;
+      const cap=row.rewardType==='featured'?featuredAward.limit:row.rewardType==='homepage'?homepageLimit:0;
+      const capReached=cap&&db.rows.points.filter(award=>award.source===row.source&&award.rewardType===row.rewardType&&award.user===row.user&&award.status==='已到账'&&(row.rewardType!=='homepage'||award.period===row.period)).length>=cap;
       if(capReached){confirmed.push({...row,status:'已达个人上限'});continue;}
       retry.push(row);
     }
@@ -795,9 +807,9 @@ export function ActivityDetail({
       try{
         writeOperations({...db,rows:{...db.rows,points:[...retry,...db.rows.points],submissions:db.rows.submissions.map(row=>retry.some(award=>award.submission===row.id)?{...row,reward:'已到账'}:row)}});
         paid.push(...retry);
-      }catch{message.error('补发结果待核对，请重新查询原批次');setGrantReceipt({...grantReceipt,checked:false});return;}
+      }catch{message.error('补发结果待核对，请重新查询原批次');selectSavedReceipt({...grantReceipt,checked:false});return;}
     }
-    setGrantReceipt({...grantReceipt,rows:[...paid,...confirmed],checked:true,retry:retryPayment?[]:retry});
+    selectSavedReceipt({...grantReceipt,rows:[...paid,...confirmed],checked:true,retry:retryPayment?[]:retry});
   }
   const taskColumns: ColumnsType<EventTask> = [
     {
@@ -1248,7 +1260,7 @@ export function ActivityDetail({
                       {!readOnly && (
                         <Button
                           type="primary"
-                          disabled={!selected.length||Boolean(grantReceipt&&!grantReceipt.checked)}
+                          disabled={!selected.length||receipts.some(receipt=>!receipt.checked)}
                           style={{ marginBottom: 16 }}
                           onClick={() => {
                             rewardForm.resetFields();
@@ -1258,10 +1270,12 @@ export function ActivityDetail({
                           手动发奖
                         </Button>
                       )}
+                      {receipts.length>1&&<label>发奖批次 <Select aria-label="选择发奖批次" value={receiptId} onChange={setReceiptId}
+                        options={receipts.map(receipt=>({value:receipt.id,label:`${receipt.createdAt?date(receipt.createdAt)+' · ':''}${receipt.id.slice(0,8)} · ${!receipt.checked?'待查询':receipt.retry.length?'有未到账记录':'已查询'}`}))}/></label>}
                       {grantReceipt&&<section aria-label="发奖批次结果">
                         <p>批次 {grantReceipt.id}</p>
                         {grantReceipt.checked?<><p>已确认到账 {grantReceipt.rows.filter(row=>row.batchId===grantReceipt.id&&row.status==='已到账').length} 笔</p>
-                          {grantReceipt.rows.map(row=><p key={row.id}>{str(row.user)} · {row.status}{row.status==='已到账'?' · '+Number(row.points)+' 分':''}</p>)}
+                          {grantReceipt.rows.map(row=><p key={row.id}>{str(row.user)} · {row.status}{row.status==='已到账'&&<> · {Number(row.points)} 分{str(row.user).startsWith('U-DEMO-')&&<> · <a target="_blank" rel="noopener" href={'/community-options/c-prototype?'+new URLSearchParams({page:'points',device:'pc',state:'records',reader:str(row.user),reward:row.id})}>查看该笔用户积分明细</a></>}</>}</p>)}
                           {grantReceipt.retry.map(row=><p key={row.id}>{str(row.user)} · 确认未到账</p>)}
                           {!!grantReceipt.retry.length&&<Button onClick={()=>checkGrantReceipt(true)}>仅补发确认未到账的记录</Button>}</>:
                           <Button onClick={()=>checkGrantReceipt()}>查询原批次</Button>}
@@ -1648,7 +1662,7 @@ export function ActivityDetail({
                   ]}
                 />
               </Form.Item>
-              {rewardType==='featured'?<p>精选奖励每件 {featuredAward.points} 分，每人全活动最多 {featuredAward.limit} 次。达到上限仍可精选。</p>:<>
+              {rewardType==='featured'?<p>精选奖励每件 {featuredAward.points} 分，每人全活动最多 {featuredAward.limit} 次。达到上限仍可精选。</p>:rewardType==='homepage'&&homepageAward?<p>首页推荐奖励每件 {homepageAward.reward_points} 分{homepageLimit?`，每人每期最多 ${homepageLimit} 次`:''}。</p>:<>
               <Form.Item
                 label={rewardType==='submission'?'默认每人积分':'每件作品积分'}
                 name="points"

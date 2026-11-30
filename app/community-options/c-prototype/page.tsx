@@ -34,7 +34,7 @@ import {CanvasHandoff} from './canvas-handoff';
 import {DiscoveryPage} from './discovery';
 import {ProductRules} from '../product-rules';
 import {TargetedReminder} from './targeted-inbox';
-import {isAccountSessionActive,subscribeAccount} from '../active-account';
+import {endAccountSession,isAccountSessionActive,subscribeAccount} from '../active-account';
 export const homePages = [
   {id:'membership',title:'社区会员',module:'我的',states:['normal']},
   {id:'model-plaza',title:'模型广场',module:'AIGC',states:['normal','empty','error']},
@@ -102,7 +102,9 @@ export default function Prototype() {
   const search = useSyncExternalStore(subscribe, snapshot, () => ''),
     params = new URLSearchParams(search);
   const signedIn=useSyncExternalStore(subscribeAccount,isAccountSessionActive,()=>true);
-  const legacyPage=params.get('page')||'topics';
+  const guestEntry=params.get('state')==='guest'&&params.get('embed')!=='1';
+  useEffect(()=>{if(guestEntry)endAccountSession();},[guestEntry]);
+  const legacyPage=params.get('page')||'home';
   const rawPage=legacyPage==='publish' ? (params.get('state')==='activity'||params.get('state')==='expired' ? 'activity' : 'post-edit') : legacyPage === 'publish-status' ? 'my-content' : legacyPage;
   useEffect(()=>{
     if(!['app-input','app-task','app-result'].includes(rawPage))return;

@@ -7,7 +7,7 @@ import {growthEnrollment} from './growth-progress';
 import {communityDate,communityMidnight,DAY_MS} from '../sign-in';
 import {checkinRecords,newcomerAwards,prototypeStore,shopRecords,taskHistory} from './storage';
 
-export type PointEvent={id:string;title:string;at:number;delta:number;target:string;expires?:number;batch?:string;status?:string;displayOnly?:boolean};
+export type PointEvent={id:string;title:string;at:number;delta:number;target:string;source?:string;expires?:number;batch?:string;status?:string;displayOnly?:boolean};
 type Batch={id:string;title:string;expires?:number;points:number};
 type AdminCredit={id:string;change:number;kind:string;publicReason?:string;date:string;expires?:string;archived?:boolean};
 type Account={createdAt?:number;
@@ -77,7 +77,10 @@ export function pointAccount(now=Date.now(),id=currentAccountId()){
   }
   for(const award of readManualActivityGrants()){
     if(award.user!==id)continue;
-    events.push({id:award.id,title:award.rewardType==='featured'?'活动精选奖励':'活动投稿奖励',at:Number(award.grantedAt),delta:Number(award.points),expires:Number(award.expiresAt),target:'mine?panel=submissions'});
+    const source=[award.activityName,award.name].filter(Boolean).join(' · ');
+    const target='mine?panel=submissions'+(award.submission?'&submission='+encodeURIComponent(String(award.submission)):'');
+    const title=award.rewardType==='featured'?'活动精选奖励':award.rewardType==='homepage'?'活动首页推荐奖励':'活动投稿奖励';
+    events.push({id:award.id,title,source,at:Number(award.grantedAt),delta:Number(award.points),expires:Number(award.expiresAt),target});
     if(award.revokedAt&&Number(award.revokedPoints)>0)events.push({id:award.id+'-reversal',title:'活动奖励追回',at:Number(award.revokedAt),delta:-Number(award.revokedPoints),batch:award.id,target:'mine?panel=submissions'});
   }
   for(const row of shopRecords(id).filter(item=>item.status==='success'||item.status==='pending')){

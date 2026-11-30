@@ -1,6 +1,57 @@
-# 1.0 功能在 2.0 白版中的位置
+# 社区 2.0 白版接手与 1.0 功能对照
 
-白版为社区后续的产品设计原型。以下从现行 1.0 反查用户和运营的动作，旧页面可以合并到同一个白版页面。「已上线」仅指 1.0 正式站已有发布记录的行为。白版里的模拟支付、积分、发送和账号操作使用浏览器演示数据。
+## 第一次接手
+
+白版是多元拾光社区 2.0 的产品设计原型。它先服务想看 AI 作品、找灵感、学做法的人，也让愿意分享的创作者发布、讨论和收到反馈。普通用户从首页、搜索进入作品或教程，按需收藏、关注或参与圈子。想动手的用户可以在社区生成、调整和发布作品。运营通过后台维护内容和活动、审核稿件、处理用户及通知。
+
+### 一期会交付什么
+
+| 范围 | 哪些功能在这里 |
+| --- | --- |
+| 一期 | 社区电脑和手机改版及配套运营后台，覆盖作品、帖子、教程、专题、圈子、作者关系、互动与发布，以及对应的内容审核、通知查询、活动、积分签到邀请、商城和后台配置。搜索开放作品、帖子、教程、专题、圈子、作者六类。社区自己的轻创作包括生成、看结果、调整和发布。各端的交付明细以[一期开发清单](https://github.com/lihongxun123/ai666-codex-audit-pack/blob/master/docs/product/AI666_社区2.0第一期开发清单_2026-10-13.md#已确认范围和依据)为准。 |
+| 二期与后置 | AI 应用目录、详情、互动和维护，MakeNow 账号互通、票据登录、快捷跳转及生成结果去 MakeNow 继续创作属于二期。统计页面、指标计算和专用埋点另行交付。 |
+| 原型里可点的演示 | 原型保留二期设计和统计示例供评审。支付、年卡赠码、积分、模型调用、账号和外部画布交接在本机使用演示数据，正式业务按实际环境验收。 |
+
+### 打开原型
+
+从[白版整合 PR](https://github.com/lihongxun123/ai666-community-prototype/pull/4)取本轮评审分支。本机需要 Git 和 Node.js 22.13 或以上版本。第一次克隆可以运行以下命令。
+
+```sh
+git clone --branch codex/white-product-integration-20261130 https://github.com/lihongxun123/ai666-community-prototype.git
+cd ai666-community-prototype
+npm ci
+npm run check:assets -- --tracked
+npm run dev:node
+```
+
+已有仓库可以先从 GitHub 更新评审分支。若安装了 GitHub CLI，可在仓库目录运行 `gh pr checkout 4`。然后按[本地运行步骤](../../README.md#github-双人协作与本地运行)启动。以下入口使用默认端口 3000。如果终端显示其他端口，换成终端上的地址。
+
+| 想看什么 | 从哪里开始 |
+| --- | --- |
+| 看整体产品方案 | [产品定位、目标用户和核心场景](http://127.0.0.1:3000/community-options/current-product)。 |
+| 以普通用户的身份浏览 | 打开[手机首页](http://127.0.0.1:3000/community-options/c-prototype?page=home&device=mobile)或[电脑首页](http://127.0.0.1:3000/community-options/c-prototype?page=home&device=pc)，打开教程或一件作品，再返回原来浏览的位置。想看创作时，从[社区创作页](http://127.0.0.1:3000/community-options/c-prototype?page=create&device=pc)选一种类型试走生成。 |
+| 以游客身份验证登录提示 | 打开[手机游客首页](http://127.0.0.1:3000/community-options/c-prototype?page=home&device=mobile&state=guest)，点开作品后尝试收藏。应先看到登录提示，关闭后回到同一作品。上述游客入口会退出当前演示会话。 |
+| 以运营身份查审核或用户 | 打开[审核工作台](http://127.0.0.1:3000/community-options/b-prototype?page=reviews)，选「内容提交」，点一个待审核帖子标题查看详情。也可切到「评论审核」，打开一条评论的审核操作。[用户列表](http://127.0.0.1:3000/community-options/b-prototype?page=users)可查看账号、积分和通知入口。 |
+| 走一遍后台发奖到用户到账 | 从[运营后台](http://127.0.0.1:3000/community-options/b-prototype)点「活动管理 → 生图挑战 → 详情 → 投稿作品」，选中「旧照修复练习」后手动发奖。回执里的「查看该笔用户积分明细」会带到这位演示用户的积分流水，再点明细可回看同一笔投稿。 |
+| 看这页的规则和失败反馈 | 进入[原型阅读台](http://127.0.0.1:3000/community-options/prototype-review?section=c&view=home&device=mobile&reading=prototype)，在「社区页面」中选「用户端」或「运营后台」和对应页面，再点「页面需求」「模块流程」。带弹层的页面可以点「弹层与提示」查看各状态。 |
+
+### 规则到哪里查
+
+1. **这一期做什么**看资料仓的[一期清单](https://github.com/lihongxun123/ai666-codex-audit-pack/blob/master/docs/product/AI666_社区2.0第一期开发清单_2026-10-13.md#已确认范围和依据)。一期清单位于独立资料仓，查看明细需要该仓库的访问权限。本页上表覆盖分期总览。10 月 7 日的[原分期](../iterations-20261007.md)用于查设计来历和历史编号。
+2. **旧版功能在白版里怎样处理**按 [1.0 定稿的 17 项复验](#10-定稿的-17-项复验)和下方新旧入口对照逐项看。1.0 正式站的完成条件见资料仓交接工作区的《多元拾光 v1.0 运营需求研发说明》“2.0 白版合并前的产品定稿”。17 项须在白版合并前按 1.0 的实际结果逐项验收。
+3. **单页上有哪些字段、状态、权限和失败反馈**看逐页需求的维护源 [C 端](../page-requirements-c.json)、[B 端](../page-requirements-b.json)及[跨产品](../page-requirements-cross.json)。共用规则和文件维护方式见[逐页需求说明](../page-requirements-maintenance.md)。原型用来按流程演示这些规则。
+
+### 当前进度
+
+本轮整合稿在本机评审，尚未合并或部署。11 月 30 日的记录显示，1.0 定稿的 17 项已在开发预览和 Node 打包版分别逐项复验，也已复查 85 个白版入口。下文的「已上线」指已有 1.0 正式站发布记录的行为。
+
+## 新同事按默认入口走查
+
+从产品方案首屏进入用户端、运营后台和逐页需求。电脑首页可直接看作品、教程与专题。手机游客打开作品后，收藏会先提示登录，关闭后回到原作品。普通运营从活动详情发奖，可回查历史批次，确认未到账后仅补发漏发的记录。同一份回执可以找到用户积分明细和原投稿。
+
+[首屏与操作验证](evidence/review/handoff-entry.json) · [产品方案首屏](evidence/review/handoff-product.jpg) · [电脑用户端首屏](evidence/review/handoff-desktop.jpg)
+
+本机 Chrome 普通入口回归见 `scripts/verify-white-handoff.cjs`。启动原型后，沿用 17 项复验的 `WHITE_QA_ORIGIN`、`WHITE_QA_PLAYWRIGHT` 参数运行。
 
 ## 怎样看证据
 
