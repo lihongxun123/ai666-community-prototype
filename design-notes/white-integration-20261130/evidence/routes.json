@@ -1,9 +1,9 @@
 {
   "origin": "http://127.0.0.1:3181",
-  "checkedAt": "2026-11-30T04:43:23.080Z",
+  "checkedAt": "2026-11-30T08:08:38.701Z",
   "sourceEntries": 90,
-  "distinctTargets": 84,
-  "passed": 84,
+  "distinctTargets": 85,
+  "passed": 85,
   "results": [
     {
       "target": "/community-options/b-prototype?page=aigc-generations",
@@ -155,7 +155,7 @@
     {
       "target": "/community-options/b-prototype?page=op-slots",
       "passed": true,
-      "sample": "首页 AI应用页 搜索页 新建投放 首页 Banner 首页金刚区 Banner ID 查 询 重 置 ID 标题 描述 跳转链接 背景素材 状态 排序 操作 ID 标题 描述 跳",
+      "sample": "首页 AI应用页 搜索页 新建投放 首页 Banner 模型广场 Banner 首页金刚区 Banner ID 查 询 重 置 ID 标题 描述 跳转链接 背景素材 状态 排序 操",
       "overflow": 0,
       "landing": "op-slots"
     },
@@ -302,28 +302,21 @@
     {
       "target": "/community-options/c-prototype?page=activity&item=growth_7day&device=pc",
       "passed": true,
-      "sample": "尚未解锁 七日成长计划 最高可得 300 积分 长期活动 我的参与状态 尚未解锁 尚未解锁 完成前置任务后解锁本活动。 活动说明 活动任务 投稿作品 活动任务 +20 积分 浏览5",
+      "sample": "尚未解锁 七日成长计划 最高可得 300 积分 长期活动 我的参与状态 尚未解锁 尚未解锁 完成前置任务后解锁本活动。 活动说明 活动任务 活动任务 +20 积分 第 1 天：浏览",
       "overflow": 0,
       "landing": "activity"
     },
     {
-      "target": "/community-options/c-prototype?page=activity&item=meizhourenwu&device=mobile",
+      "target": "/community-options/c-prototype?page=activity&item=newbie_task&device=mobile",
       "passed": true,
-      "sample": "未开始 每周任务 最高可得 350 积分 2026-10-20 09:00 — 2026-10-31 23:59 我的参与状态 未开始 未开始 活动说明 活动任务 投稿作品 活动任",
+      "sample": "进行中 新手任务 最高可得 150 积分 长期活动 我的参与状态 已参与 · 任务进度见下方 去做任务 活动说明 活动任务 活动任务 待判定 +20 积分 注册成功，获得新人积分 ",
       "overflow": 0,
       "landing": "activity"
     },
     {
       "target": "/community-options/c-prototype?page=activity&item=newbie_task&device=pc",
       "passed": true,
-      "sample": "进行中 新手任务 最高可得 150 积分 长期活动 我的参与状态 尚未参与 立即参与 活动说明 活动任务 活动任务 待判定 +20 积分 注册成功，获得新人积分 完成注册后自动到账",
-      "overflow": 0,
-      "landing": "activity"
-    },
-    {
-      "target": "/community-options/c-prototype?page=activity&item=prompt_co_creation&device=mobile",
-      "passed": true,
-      "sample": "已结束 Prompt 共创计划 最高可得 3,000 积分 2026-09-01 09:00 — 2026-09-30 23:59 我的参与状态 已结束 已结束 活动说明 活动任务",
+      "sample": "进行中 新手任务 最高可得 150 积分 长期活动 我的参与状态 已参与 · 任务进度见下方 去做任务 活动说明 活动任务 活动任务 待判定 +20 积分 注册成功，获得新人积分 ",
       "overflow": 0,
       "landing": "activity"
     },
@@ -365,7 +358,7 @@
     {
       "target": "/community-options/c-prototype?page=create&device=mobile",
       "passed": true,
-      "sample": "浏览官方模板 › AI 灵感工作台 写下灵感，开始创作 图片生成 剧本创作 视频生成 ＋ 参考图 0/4 活动投稿 暂不参加 每周任务 生图挑战 Prompt 共创计划 图片模型 ",
+      "sample": "浏览官方模板 › AI 灵感工作台 写下灵感，开始创作 图片生成 剧本创作 视频生成 ＋ 参考图 0/4 活动投稿 暂不参加 每周任务 生图挑战 Prompt 共创计划 图片生成 ",
       "overflow": 0,
       "landing": "create"
     },
@@ -373,6 +366,20 @@
       "target": "/community-options/c-prototype?page=create&device=pc",
       "passed": true,
       "sample": "AIGC 生成 让灵感成为作品 11/29 10:00 图片模型 · 创意模型 · 4:3 尝试柔和光线下的海边构图 本次生成未完成 请调整提示词或稍后重试 重新编辑 11/30 ",
+      "overflow": 0,
+      "landing": "create"
+    },
+    {
+      "target": "/community-options/c-prototype?page=create&state=create-image&device=mobile",
+      "passed": true,
+      "sample": "浏览官方模板 › AI 灵感工作台 写下灵感，开始创作 图片生成 剧本创作 视频生成 ＋ 参考图 0/4 活动投稿 暂不参加 每周任务 生图挑战 Prompt 共创计划 图片生成 ",
+      "overflow": 0,
+      "landing": "create"
+    },
+    {
+      "target": "/community-options/c-prototype?page=create&state=create-video&device=mobile",
+      "passed": true,
+      "sample": "浏览官方模板 › AI 灵感工作台 写下灵感，开始创作 图片生成 剧本创作 视频生成 ＋ 参考图 0/1 添加参考视频 活动投稿 暂不参加 Prompt 共创计划 视频生成 16:",
       "overflow": 0,
       "landing": "create"
     },
@@ -393,14 +400,14 @@
     {
       "target": "/community-options/c-prototype?page=invite&device=mobile",
       "passed": true,
-      "sample": "把这束灵感 递给下一位创作者 邀请好友，一起探索 AI 创作 多元拾光 · 创作者邀请函 DEMO-ONLY 复制邀请码 3 位好友已加入 累计获得 600 积分 好友完成首次发布",
+      "sample": "邀请好友，一起创作 每位好友三项奖励合计 200 积分 邀请奖励 查看规则 › 完成注册 好友成功建立邀请关系。 +50 积分 首次互动 好友首次有效点赞、评论或收藏作品或闪念。 ",
       "overflow": 0,
       "landing": "invite"
     },
     {
       "target": "/community-options/c-prototype?page=invite&device=pc",
       "passed": true,
-      "sample": "邀请好友，一起创作 查看完整规则 › 好友完成任务，每位最高可得 300 积分。 注册 好友完成注册并绑定邀请码 +100 积分 首次互动 好友完成首次有效点赞或评论 +100 积",
+      "sample": "邀请好友，一起创作 每位好友三项奖励合计 200 积分 邀请明细 → 邀请奖励 查看规则 › 完成注册 好友成功建立邀请关系。 +50 积分 首次互动 好友首次有效点赞、评论或收藏",
       "overflow": 0,
       "landing": "invite"
     },
@@ -454,16 +461,16 @@
       "landing": "mine"
     },
     {
-      "target": "/community-options/c-prototype?page=model-plaza&category=image&device=pc",
+      "target": "/community-options/c-prototype?page=model-plaza&device=pc",
       "passed": true,
-      "sample": "全部 文本 图片 音频 视频 Google 图片 gemini-3-pro-image-preview-4K ↗ 专业级多模态图像生成与编辑模型，支持 4K 输出与文字渲染。 图像",
+      "sample": "多元模型服务 查看模型能力与服务价格 ↗ 全部 9 文本 3 图片 3 音频 0 视频 3 Google 文本 gemini-3.1-pro-preview ↗ 适合需要广泛世界知",
       "overflow": 0,
       "landing": "model-plaza"
     },
     {
-      "target": "/community-options/c-prototype?page=model-plaza&device=pc",
+      "target": "/community-options/c-prototype?page=model-plaza&model=midjourney&device=pc",
       "passed": true,
-      "sample": "全部 文本 图片 音频 视频 Google 文本 gemini-3.1-pro-preview ↗ 适合需要广泛世界知识和跨模态高级推理的复杂任务。 对话 思考 多模态 输入 $1",
+      "sample": "多元模型服务 查看模型能力与服务价格 ↗ 继续查看 midjourney 打开对应模型服务 ↗ 全部 9 文本 3 图片 3 音频 0 视频 3 Google 文本 gemini-",
       "overflow": 0,
       "landing": "model-plaza"
     },
@@ -484,28 +491,28 @@
     {
       "target": "/community-options/c-prototype?page=official-templates&device=pc",
       "passed": true,
-      "sample": "全部 热门 图片 视频 文本 漫剧 图片 · Seedream 日落之前 · 海边的最后一道光 围绕日常场景完成的一次视觉创作，记录画面与提示词的探索。 使用模板 视频 · See",
+      "sample": "全部 热门 图片 视频 文本 漫剧 话题 全部话题 光影练习 图片 · Seedream 日落之前 · 海边的最后一道光 围绕日常场景完成的一次视觉创作，记录画面与提示词的探索。 ",
       "overflow": 0,
       "landing": "official-templates"
     },
     {
       "target": "/community-options/c-prototype?page=points&device=mobile",
       "passed": true,
-      "sample": "可用积分 100 今日获得 +0 近 7 日 +100 待到账 待确认 100 积分将于 2026-12-07 23:59 到期 到期明细 › AI 商城 用积分，换创作力 发现可",
+      "sample": "可用积分 100 限时 100 分 · 永久 0 分 今日获得 +0 近 7 日 +0 待到账 0 100 积分将于 2026-12-05 10:20 到期 到期明细 › AI 商",
       "overflow": 0,
       "landing": "points"
     },
     {
       "target": "/community-options/c-prototype?page=points&device=pc",
       "passed": true,
-      "sample": "可用积分 100 今日获得 +0 近 7 日获得 +100 待到账 待确认 AI 商城 用积分兑换创作权益 发现可兑换的 AI 体验权益 去兑换 100 积分将于 2026-12-",
+      "sample": "可用积分 100 限时 100 分 · 永久 0 分 今日获得 +0 近 7 日获得 +0 待到账 0 AI 商城 用积分兑换创作权益 发现可兑换的 AI 体验权益 去兑换 100",
       "overflow": 0,
       "landing": "points"
     },
     {
       "target": "/community-options/c-prototype?page=points&state=records&device=mobile",
       "passed": true,
-      "sample": "积分明细 查看到期明细 › 创作体验奖励 2026-11-29 · 已到账 +100",
+      "sample": "积分明细 查看到期明细 › 创作体验奖励 2026-10-05 · 已到账 +100",
       "overflow": 0,
       "landing": "points"
     },

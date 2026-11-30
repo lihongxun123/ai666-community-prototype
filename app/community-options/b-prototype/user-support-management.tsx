@@ -31,6 +31,7 @@ import {
 } from './operations-model';
 import { readEventConfigs } from './retained-event-config';
 import { UserIdentity } from './user-identity';
+import {inviteLimits,inviteQuota,inviteStages,readInviteRelations} from '../invite-rewards';
 import {
   readUserSupport,
   seedUserSupport,
@@ -126,7 +127,7 @@ function invitationStage(r: OpRow, label: string) {
           >
         )[label],
   );
-  if (entry?.status && ['未完成', '完成待发', '已发放'].includes(entry.status))
+  if (entry?.status && ['未完成', '完成待发', '已发放','额度已满','已追回'].includes(entry.status))
     return entry.status;
   const stage = text(r.stage);
   if (stage.includes(label) && !stage.includes('待核验'))
@@ -153,6 +154,12 @@ export function UserSupportManagement({
   go: (page: string) => void;
 }) {
   const { message, modal } = App.useApp();
+  const [,refreshInvites]=useState(0);
+  useEffect(()=>{
+    const refresh=()=>refreshInvites(n=>n+1);
+    for(const event of ['white-invite-rewards','storage'])window.addEventListener(event,refresh);
+    return ()=>{for(const event of ['white-invite-rewards','storage'])window.removeEventListener(event,refresh);};
+  },[]);
   const [support, setSupport] = useState(seed),
     [operations, setOperations] = useState(readOperations),
     [localState, setLocalState] = useState(state),
@@ -596,9 +603,16 @@ export function UserSupportManagement({
     { title: '变更时间', width: 170, render: (_, r) => recordTime(r) || '—' },
   ];
   const invitation = readEventConfigs().find((r) => r.code === 'invite_reward');
-  const retainedRelations = operations.rows.invite.filter(
-    (r) => r.type === '邀请关系',
-  );
+  const liveRelations=readInviteRelations();
+  const retainedRelations:OpRow[]=liveRelations.map(row=>{
+    const points=row.stages.filter(r=>r.status==='paid').reduce((sum,r)=>sum+r.points,0);
+    return {
+      id:'iv-demo-'+row.friend,name:'邀请关系',status:'有效',type:'邀请关系',order:0,
+      inviter:row.inviter,invitee:row.friend,reward:points>0?'已到账':'待判定',points,
+      at:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',dateStyle:'short',timeStyle:'short'}).format(row.since),
+      milestones:row.stages.map(stage=>({stage:stage.stage,status:stage.status==='paid'?'已发放':stage.status==='reversed'?'已追回':'额度已满'})),
+    };
+  });
   const managedRelations: OpRow[] = managedUsers
     .filter((u) => u.inviter)
     .map((u) => ({
@@ -1300,20 +1314,14 @@ export function UserSupportManagement({
                   children: currentInvite.pending + ' 积分',
                 },
                 {
-                  key: 'daily',
-                  label: '今日配额',
-                  children:
-                    invitation?.tasks.find(
-                      (t) => t.quota_rule.scope === 'per_day',
-                    )?.quota_rule.limit ?? '—',
+                  key: 'stages',
+                  label: '本月分阶段人数',
+                  children: inviteStages.map(item=>item.title+' '+inviteQuota(currentInvite.id,liveRelations).counts[item.id]+'/'+inviteLimits.perStage).join(' · '),
                 },
                 {
                   key: 'monthly',
-                  label: '本月配额',
-                  children:
-                    invitation?.tasks.find(
-                      (t) => t.quota_rule.scope === 'per_month',
-                    )?.quota_rule.limit ?? '—',
+                  label: '本月积分额度',
+                  children: inviteQuota(currentInvite.id,liveRelations).points.toLocaleString('zh-CN')+' / '+inviteLimits.monthly.toLocaleString('zh-CN'),
                 },
                 {
                   key: 'inviter',
@@ -1336,12 +1344,7 @@ export function UserSupportManagement({
             />
             <div className="us-rewards">
               <Space wrap>
-                {invitation?.tasks.map((t) => (
-                  <Tag key={t.task_code}>
-                    {t.name}：
-                    {t.reward_points > 0 ? t.reward_points + ' 积分' : '未配置'}
-                  </Tag>
-                ))}
+                {inviteStages.map(stage=><Tag key={stage.id}>{stage.title} · {stage.points} 积分</Tag>)}
               </Space>
             </div>
             <Table

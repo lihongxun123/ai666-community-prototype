@@ -1,0 +1,45 @@
+{
+  "origin": "http://127.0.0.1:3181",
+  "checkedAt": "2026-11-30T08:08:14.919Z",
+  "results": [
+    {
+      "name": "合并积分算法与第三号拦截",
+      "passed": true,
+      "outcome": {
+        "first": 100,
+        "reverse": 120,
+        "tieSource": "U-DEMO-101",
+        "expiredSourceAvailable": 0,
+        "requiredThird": "U-DEMO-102"
+      }
+    },
+    {
+      "name": "保留 102 后两端积分、登录和公开主页一致",
+      "passed": true,
+      "outcome": {
+        "retained": "U-DEMO-102",
+        "balance": 114,
+        "previousPhone": "停用",
+        "profile": "同一保留账号"
+      }
+    },
+    {
+      "name": "通知发送、记录与合并权限分别校验",
+      "passed": true,
+      "outcome": {
+        "view": "只能查发送记录",
+        "send": "可以发通知，直接访问历史受限",
+        "merge": "可以合并账号，历史入口隐藏"
+      }
+    },
+    {
+      "name": "离线通知、访客、重新登录和全文已读",
+      "passed": true,
+      "outcome": {
+        "guest": "隐藏个人定向消息",
+        "dismissed": "未读，下一次登录补提醒",
+        "opened": "后台由 0/1 变 1/1"
+      }
+    }
+  ]
+}

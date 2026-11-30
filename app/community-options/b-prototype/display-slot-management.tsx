@@ -30,14 +30,17 @@ import {ContentPlacements} from './content-placements';
 
 export const displaySlotTabs = [
   { key: 'homeBanner', label: '首页 Banner' },
+  { key: 'modelBanner', label: '模型广场 Banner' },
   { key: 'homeAigc', label: '首页金刚区' },
 ];
 const slotTypes: Record<string, string> = {
   homeBanner: '首页 Banner',
+  modelBanner:'模型广场 Banner',
   homeAigc: '金刚区',
 };
 const idLabels: Record<string, string> = {
   homeBanner: 'Banner ID',
+  modelBanner:'Banner ID',
   homeAigc: '导航 ID',
 };
 const active = (row: OpRow) =>
@@ -70,7 +73,7 @@ function slotJump(row: OpRow) {
       jump_url: url,
       jump_type:
         configuredType ||
-        (tabFor(row) === 'homeBanner'
+        (['homeBanner','modelBanner'].includes(tabFor(row))
           ? 'link'
           : /^https:\/\//i.test(url)
             ? 'external'
@@ -90,7 +93,7 @@ function slotJump(row: OpRow) {
     jump_url: target
       ? '/community-options/c-prototype?page=' + target.page.replace('?', '&')
       : '',
-    jump_type: tabFor(row) === 'homeBanner' ? 'link' : 'internal',
+    jump_type: ['homeBanner','modelBanner'].includes(tabFor(row)) ? 'link' : 'internal',
     target_platform: '',
   };
 }
@@ -133,7 +136,7 @@ function ExistingDisplaySlots({
   const [loadFailed, setLoadFailed] = useState(state === 'load-failed');
   const jumpType = Form.useWatch('jump_type', form);
   const label = displaySlotTabs.find((t) => t.key === tab)!.label;
-  const banner = tab === 'homeBanner';
+  const banner = ['homeBanner','modelBanner'].includes(tab);
   const nav = tab === 'homeAigc';
   const ad = tab === 'flashFirst';
   const generic = !banner && !nav && !ad;

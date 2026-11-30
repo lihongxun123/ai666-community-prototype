@@ -1,7 +1,8 @@
 // Published local prototype configuration shared by B operations and C homepage.
 import {prototypeStore as sessionStorage} from './storage';
-export type Slot={id:string;title:string;type:string;status:string;target:string;device:string;cover?:string};
+export type Slot={id:string;title:string;type:string;status:string;target:string;device:string;cover?:string;jump_url?:string};
 export const defaultSlots:Slot[]=[
+  {id:'sl-model-banner',title:'多元模型服务',type:'模型广场 Banner',status:'已发布',target:'模型价格目录',device:'全端',cover:'/home-prototype/banner.png'},
   {id:'sl-banner',title:'一起画个夏天',type:'首页 Banner',status:'已发布',target:'活动 · 生图挑战',device:'全端',cover:'banner'},
   {id:'sl-mobile-tutorial',title:'教程',type:'金刚区',status:'已发布',target:'教程',device:'移动端'},
   {id:'sl-mobile-topics',title:'专题',type:'金刚区',status:'已发布',target:'专题列表',device:'移动端'},
@@ -12,11 +13,11 @@ export const defaultSlots:Slot[]=[
   {id:'sl-pc-models',title:'模型直通车',type:'金刚区',status:'已发布',target:'模型直通车',device:'仅 PC'},
   {id:'sl-pc-post',title:'发布帖子',type:'金刚区',status:'已发布',target:'发布帖子',device:'仅 PC'},
 ];
-export const slotTargets=['教程','加入社群','今日下一步','AI应用','专题列表','活动中心','每日签到','MakeNow','一句话生成','模型直通车','发布帖子'];
+export const slotTargets=['模型价格目录','教程','加入社群','今日下一步','AI应用','专题列表','活动中心','每日签到','MakeNow','一句话生成','模型直通车','发布帖子'];
 const activityCodes:Record<string,string>={'每周任务':'meizhourenwu','生图挑战':'ai_image_challenge','Prompt 共创计划':'prompt_co_creation','邀请有礼':'referral','新手任务':'newbie_task','七日成长计划':'growth_7day'};
 const topicKeys:Record<string,string>={'电商营销':'perfume','角色创作':'character','图像修复':'restore','写作表达':'writing'};
 export function resolveSlotTarget(target:string):{page:string;href?:string}|null{
-  const map:Record<string,string>={'教程':'tutorials','加入社群':'join-community','今日下一步':'home','AI应用':'apps','专题列表':'topics','活动中心':'activities','每日签到':'checkin','一句话生成':'create','发布帖子':'post-edit?state=post','模型直通车':'model-plaza','MakeNow':'makenow'};
+  const map:Record<string,string>={'模型价格目录':'model-plaza','教程':'tutorials','加入社群':'join-community','今日下一步':'home','AI应用':'apps','专题列表':'topics','活动中心':'activities','每日签到':'checkin','一句话生成':'create','发布帖子':'post-edit?state=post','模型直通车':'model-plaza','MakeNow':'makenow'};
   if(map[target])return {page:map[target]};
   if(target.startsWith('活动 · ')){const code=activityCodes[target.slice(5)];return code?{page:'activity?item='+code}:null;}
   if(target.startsWith('专题 · ')){const name=target.slice(5);const key=topicKeys[name];if(key!==undefined)return {page:'topic?theme='+key};try{const rows=JSON.parse(sessionStorage.getItem('bp-op-topics')||'[]') as {id:string;title:string;status:string}[];const match=rows.find(r=>r.title===name&&r.status==='已发布');return match?{page:'topic?theme='+match.id.replace(/^tp-/,'')}:null;}catch{return null;}}

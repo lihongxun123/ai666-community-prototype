@@ -71,7 +71,7 @@
       "source": "model-detail.html",
       "label": "模型详情",
       "actions": "模型卡展示报价单位，外部服务承接实际购买与定价。",
-      "target": "/community-options/c-prototype?page=model-plaza&category=image&device=pc",
+      "target": "/community-options/c-prototype?page=model-plaza&model=midjourney&device=pc",
       "backend": [
         "aigc-models",
         "aigc-runtime-detail",
@@ -371,14 +371,14 @@
       "source": "mobile-create-image.html",
       "label": "移动端 H5 · 图片生成",
       "actions": "提示词、参考图、画幅、模型和生成。",
-      "target": "/community-options/c-prototype?page=create&device=mobile"
+      "target": "/community-options/c-prototype?page=create&state=create-image&device=mobile"
     },
     {
       "category": "手机及独立场景",
       "source": "mobile-create-video.html",
       "label": "移动端 H5 · 视频生成",
       "actions": "切换视频，设置参数，查看任务和成果。",
-      "target": "/community-options/c-prototype?page=create&device=mobile"
+      "target": "/community-options/c-prototype?page=create&state=create-video&device=mobile"
     },
     {
       "category": "手机及独立场景",
@@ -413,7 +413,7 @@
       "source": "mobile-campaign-detail.html",
       "label": "移动端 H5 · AI 生图创作挑战",
       "actions": "查看投稿条件并带入活动。",
-      "target": "/community-options/c-prototype?page=activity&item=prompt_co_creation&device=mobile"
+      "target": "/community-options/c-prototype?page=activity&item=ai_image_challenge&device=mobile"
     },
     {
       "category": "手机及独立场景",
@@ -455,7 +455,7 @@
       "source": "mobile-tasks.html",
       "label": "移动端 H5 · 新手任务",
       "actions": "每周任务、进度与创作入口。",
-      "target": "/community-options/c-prototype?page=activity&item=meizhourenwu&device=mobile"
+      "target": "/community-options/c-prototype?page=activity&item=newbie_task&device=mobile"
     },
     {
       "category": "手机及独立场景",
@@ -1163,6 +1163,12 @@
       "label": "后台用户管理",
       "route": "/b/system/admin-users",
       "target": "/community-options/b-prototype?page=system-admins"
+    },
+    {
+      "side": "C",
+      "label": "MakeNow 返回社区",
+      "route": "/landing/platform-handoff",
+      "target": "/landing/platform-handoff?state=success&device=mobile"
     }
   ]
 }

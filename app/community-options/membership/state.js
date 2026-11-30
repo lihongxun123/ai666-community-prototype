@@ -1,3 +1,5 @@
+import {currentAccountId} from '../active-account';
+
 /* Local membership accounts, prices, benefit grants and order recovery used by both white prototypes. */
 export const membership = (() => {
   'use strict';
@@ -8,7 +10,7 @@ export const membership = (() => {
   }
   const dayMs = 86400000;
   const localOffset = 8 * 3600000;
-  const baseAccount = 'demo';
+  const baseAccount = 'U-DEMO-101';
   const actions = ['open', 'renew', 'upgrade'];
   const appearances = ['month', 'quarter', 'year', 'jade'];
   const annualGift = 'MakeNow 订阅兑换码';
@@ -62,9 +64,9 @@ export const membership = (() => {
   }
   function seed(preset='new') {
     const time = Date.now();
-    const user = initUser(preset);
+    const user=initUser(preset),accountId=currentAccountId();
     const state = {
-      version:2, accountId:baseAccount, accounts:{[baseAccount]:user}, user, plans:structuredClone(plansSeed), orders:[], logs:[],
+      version:2, accountId, accounts:{[accountId]:user}, user, plans:structuredClone(plansSeed), orders:[], logs:[],
       campaigns:[{id:'welcome-week',name:'会员体验周',planIds:['month'],actions:['open'],price:25,start:iso(time-2*dayMs),end:iso(time+5*dayMs),enabled:true}],
       codes:['nocodes','support'].includes(preset) ? [] : ['DEMO-MK-0001','DEMO-MK-0002'].map(value=>({value,status:'available',orderId:null})),
       activityBudget:{pending:0,used:0}
@@ -72,7 +74,7 @@ export const membership = (() => {
     if (['support','expired'].includes(preset)) {
       const at = preset === 'expired' ? endAfter(user.expiresAt,'month',-12) : iso(time-dayMs);
       const historic = {
-        id:preset === 'expired' ? 'DEMO-ORDER-EXPIRED' : 'DEMO-ORDER-01',
+        id:preset === 'expired' ? 'DEMO-ORDER-EXPIRED' : 'DEMO-ORDER-01', accountId,
         planId:'year',planName:'年卡',action:'open',amount:199,points:1990,months:12,expiry:user.expiresAt,
         createdAt:at,paidAt:at,payBy:at,status:'paid',code:null,gift:annualGift,giftStatus:'pending',source:'profile',offer:'常规价',note:''
       };
@@ -88,7 +90,13 @@ export const membership = (() => {
     state.version=2;
     state.accountId ||= baseAccount;
     state.accounts ||= {[state.accountId]:state.user};
-    state.user = state.accounts[state.accountId];
+    if (Object.hasOwn(state.accounts,'demo')) {
+      state.accounts[baseAccount] ??= state.accounts.demo;
+      delete state.accounts.demo;
+    }
+    state.accountId=currentAccountId();
+    state.accounts[state.accountId] ??= initUser('new');
+    state.user=state.accounts[state.accountId];
     state.activityBudget ||= {pending:0,used:0};
     for (const user of Object.values(state.accounts)) {
       user.wearFrame ??= true;
@@ -108,7 +116,7 @@ export const membership = (() => {
     }
     state.plans.sort((a,b)=>a.order-b.order);
     for (const order of state.orders) {
-      order.accountId ||= baseAccount;
+      if(!order.accountId||order.accountId==='demo')order.accountId=baseAccount;
       const plan = state.plans.find(item=>item.id===order.planId);
       normalizeDuration(order,order.periodUnit || 'month',order.periodCount ?? order.months ?? plan?.months ?? 12);
       order.gift ??= order.planId==='year' ? annualGift : '';
@@ -503,7 +511,7 @@ export const membership = (() => {
     return state;
   }
   return {
-    read,readAdmin:load,reset(preset){save(seed(preset));return read();},
+    read,readAdmin:load,readAccount(account){const state=load();return {user:state.accounts[account]||initUser('new'),orders:state.orders.filter(order=>order.accountId===account)};},reset(preset){save(seed(preset));return read();},
     publicIdentity(accountId) {
       const user=load().accounts[accountId];
       if (!user) return null;

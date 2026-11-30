@@ -1,10 +1,11 @@
 'use client';
 import {useSyncExternalStore} from 'react';
+import {currentAccountId,defaultAccountId,isAccountSessionActive,subscribeAccount} from './active-account';
 
 export type Recipient={id:string;name:string;readAt:string};
 export type Delivery={id:string;title:string;body:string;at:string;recipients:Recipient[]};
 const key='white-targeted-deliveries-v1';
-export const defaultReader='U-DEMO-101';
+export const defaultReader=defaultAccountId;
 
 function storageKey(){
   if(typeof window==='undefined')return key;
@@ -16,10 +17,10 @@ export function readDeliveries():Delivery[]{return JSON.parse(snapshot());}
 function listen(fn:()=>void){window.addEventListener('white-deliveries',fn);window.addEventListener('storage',fn);return()=>{window.removeEventListener('white-deliveries',fn);window.removeEventListener('storage',fn);};}
 export function useDeliveries():Delivery[]{return JSON.parse(useSyncExternalStore(listen,snapshot,()=>'[]'));}
 export function currentReader(){
-  if(typeof window==='undefined')return defaultReader;
-  const sample=new URLSearchParams(location.search).get('reader');
-  return sample&&/^U-DEMO-\d+$/.test(sample)?sample:defaultReader;
+  if(typeof window==='undefined')return '';
+  return new URLSearchParams(location.search).get('page')!=='login'&&isAccountSessionActive()?currentAccountId():'';
 }
+export function useCurrentReader(){return useSyncExternalStore(subscribeAccount,currentReader,()=>'');}
 function write(rows:Delivery[]){localStorage.setItem(storageKey(),JSON.stringify(rows));window.dispatchEvent(new Event('white-deliveries'));}
 type UserRow={id:string;name:string;kind:string;status:string};
 export const eligible=(user:UserRow)=>user.kind==='普通用户'&&user.status==='正常';

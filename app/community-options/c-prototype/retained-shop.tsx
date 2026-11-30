@@ -4,7 +4,7 @@ import {membershipDestination} from '../membership/page-content';
 import {useFeedbackExpiry} from './transient-feedback';
 /* oxlint-disable next/no-img-element -- The artwork is copied from the local C-end repository. */
 import { useEffect, useRef, useState } from 'react';
-import { pointBalance, prototypeStore, shopRecords, type ShopRecord } from './storage';
+import { pointBalance, subscribePointsChange,prototypeStore, shopRecords, type ShopRecord } from './storage';
 import { readShopProducts, consumeStock, readShopSites, productAvailable, type ShopProduct } from '../b-prototype/operations-data';
 import './retained-shop.css';
 
@@ -58,13 +58,14 @@ export function RetainedShop({ page, state, go }: Props) {
   const [recordsRetried, setRecordsRetried] = useState(false);
   const submitted = useRef(false);
   const [balance, setBalance] = useState(pointBalance);
+  useEffect(()=>subscribePointsChange(()=>setBalance(pointBalance())),[]);
   const dialog = useRef<HTMLDialogElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const result = records.find((item) => item.status === 'success' && item.productId === selected.id);
   const resultUrl = siteUrl(result?.site || selected.site, result?.siteId || selected.siteId);
   const visibleRecords = records.slice(0, recordLimit);
   const hasMoreRecords = recordLimit < records.length;
-  const displayedBalance = exchangeState === 'insufficient' ? Math.max(0, selected.price - 1) : exchangePage ? Math.max(balance, selected.price + 50) : balance;
+  const displayedBalance = exchangeState === 'insufficient' ? Math.max(0, selected.price - 1) : reviewFixture&&exchangePage ? Math.max(balance, selected.price + 50) : balance;
   const available = displayedBalance >= selected.price;
   const validPrice = Number.isFinite(selected.price) && selected.price >= 0;
   const soldout = ['soldout','unavailable'].includes(exchangeState) || !productAvailable(selected) || Number(selected.stock) <= 0;
@@ -149,6 +150,7 @@ export function RetainedShop({ page, state, go }: Props) {
     if(!consumeStock(selected.id,next.id)){submitted.current = false;setNotice('商品暂缺货，积分未扣除。');return;}
     const updated = [next, ...readRecords()];
     prototypeStore.setItem('cp-shop-records', JSON.stringify(updated));
+    window.dispatchEvent(new Event('cp-task-change'));
     setCatalog(readShopProducts());
     setRecords(displayRecords());
     setBalance(pointBalance());

@@ -14545,19 +14545,21 @@
           end:at+((n%17)+1)*3600000,reviewEnd:at+86400000+((n%19)+1)*3600000,
           channel:['xiaohongshu','wechat_group','douyin_organic','douyin_paid','wechat_moments','duoyuan_direct','missing','missing'][(n%311)%8],
           output,'work-type':output==='text'?'other':output,model:output==='image'?'image-general':output==='video'?'video-general':'unknown',series:output==='image'?'image':output==='video'?'video':'text',
-          author:n%11===0?'official':'user',type:n%9===0?'post':'work',source:['community','aigc','makenow'][n%3],topic:output==='video'?'video':'image',
+          author:n%23===0?'unknown':n%17===0?'platform':n%11===0?'official':'user',type:n%9===0?'post':'work',source:['community','aigc','makenow'][n%3],topic:output==='video'?'video':'image',
           activity:['campaign-image','new-user','seven-day'][n%3],'activity-code':['campaign-image','new-user','none'][n%3],period:n%2?'current':'history',task:['generate','work-submission','activity-submission','sign-in'][n%4],
           'participation-mode':['join','register','submission'][n%3], 'reward-state':n%19===0?'failed':n%13===0?'pending':n%17===0?'reversed':'issued',
           'points-source':['activity','task','sign-in','invite','manual','model','store'][n%7],exchange:['model','tool','service'][n%3],trigger:['activity','points-issued','exchange'][n%3],
           'failure-group':terminal==='failed'?['timeout','safety','parameter','quota','other'][n%5]:'none',
           domain:['review','generation','reward','growth'][n%4],severity:n%5===0?'critical':n%3===0?'warning':'attention','object-state':['pending','processing','failed'][n%3],
-          terminal,n,points:20+(n%12)*10,submitted:n%5<3,published:n%5<2,review:n%17===0?'failed':n%5===0?'rejected':'approved',
+          terminal,n,submissionAt:n%5<3&&n%9!==0?at+86400000:null,points:20+(n%12)*10,submitted:n%5<3,published:n%5<2,review:n%17===0?'failed':n%5===0?'rejected':'approved',
           completed:n%5!==0,eligible:true,returned:n%11<5,effective:n%11<3});
       } return rows;
     })();
     function domainSpec(state) { return state.spec.metrics.find(m=>m[1]===state.metric)||state.spec.metrics[0]; }
     Object.assign(domainLabels,{type:'内容对象',state:'当前状态',topic:'话题','task-day':'签到期次'});
     function domainContentState(row,cutoff) {
+      if(row.type==='work'&&row.n%23===3&&row.at+10*86400000<=cutoff)return 'deleted';
+      if(row.type==='work'&&row.n%19===0&&row.at+4*86400000<=cutoff)return 'banned';
       if(row.published&&row.at+172800000<=cutoff)return row.n%9===0&&row.at+30*86400000<=cutoff?'offline':'published';
       if(!row.submitted||row.at+86400000>cutoff)return 'draft';
       if(row.reviewEnd>cutoff)return 'pending';
@@ -14572,7 +14574,7 @@
     function domainSelectedRows(state, start, end, metric=domainSpec(state)) {
       const cutoff=+end+86400000-1, beginning=+start;
       const key=metric[1], mode=metric[4];
-      const facts=state.kind==='content'&&mode==='snapshot'?[...new Map(domainFacts.filter(r=>r.at<=cutoff).map(r=>[r.work,r])).values()]:domainFacts;
+      const facts=state.kind==='content'&&mode==='snapshot'?[...new Map(domainFacts.filter(r=>r.at<=cutoff).map(r=>[r.type+'/'+r.work,r])).values()].filter(r=>domainContentState(r,cutoff)!=='deleted'):domainFacts;
       let rows=facts.map(r=>({...r,state:domainContentState(r,cutoff),'task-day':r.day})).filter(r=>{
         const time=['returnRate','effectiveRate'].includes(key)?(r.trigger==='activity'?r.at:r.end):['success','failure','successRate','failureRate','successUsers','failureUsers','cancelled','failureReasons','results','generationSubmit','tasks','taskUsers','pointsUsers','issuedPoints','exchanges','exchangeUsers','exchangePoints'].includes(key)?r.end:['reviewHours','reviewPass','reviewFailure','approved','approvedUsers','rejected','rejectedUsers'].includes(key)?r.reviewEnd:['submitted','submitUsers','creators'].includes(key)?r.at+86400000:['published','publishUsers'].includes(key)?r.at+172800000:r.at;
         return (mode==='snapshot'?r.at<=cutoff:time>=beginning&&time<=cutoff) && [...state.filters].every(([k,v])=>
@@ -14588,7 +14590,7 @@
       if(key==='taskRate'&&domainTaskScopeReason(state))return {value:null,num:0,den:null,immature:0,count:0,reason:domainTaskScopeReason(state)};
       const unique=(list,field='id')=>new Set(list.map(r=>r[field])).size;
       const terminal=rows.filter(r=>r.end<=cutoff), success=terminal.filter(r=>r.terminal==='success'), failed=terminal.filter(r=>r.terminal==='failed');
-      let selected=rows,num=0,den=null,immature=0;
+      let selected=rows,num=0,den=null,immature=0,reason='';
       if(['success','successUsers','results'].includes(key)) selected=success;
       if(['failure','failureUsers','failureReasons'].includes(key)) selected=failed;
       if(key==='cancelled') selected=terminal.filter(r=>r.terminal==='cancelled');
@@ -14598,7 +14600,7 @@
       if(['createdWorks','createdUsers'].includes(key)) selected=rows.filter(r=>r.type==='work');
       if(['approved','approvedUsers','rejected','rejectedUsers'].includes(key)) selected=rows.filter(r=>r.type==='work'&&r.review===(key.startsWith('approved')?'approved':'rejected'));
       const isOffline=r=>r.published&&r.n%9===0&&r.at+30*86400000<=cutoff;
-      if(['interactions','likes','favorites','comments','shares'].includes(key)) selected=rows.filter(r=>r.published&&r.at+172800000<=cutoff&&!isOffline(r));
+      if(['interactions','likes','favorites','comments','shares'].includes(key)) selected=rows.filter(r=>r.published&&r.at+172800000<=cutoff&&domainContentState(r,cutoff)==='published');
       if(key==='offline') selected=rows.filter(isOffline);
       if(key==='reviewBacklog') selected=rows.filter(r=>r.submitted&&r.at+86400000<=cutoff&&r.reviewEnd>cutoff);
       if(['submissions','submissionUsers'].includes(key)) selected=rows.filter(r=>r['participation-mode']==='submission'&&r.n%5!==0);
@@ -14610,7 +14612,7 @@
       if(key==='rewardPending') selected=rows.filter(r=>r['reward-state']==='pending');
       if(key==='rewardFailures') selected=rows.filter(r=>r['reward-state']==='failed');
       if(key==='creators') selected=selected.filter(r=>r.author==='user');
-      if(state.kind==='content')selected=[...new Map(selected.map(row=>[row.work,row])).values()];
+      if(state.kind==='content')selected=[...new Map(selected.map(row=>[row.type+'/'+row.work,row])).values()];
       if(['successRate','failureRate'].includes(key)){num=unique(key==='successRate'?success:failed);den=unique([...success,...failed]);}
       else if(['reviewPass','reviewFailure','reviewHours'].includes(key)) {const done=rows.filter(r=>r.submitted&&r.reviewEnd>=r.at+86400000&&r.reviewEnd<=cutoff);den=done.length;num=key==='reviewHours'?done.reduce((s,r)=>s+(r.reviewEnd-r.at-86400000)/3600000,0):done.filter(r=>r.review===(key==='reviewPass'?'approved':'failed')).length;}
       else if(['taskRate','rewardRate'].includes(key)){den=key==='taskRate'?unique(rows.filter(r=>r.eligible),'user'):unique(rows);num=key==='taskRate'?unique(rows.filter(r=>r.eligible&&r.completed),'user'):unique(rows.filter(r=>r['reward-state']==='issued'));}
@@ -14621,7 +14623,8 @@
         const triggerAt=r=>key==='generationSubmit'||r.trigger!=='activity'?r.end:r.at;
         const first= key==='generationSubmit'?eligible:[...new Map(eligible.slice().sort((a,b)=>triggerAt(b)-triggerAt(a)).map(r=>[r.user,r])).values()];
         const mature=first.filter(r=>triggerAt(r)+days*86400000<=asOf); immature=first.length-mature.length;
-        den=unique(mature,key==='generationSubmit'?'id':'user');num=unique(mature.filter(r=>key==='generationSubmit'?r.type==='work'&&r.submitted&&r.at+86400000>r.end&&r.at+86400000<=r.end+days*86400000:(r.n%14)+1<=days&&(key==='returnRate'?r.returned:r.effective)),key==='generationSubmit'?'id':'user');
+        den=unique(mature,key==='generationSubmit'?'id':'user');num=unique(mature.filter(r=>key==='generationSubmit'?withinSubmissionWindow(r):(r.n%14)+1<=days&&(key==='returnRate'?r.returned:r.effective)),key==='generationSubmit'?'id':'user');
+        if(key==='generationSubmit'&&state.submissionCoverage==='partial'&&mature.length)reason='部分主单的作品关联或提交记录未覆盖，暂不可计算。';
       }
       else if(key==='missingRate') {const f=new Map(state.filters); if(given&&given.length)f.set(state.group,given[0][state.group]); const gRows=growthFilteredRows(start,end,'registration',f); const agg=growthAggregate(gRows);den=agg.registered;num=growthAggregate(gRows.filter(r=>r.channel==='missing')).registered;}
       else if(['issuedPoints','spentPoints','exchangePoints','returnedPoints','reversedPoints'].includes(key)) num=selected.reduce((s,r)=>s+r.points,0);
@@ -14629,8 +14632,11 @@
       else if(key==='results') num=selected.reduce((s,r)=>s+(r.output==='image'?4:1),0);
       else if(key==='participants') num=unique(selected,'user');
       else if(key==='tasks') num=new Set(selected.map(r=>`${r.user}/${r.task}/${r.task==='sign-in'?r.day:r.period}`)).size;
-      else num=unique(selected, key.endsWith('Users')||['creators','taskUsers','pointsUsers'].includes(key)?'user':state.kind==='content'?'work':'id');
-      return {value:den!==null?(den<5?null:(key==='reviewHours'?num/den:num/den*100)):num,num,den,immature,count:rows.length};
+      else num=key==='stock'||key==='structure'?new Set(selected.map(row=>row.type+'/'+row.work)).size:unique(selected, key.endsWith('Users')||['creators','taskUsers','pointsUsers'].includes(key)?'user':state.kind==='content'?'work':'id');
+      return {value:reason?null:den!==null?(den<5?null:(key==='reviewHours'?num/den:num/den*100)):num,num:reason?null:num,den,immature,count:rows.length,reason};
+    }
+    function withinSubmissionWindow(row) {
+      return row.submissionAt!==null&&row.submissionAt>=row.end&&row.submissionAt<=row.end+168*3600000;
     }
     function domainFormat(result,metric) {return result.value===null?'—':metric[3]==='%'?`${result.value.toFixed(1)}%`:metric[3]==='小时'?result.value.toFixed(1):Math.round(result.value).toLocaleString('zh-CN');}
     function domainLabel(state,key,value) {
@@ -14644,7 +14650,7 @@
         const cutoff=+state.end+86400000-1,firstPublish=new Map();
         domainFacts.filter(r=>r.published).forEach(r=>firstPublish.set(r.work,Math.min(firstPublish.get(r.work)||Infinity,r.at+172800000)));
         const metric=state.spec.metrics.find(m=>m[1]==='stock');
-        domainSelectedRows(state,state.start,state.end,metric).filter(r=>r.published&&r.at+172800000<=cutoff&&!(r.n%9===0&&r.at+30*86400000<=cutoff)).forEach(row=>{
+        domainSelectedRows(state,state.start,state.end,metric).filter(r=>r.published&&r.at+172800000<=cutoff&&domainContentState(r,cutoff)==='published').forEach(row=>{
           const likes=row.n%80,favorites=row.n%23,comments=row.n%7,shares=row.n%5;
           state.rankingCache.set(row.work,{id:row.work,likes,favorites,comments,shares,total:likes+favorites+comments+shares,published:firstPublish.get(row.work),type:domainLabel(state,'work-type',row['work-type']),author:domainLabel(state,'author',row.author)});
         });
@@ -14709,7 +14715,7 @@
       const basis={event:'发生日期',snapshot:'每日截止快照',ratio:'完成日期',average:'审核完成日期',cohort:state.metric==='generationSubmit'?'生成成功批次':'激励触发批次',reward:'应奖批次',eligibility:'资格形成批次',registration:'注册日期'}[metric[4]];
       view.querySelector('[data-domain-scope]').textContent=`${formatAnalyticsDate(state.start)} 至 ${formatAnalyticsDate(state.end)} · ${basis}${metric[4]==='cohort'?` · ${state.metric==='generationSubmit'?7:state.window} 日观察窗`:''}`;
       view.querySelector('[data-domain-comparison]').textContent=compare?`前期 ${formatAnalyticsDate(previousStart)} 至 ${formatAnalyticsDate(previousEnd)}：${domainFormat(previous,metric)} · 变化 ${diff(current,previous)}`:'';
-      view.querySelector('[data-domain-boundary]').textContent=current.den!==null?`分子 ${current.num.toLocaleString('zh-CN')} / 分母 ${current.den.toLocaleString('zh-CN')}${current.immature?` · 未成熟 ${current.immature}`:''}${current.den<5?' · 分母不足 5，暂不展示比率':''}`:metric[4]==='snapshot'?'区间总值取末日快照，不累计每日存量。':'';
+      view.querySelector('[data-domain-boundary]').textContent=current.reason||(current.den!==null?`分子 ${current.num.toLocaleString('zh-CN')} / 分母 ${current.den.toLocaleString('zh-CN')}${current.immature?` · 未成熟 ${current.immature}`:''}${current.den<5?' · 分母不足 5，暂不展示比率':''}`:metric[4]==='snapshot'?'区间总值取末日快照，不累计每日存量。':'');
       const selected=[...state.filters].filter(([k,v])=>v!=='all'&&!['compare'].includes(k));
       view.querySelector('[data-domain-chips]').innerHTML=selected.map(([k,v])=>`<button class="btn" data-domain-remove="${escapeAttribute(k)}">${escapeHtml(domainLabels[k]||k)}：${escapeHtml(domainLabel(state,k,v))} ×</button>`).join('');
       const buckets=[]; for(let date=new Date(state.start);date<=state.end;) {let end=new Date(date); if(state.granularity==='week'||state.granularity==='auto'&&days>14)end=shiftAnalyticsDate(date,6-((date.getDay()+6)%7)); if(end>state.end)end=new Date(state.end); buckets.push({start:new Date(date),end,current:domainMeasure(state,date,end),previous:domainMeasure(state,shiftAnalyticsDate(date,-days),shiftAnalyticsDate(end,-days))});date=shiftAnalyticsDate(end,1);}
@@ -14748,8 +14754,10 @@
       let dimensions=toolbar.querySelector('[data-creation-dimensions]');
       if(!dimensions){dimensions=document.createElement('div');dimensions.className='creation-dimension-switch';dimensions.dataset.creationDimensions='true';dimensions.setAttribute('role','group');dimensions.setAttribute('aria-label','表格拆分维度');toolbar.prepend(dimensions);}
       dimensions.innerHTML=[...groupControl.options].map(option=>`<button type="button" data-creation-group="${escapeAttribute(option.value)}" aria-pressed="${option.value===state.group}">${escapeHtml(option.textContent)}</button>`).join('');
+      const coverage=view.querySelector('[data-submission-coverage]');
+      if(coverage)coverage.hidden=state.metric!=='generationSubmit';
       const ratio=current.den!==null||Boolean(current.reason);
-      const basisLabels=state.metric==='taskRate'?['完成用户','合资格用户']:state.metric==='generationSubmit'?['窗内提交主单','成熟成功主单']:state.kind==='creation'?['命中主单','终态主单']:['分子','分母'];
+      const basisLabels=state.metric==='taskRate'?['完成用户','合资格用户']:state.metric==='generationSubmit'?['窗内提交主单','成熟成功主单']:['successRate','failureRate'].includes(state.metric)?[state.metric==='successRate'?'成功主单':'失败主单','成功及失败主单']:state.kind==='creation'?['命中主单','终态主单']:['分子','分母'];
       const total=state.grouped.reduce((sum,row)=>sum+(row.current.value||0),0);
       if(state.metric!=='favorites')table.innerHTML=`<thead><tr><th>${escapeHtml(domainLabels[state.group])}</th><th>${escapeHtml(metric[2])}</th>${ratio?`<th>${basisLabels[0]}</th><th>${basisLabels[1]}</th>`:'<th>占当前范围</th>'}${compare?'<th>前期</th><th>变化</th>':''}<th>明细</th></tr></thead><tbody>${state.grouped.map((row,i)=>`<tr><td><button class="btn link" data-domain-filter="${i}">${escapeHtml(row.label)}</button></td><td><strong>${domainFormat(row.current,metric)}</strong></td>${ratio?`<td>${row.current.num}</td><td>${row.current.den}</td>`:`<td>${total?((row.current.value||0)/total*100).toFixed(1)+'%':'—'}</td>`}${compare?`<td>${domainFormat(row.previous,metric)}</td><td>${diff(row.current,row.previous)}</td>`:''}<td><button class="btn link" data-domain-detail="${i}">${state.kind==='creation'?'查看记录':'查看详情'}</button></td></tr>`).join('')||`<tr><td colspan="8"><div class="creation-empty">当前筛选下没有记录<button class="btn link" data-domain-clear>清除筛选</button></div></td></tr>`}</tbody>`;
       // User groups can overlap: never present summed distinct-user groups as a population share.
@@ -14765,6 +14773,20 @@
       empty.textContent=noRows?'当前筛选下没有记录':current.den===0&&current.immature>0?'观察期未结束，暂不计算比率':allMissing?'各时段样本不足，暂不绘制比率趋势':'';
       if(ratio)view.querySelector('[data-domain-boundary]').textContent=`${basisLabels[0]} ${current.num} / ${basisLabels[1]} ${current.den}${current.immature?' · 观察中 '+current.immature:''}${current.den<5?' · 分母不足 5，暂不展示比率':''}`;
       if(current.reason){view.querySelector('[data-domain-boundary]').textContent=current.reason;empty.textContent=current.reason;empty.hidden=false;chart.hidden=true;table.querySelector('tbody').innerHTML=`<tr><td colspan="8">${escapeHtml(current.reason)}</td></tr>`;}
+      let stock=view.querySelector('[data-stock-breakdown]');
+      if(state.kind==='content'&&!stock){stock=document.createElement('section');stock.dataset.stockBreakdown='true';stock.className='analytics-extra';table.closest('.table-wrap').before(stock);}
+      if(stock){
+        stock.hidden=state.metric!=='stock';
+        if(!stock.hidden){
+          const items=domainSelectedRows(state,state.start,state.end);
+          const authors=[['user','用户'],['platform','平台'],['official','官方'],['unknown','归属待确认']];
+          const statuses=[['published','已发布'],['offline','已下架'],['banned','已封禁'],['other','其他未删除']];
+          const count=(key,value)=>items.filter(row=>value==='other'?!['published','offline','banned'].includes(row[key]):row[key]===value).length;
+          const counts=(key,labels)=>labels.map(([value,label])=>`<dt>${label}</dt><dd>${growthValue(count(key,value))} 件</dd>`).join('');
+          const unknown=count('author','unknown');
+          stock.innerHTML=`<h3>期末库存 · ${growthValue(items.length)} 件</h3><p>按作品与帖子分别识别内容对象。作品先取期末最新版本，再排除已删除作品。</p><div class="analytics-stock-grid"><section><h4>内容归属</h4><dl>${counts("author",authors)}</dl></section><section><h4>内容状态</h4><dl>${counts("state",statuses)}</dl></section></div>${unknown?'<p>合计含归属待确认内容，完整普通用户存量暂不可计算。</p>':''}`;
+        }
+      }
       const legend=view.querySelector('[data-domain-legend]').parentElement;
       legend.hidden=!empty.hidden;
     }
@@ -14774,6 +14796,7 @@
       let records=domainSelectedRows(state,state.start,state.end).filter(record=>record[state.group]===row.key);
       if(['success','successUsers','results','generationSubmit'].includes(key))records=records.filter(r=>r.terminal==='success');
       if(['failure','failureUsers','failureReasons'].includes(key))records=records.filter(r=>r.terminal==='failed');
+      if(['successRate','failureRate'].includes(key))records=records.filter(r=>r.end<=cutoff&&['success','failed'].includes(r.terminal));
       if(key==='cancelled')records=records.filter(r=>r.terminal==='cancelled');
       if(['processing','backlog'].includes(key))records=records.filter(r=>r.end>cutoff&&(key==='processing'||cutoff-r.at>7200000));
       records.sort((a,b)=>b.end-a.end);
@@ -14791,7 +14814,7 @@
     }
     function renderCreationRecords(state) {
       const detail=state.view.querySelector('[data-domain-detail-panel]'),records=state.creationRecords,page=state.creationRecordPage;
-      detail.querySelector('[data-creation-records]').innerHTML=`<thead><tr><th>生成主单</th><th>终态时间</th><th>结果</th>${state.creationRecordCohort?'<th>7 日提交</th>':''}</tr></thead><tbody>${records.slice(page*10,page*10+10).map(r=>`<tr><td>${escapeHtml(r.id)}</td><td>${r.end<=+state.end+86400000-1?new Date(r.end).toLocaleString('zh-CN',{hour12:false}):'—'}</td><td>${r.end>+state.end+86400000-1?'处理中':({success:'成功',failed:'失败',cancelled:'取消'}[r.terminal]||r.terminal)}</td>${state.creationRecordCohort?`<td>${r.end+7*86400000>state.creationRecordAsOf?'观察中':r.type==='work'&&r.submitted&&r.at+86400000>r.end&&r.at+86400000<=r.end+7*86400000?'已提交':'未提交'}</td>`:''}</tr>`).join('')||'<tr><td colspan="4">暂无记录</td></tr>'}</tbody>`;
+      detail.querySelector('[data-creation-records]').innerHTML=`<thead><tr><th>生成主单</th><th>终态时间</th><th>结果</th>${state.creationRecordCohort?'<th>7 日提交</th>':''}</tr></thead><tbody>${records.slice(page*10,page*10+10).map(r=>`<tr><td>${escapeHtml(r.id)}</td><td>${r.end<=+state.end+86400000-1?new Date(r.end).toLocaleString('zh-CN',{hour12:false}):'—'}</td><td>${r.end>+state.end+86400000-1?'处理中':({success:'成功',failed:'失败',cancelled:'取消'}[r.terminal]||r.terminal)}</td>${state.creationRecordCohort?`<td>${r.end+7*86400000>state.creationRecordAsOf?'观察中':withinSubmissionWindow(r)?'已提交':'未提交'}</td>`:''}</tr>`).join('')||'<tr><td colspan="4">暂无记录</td></tr>'}</tbody>`;
       detail.querySelector('[data-creation-record-count]').textContent=`${records.length} 条 · ${page+1} / ${Math.max(1,Math.ceil(records.length/10))} 页`;
       detail.querySelector('[data-creation-prev]').disabled=page===0;detail.querySelector('[data-creation-next]').disabled=(page+1)*10>=records.length;
     }
@@ -14824,7 +14847,7 @@
         grid.insertAdjacentHTML('afterbegin',control('compare','比较周期',[['previous','前一等长周期'],['none','不比较']]));
         if(!grid.querySelector('[data-analytics-filter-control="channel"]'))grid.insertAdjacentHTML('beforeend',control('channel','注册渠道',[['all','全部渠道']]));
         if(kind==='creation') {const output=grid.querySelector('[data-analytics-filter-control="output"]');output.insertAdjacentHTML('beforeend','<option value="manga">漫剧</option>');}
-        if(kind==='content'){const states=[['all','全部状态'],['draft','草稿'],['pending','审核中'],['approved','审核通过待发布'],['rejected','审核拒绝'],['failed','审核技术失败'],['published','已发布'],['offline','已下架']];grid.querySelector('[data-analytics-filter-control="state"]').innerHTML=states.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');grid.querySelector('[data-analytics-filter-control="author"]').value='user';guide?.rules.unshift('内容存量包含截止时各状态，已发布只是子集；内容存量与结构支持按当前状态、话题、作品/帖子拆分，状态按每个查询截止重算。发生量不套用当前状态过滤。');}
+        if(kind==='content'){const states=[['all','全部状态'],['draft','草稿'],['pending','审核中'],['approved','审核通过待发布'],['rejected','审核拒绝'],['failed','审核技术失败'],['published','已发布'],['offline','已下架'],['banned','已封禁']];grid.querySelector('[data-analytics-filter-control="state"]').innerHTML=states.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');grid.querySelector('[data-analytics-filter-control="author"]').innerHTML=[['all','全部归属'],['user','用户'],['platform','平台'],['official','官方'],['unknown','归属待确认']].map(([v,l])=>`<option value="${v}">${l}</option>`).join('');guide?.rules.unshift('内容存量包含截止时各状态，已发布只是子集；内容存量与结构支持按当前状态、话题、作品/帖子拆分，状态按每个查询截止重算。发生量不套用当前状态过滤。');}
         if(kind==='quality'){grid.insertAdjacentHTML('beforeend',control('type','内容对象',[['all','作品与帖子'],['work','仅作品'],['post','仅帖子']]));guide?.rules.unshift('审核积压、耗时、通过率和技术失败率支持作品/帖子筛选与分组；非审核指标清除该条件，审核轮次与内容对象不混算。');}
         if(kind==='activity'){const period=grid.querySelector('[data-analytics-filter-control="period"]');period.innerHTML='<option value="all">全部期次</option><option value="current">演示第 2 期（DEMO-P02）</option><option value="history">演示第 1 期（DEMO-P01）</option>';grid.insertAdjacentHTML('beforeend',control('task-day','签到期次',[['all','选择签到日期'],...[...new Set(domainFacts.map(row=>row.day))].sort().reverse().map(day=>[day,day])]));guide?.rules.unshift('任务完成率仅选择具体任务和期次后按 user_no 去重计算；签到使用具体自然日期。全部任务或全部期次显示 — 并提示选择，完成用户和完成次数仍可汇总，不以用户×任务×期次替代人数。current/history 仅为两个独立演示期次键，分别显示 DEMO-P02/DEMO-P01，不表示当前或历史期次集合。');}
         if(kind==='content')grid.insertAdjacentHTML('beforeend',control('content','内容',[['all','全部内容']]));
@@ -14838,6 +14861,13 @@
         const workspace=document.createElement('div');workspace.className='domain-workspace';workspace.dataset.domainWorkspace=kind;
         workspace.innerHTML=`<div class="domain-chips" data-domain-chips></div><div class="domain-cards">${spec.metrics.slice(0,6).map(m=>`<button type="button" class="domain-card" data-domain-card="${m[1]}" aria-pressed="false"><span>${m[2]}</span><strong>—</strong><small>${m[3]}</small></button>`).join('')}</div><section class="panel"><div class="panel-head domain-toolbar"><div><b data-domain-title></b><div class="muted small" data-domain-scope></div></div><div class="field"><label>指标</label><select class="select" aria-label="专题分析指标" data-domain-metric>${spec.metrics.map(m=>`<option value="${m[1]}">${m[2]}</option>`).join('')}</select></div><div class="field"><label>观察窗</label><select class="select" aria-label="专题观察窗" data-domain-window><option value="1">1 日</option><option value="7" selected>7 日</option><option value="14">14 日</option></select></div><div class="field"><label>粒度</label><select class="select" aria-label="专题趋势粒度" data-domain-granularity><option value="auto">自动粒度</option><option value="day">按日</option><option value="week">按周</option></select></div></div><div class="panel-body"><strong class="domain-total" data-domain-total></strong><span class="muted small" data-domain-comparison></span><div class="muted small" data-domain-boundary></div><canvas data-domain-chart role="img" aria-label="指标趋势；下方可展开对应日期数据"></canvas><details><summary>查看趋势数据</summary><div class="table-wrap"><table data-domain-period-table></table></div></details></div></section><section class="panel"><div class="panel-head domain-toolbar"><div class="field"><label>分组</label><select class="select" aria-label="专题分析分组" data-domain-group>${spec.groups.map(k=>`<option value="${k}">${domainLabels[k]}</option>`).join('')}</select></div><div class="field"><label>排序</label><select class="select" aria-label="专题分组排序" data-domain-sort><option value="value">当前值从高到低</option><option value="name">名称</option></select></div><span class="muted small" data-domain-count></span></div><div class="table-wrap"><table data-domain-table></table></div></section><section class="panel" data-domain-detail-panel tabindex="-1" hidden></section><div class="domain-footer"><a class="btn link" href="analytics-metrics.html">指标定义</a><a class="btn link" href="${spec.business}">打开业务工作台</a><span class="muted small">演示数据</span></div>`;
         view.appendChild(workspace);
+        if(kind==='creation'){
+          const field=document.createElement('label');
+          field.className='field';field.dataset.submissionCoverage='true';field.hidden=true;
+          field.innerHTML='<span>演示数据覆盖</span><select class="select"><option value="complete">关联与提交记录完整</option><option value="partial">部分关联或提交记录缺失</option></select>';
+          workspace.querySelector('.domain-toolbar').appendChild(field);
+          field.querySelector('select').addEventListener('change',event=>{state.submissionCoverage=event.target.value;domainRender(state);});
+        }
         const chart=workspace.querySelector('[data-domain-chart]');
         chart.insertAdjacentHTML('beforebegin','<div class="muted small"><span style="color:#1677ff">本期</span> / <span data-domain-legend>前一等长周期</span></div>');
         chart.addEventListener('pointermove',event=>{if(!state.buckets?.length)return;const index=Math.max(0,Math.min(state.buckets.length-1,Math.round((event.offsetX-42)/(chart.clientWidth-60)*Math.max(1,state.buckets.length-1))));const bucket=state.buckets[index],metric=domainSpec(state);chart.title=`${formatAnalyticsDate(bucket.start)} 至 ${formatAnalyticsDate(bucket.end)}：${domainFormat(bucket.current,metric)}${state.filters.get('compare')!=='none'?' / 前期 '+domainFormat(bucket.previous,metric):''}`;});
@@ -15026,6 +15056,12 @@
           const mature = date <= matureDate ? registered : 0;
           const active = Math.min(mature, Math.floor(mature * 0.46 + pattern / 13));
           const sessions = count(source[5]);
+          const crossDay = Math.floor(sessions * 0.08);
+          const sameDay = sessions - crossDay;
+          const legacyDuration = Math.floor(sameDay * 0.07);
+          const openDuration = Math.floor(sameDay * 0.05);
+          const invalidDuration = Math.floor(sameDay * (placement ? 0.19 : 0.13));
+          const validDuration = sameDay - legacyDuration - openDuration - invalidDuration;
           const row = {
             date: dateKey, serial, channel: source[0], "source-type": source[2], device,
             browser: device === "desktop" ? "chrome" : source[0].includes("wechat") ? "wechat" : placement ? "safari" : "chrome",
@@ -15036,8 +15072,9 @@
             pv: count(source[3]), uv: count(source[4]), sessions, new: count(source[6]), registered, mature, active,
             generated: Math.min(active, Math.floor(active * 0.82 + (pattern % 3) / 3)),
             submitted: Math.min(active, Math.floor(active * 0.44 + (pattern % 4) / 4)),
-            bounces: Math.round(sessions * (0.29 + sourceIndex * 0.018 + placement * 0.05)),
-            durationTotal: sessions * (210 - sourceIndex * 7 + placement * 19),
+            crossDay, sameDay, legacyDuration, openDuration, invalidDuration, validDuration,
+            bounces: Math.round(sameDay * (0.29 + sourceIndex * 0.018 + placement * 0.05)),
+            durationTotal: validDuration * (210 - sourceIndex * 7 + placement * 19),
             visitorPrefix: `${source[0]}:${slot}`, visitorPool: Math.max(8, Math.round(source[4] * weight)),
           };
           row.ip = Math.round(row.uv * 0.86);
@@ -15063,7 +15100,7 @@
       return rows;
     }
     function growthAggregate(rows) {
-      const result = { pv: 0, uv: 0, ip: 0, sessions: 0, new: 0, registered: 0, mature: 0, active: 0, generated: 0, submitted: 0, bounces: 0, durationTotal: 0 };
+      const result = { pv: 0, uv: 0, ip: 0, sessions: 0, new: 0, registered: 0, mature: 0, active: 0, generated: 0, submitted: 0, bounces: 0, durationTotal: 0, crossDay:0, sameDay:0, legacyDuration:0, openDuration:0, invalidDuration:0, validDuration:0 };
       const visitors = new Set();
       const ips = new Set();
       rows.forEach((row) => {
@@ -15075,8 +15112,8 @@
       result.uv = visitors.size;
       result.ip = ips.size;
       result.returning = Math.max(0, result.uv - result.new);
-      result.bounce = result.sessions >= 5 ? result.bounces / result.sessions * 100 : null;
-      result.duration = result.sessions ? result.durationTotal / result.sessions : null;
+      result.bounce = result.sameDay >= 5 ? result.bounces / result.sameDay * 100 : null;
+      result.duration = result.validDuration ? result.durationTotal / result.validDuration : null;
       result.activation = result.mature >= 5 ? result.active / result.mature * 100 : null;
       if (result.registered > 0 && result.mature === 0) {
         result.active = null;
@@ -15084,6 +15121,10 @@
         result.submitted = null;
       }
       return result;
+    }
+    function durationCoverageText(sample) {
+      const coverage=sample.sameDay?growthValue(sample.validDuration/sample.sameDay*100,'activation'):'—';
+      return '有效样本覆盖率 '+coverage+'（有效 '+growthValue(sample.validDuration)+' / 同日 '+growthValue(sample.sameDay)+' 会话）；跨日 '+growthValue(sample.crossDay)+'，旧协议 '+growthValue(sample.legacyDuration)+'，未闭合 '+growthValue(sample.openDuration)+'，可见时长无效或缺失 '+growthValue(sample.invalidDuration)+'。';
     }
     function growthValue(value, metric = "registered") {
       if (value === null || value === undefined || !Number.isFinite(value)) return "—";
@@ -15274,6 +15315,10 @@
       const total = growthAggregate(rows);
       note.textContent = growthMetricSpecs[state.metric].basis === 'registration' && state.metric !== 'registered' ? `纳入计算 ${growthValue(total.mature)} 人 · 待满 7 天 ${growthValue(total.registered-total.mature)} 人` : '';
       if (growthMetricSpecs[state.metric].format === 'percent' && total[state.metric] == null) note.textContent += ' 样本不足，暂不显示比率。';
+      if (['duration','bounce'].includes(state.metric)) {
+        const previous=growthAggregate(previousRows);
+        note.textContent=(state.metric==='bounce'?'跳出 '+growthValue(total.bounces)+' / 同日会话 '+growthValue(total.sameDay)+'，排除跨日 '+growthValue(total.crossDay)+'。':durationCoverageText(total))+(ranges.compare?' 前期 '+(state.metric==='duration'?durationCoverageText(previous):'同日会话 '+growthValue(previous.sameDay)+'，排除跨日 '+growthValue(previous.crossDay)+'。'):'');
+      }
       note.hidden = !note.textContent;
       const groups = ['first','session'].includes(growthTab()) ? ['channel','entry','device'] : ['channel','utm-campaign','utm-content'];
       view.querySelector('[data-growth-rankings]').innerHTML = groups.map(group => {
@@ -15826,6 +15871,31 @@
       rates[0].textContent=growthValue(traffic.uv>=5?cohort.registered/traffic.uv*100:null,'activation');
       rates[1].textContent=growthValue(cohort.mature>=5?cohort.generated/cohort.mature*100:null,'activation');
       rates[2].textContent=growthValue(cohort.mature>=5?cohort.submitted/cohort.mature*100:null,'activation');
+      let durationNote=view.querySelector('[data-overview-duration-samples]');
+      if(!durationNote){durationNote=document.createElement('p');durationNote.className='muted small';durationNote.dataset.overviewDurationSamples='true';view.querySelector('[data-analytics-overview-quality]').after(durationNote);}
+      durationNote.textContent=durationCoverageText(traffic);
+      const reportFacts=domainFacts.filter(row=>row.author==='user'&&row.end>=+start&&row.end<+end+86400000&&(!filters.get('channel')||filters.get('channel')==='all'||row.channel===filters.get('channel')));
+      const pointSources={activity:'活动',task:'任务','sign-in':'签到',invite:'邀请',manual:'人工调整',model:'模型生成',store:'商城兑换'};
+      const points=new Map();
+      for(const row of reportFacts){
+        const labels=[row['reward-state']==='issued'?['增加',pointSources[row['points-source']]]:null,row.terminal==='failed'?['增加','失败返还']:null,row['reward-state']==='reversed'?['扣减','奖励冲正']:null,row.completed&&['model','store'].includes(row['points-source'])?['扣减',pointSources[row['points-source']]]:null];
+        for(const label of labels.filter(Boolean)){
+          const id=label.join('/');
+          const entry=points.get(id)||{direction:label[0],name:label[1],points:0,records:0};
+          entry.points+=row.points;entry.records++;points.set(id,entry);
+        }
+      }
+      window.whiteAnalyticsReport={
+        start:formatAnalyticsDate(start),end:formatAnalyticsDate(end),
+        comparison:compare?formatAnalyticsDate(previousStart)+' 至 '+formatAnalyticsDate(previousEnd):'不比较',
+        conditions:[...filters].filter(([key,value])=>!['range','range-label','start','end','compare'].includes(key)&&value!=='all').map(([key,value])=>(growthDimensionLabels[key]||key)+' '+growthLabel(key,value)),
+        cutoff:formatAnalyticsDate(shiftAnalyticsDate(parseAnalyticsDate(formatAnalyticsDate(new Date())),-1))+' 23:59',
+        computed:new Date().toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}),definition:'metrics-v0.2',
+        quality:[['PV',growthValue(traffic.pv)],['UV',growthValue(traffic.uv)],['独立 IP',growthValue(traffic.ip)],['会话数',growthValue(traffic.sessions)],['跳出率',growthValue(traffic.bounce,'bounce')],['平均访问时长',growthValue(traffic.duration,'duration')]],
+        outcomes:[['新增注册',growthValue(cohort.registered)],['首次生成',growthValue(cohort.generated)],['首次提交',growthValue(cohort.submitted)],['完整观察 168 小时',growthValue(cohort.mature)+' 人']],
+        duration:durationCoverageText(traffic),points:[...points.values()]
+      };
+      view.querySelector('[data-export-analytics-report]')?.removeAttribute('disabled');
       const metricId=selectedAnalyticsOverviewMetric(view),key=overviewMetricKeys[metricId] || 'uv',isRegistration=['registered','generated','submitted'].includes(key);
       const rows=isRegistration?registration:session,prior=isRegistration?priorRegistration:priorSession;
       const requested=view.querySelector('[data-overview-granularity]').value,granularity=requested==='auto'?(days>14?'week':'day'):requested,buckets=[];

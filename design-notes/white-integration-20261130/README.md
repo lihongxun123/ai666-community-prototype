@@ -10,9 +10,32 @@
 | 本机操作 | [本轮双端浏览器走查](evidence/walkthrough.json)记录操作、观察到的结果与视口。页面打开检查另见[入口检查](evidence/routes.json)。 |
 | 正式站 | 1.0 于 2026-11-25 核对用户端 b608848d、后台 faa06ced、后端 0fbb5c44 的路由与发布记录。已有正式发布记录的五条流程是作品或帖子分享、手机作品发布、账号合并、定向通知、手机首页下一步与个人签到。付费会员仍属于产品原型。 |
 
-本轮已在本机打包版用 Chrome 走完 15 组操作，包括运营下架和恢复模板并在用户端复查、手机和电脑从模拟购买返回带图草稿、单笔人工发分与收件人隔离、新手五项任务、缺码补发、分享发布和账号合并。手机使用 390 像素视口，电脑使用 1440 像素视口。额外逐页检查覆盖 84 个不同目标。
+11 月 30 日补齐审查缺口后，在本机打包版用 Chrome 通过 35 组有逐项结果的操作，以及统计、模型与商城的专门验收。90 个旧原型入口合并为 85 个目标，逐一打开通过。正式入口对照新增曾遗漏的 MakeNow 回社区，共 66 条。手机使用 390 像素视口，电脑使用 1440 像素视口。[本轮验收汇总](evidence/review/summary.json)
 
 [手机首页截图](evidence/home-mobile.png) · [电脑首页截图](evidence/home-desktop.png) · [会员选档截图](evidence/membership-desktop.png) · [模型广场截图](evidence/models-desktop.png) · [后台账号合并截图](evidence/account-merge-admin.png)
+
+## 七项决定与审查缺口的处理（2026-11-30）
+
+七项冲突由用户逐项确认，采用 1A、2A、3A、4A、5A、6B、7B。完整规则维护在[原有决定记录](../c-requirements-20261005/decisions.md#10-功能并入白版的七项决定2026-11-30)。
+
+| 原审查位置 | 补齐后的产品行为 | 本机打包版依据 |
+| --- | --- | --- |
+| 账号合并结果 | 去重后取高、保留原到期批次，原号停用，保留号继续登录及看同一积分和公开主页。 | [账号与通知](evidence/review/account.json) |
+| 积分与会员 | 过期剔除，先限时后永久，活动达标锁档，会员到期不改已锁金额。 | [积分会员](evidence/review/benefits.json) |
+| 签到配置与历史 | 后台配置带生效日期，历史保留实际到账。连签基础与额外奖一同乘会员倍率，后台可查同一记录。 | [签到与积分](evidence/review/benefits.json) |
+| 邀请样例 | 邀请人与被邀请人分开，绑定和三阶段分别演示，用户端和后台看到同一关系与50/50/100奖励。 | [邀请](evidence/review/benefits.json) |
+| 七日成长时序 | 北京时间逐日开放，不同对象去重，第八日结束，历史可查。 | [成长](evidence/review/benefits.json) |
+| 活动发布与回查 | 发布规则来源统一，原活动返回，同一作品关联多活动独立期次及奖。人工封禁不自动扣，运营单独确认原奖资格失效后才按未用未过期剩余追回。 | [投稿与治理](evidence/content-continuity-review.json) |
+| 手机原入口 | 生图挑战、新手和视频生成分别落到正确活动及类型。 | [入口](evidence/review/integration.json) |
+| MakeNow回社区 | 增加回社区入口，包含缺信息、过期、成功、绑定冲突及重试。 | [回站](evidence/review/integration.json) |
+| 创作模型配置 | 后台停用立即停止新生成，恢复后按新报价，C/B同单保留发起时参数。 | [模型与商城](evidence/review/generation-shop.json) |
+| 模板与模型发现 | 模板话题、分页、原作品及返回；模型运营图、分类数量、指定模型服务入口。顶部模型广场直接新开外部价格总目录。 | [发现](evidence/review/integration.json) |
+| 评论与作品管理 | 评论待审到公开只增一次计数，平台封禁与主动下架分开，原行返回与封面跨页均可操作。 | [内容](evidence/content-continuity-review.json) |
+| 后台权限 | 发通知、看记录、合并分别授权，卡密查看与写入分别限制。 | [用户权限](evidence/review/account.json) · [商城权限](evidence/review/generation-shop.json) |
+| 商城状态 | 兑换处理中和返还处理中分别展示并可筛选。 | [商城](evidence/review/generation-shop.json) |
+| 统计与报告 | 成功率和明细同分母，有效时长覆盖率、四类库存归属、缺关联不可计算，报表冻结及PNG/ZIP下载。 | [统计](evidence/analytics-product-recheck.json) |
+
+本节为产品原型的验收。真实身份、收款、模型调用及线上奖励继续使用各正式系统的发布和业务验收记录。
 
 ## 在白版中合并时采用的规则
 
@@ -38,7 +61,7 @@
 | AIGC（aigc.html） | 选择图像、文字或视频、模型和参数，提交、等待、查询结果、失败恢复、生成后发布。 | `/community-options/c-prototype?page=create&device=pc` |
 | AIGC 模板库（aigc-templates.html） | 查找公开模板、按类型与热门筛选、带入提示词后编辑并生成。 | `/community-options/c-prototype?page=official-templates&device=pc` |
 | 模型广场（model-plaza.html） | 选择类型、搜索模型名或供应商、清空过滤，打开指定服务。 | `/community-options/c-prototype?page=model-plaza&device=pc` |
-| 模型详情（model-detail.html） | 模型卡展示报价单位，外部服务承接实际购买与定价。 | `/community-options/c-prototype?page=model-plaza&category=image&device=pc` |
+| 模型详情（model-detail.html） | 模型卡展示报价单位，外部服务承接实际购买与定价。 | `/community-options/c-prototype?page=model-plaza&model=midjourney&device=pc` |
 | 闪念（flash.html） | 查看交流帖子、作者与回复；从圈子或全局发布，可用独立拼车分类和模板。 | `/community-options/c-prototype?page=community&tab=talk&device=pc` |
 | 官方教程（tutorial.html） | 查找已发布教程，从列表进入详情并返回。 | `/community-options/c-prototype?page=tutorials&device=pc` |
 | 教程详情（tutorial-detail.html） | 查看完整教程、作者、相关推荐和互动。 | `/community-options/c-prototype?page=tutorial&item=restore&device=pc` |
@@ -71,19 +94,19 @@
 | 移动端 H5 · 图片详情（mobile-image-detail.html） | 图片、作者、互动、查看原图和做同款。 | `/community-options/c-prototype?page=work&item=restore&device=mobile` |
 | 移动端 H5 · 视频详情（mobile-video-detail.html） | 视频播放、作品信息与互动。 | `/community-options/c-prototype?page=work&item=sea&state=video&device=mobile` |
 | 移动端 H5 · 创作首页（mobile-create.html） | 选择创作类型与模型。 | `/community-options/c-prototype?page=create&device=mobile` |
-| 移动端 H5 · 图片生成（mobile-create-image.html） | 提示词、参考图、画幅、模型和生成。 | `/community-options/c-prototype?page=create&device=mobile` |
-| 移动端 H5 · 视频生成（mobile-create-video.html） | 切换视频，设置参数，查看任务和成果。 | `/community-options/c-prototype?page=create&device=mobile` |
+| 移动端 H5 · 图片生成（mobile-create-image.html） | 提示词、参考图、画幅、模型和生成。 | `/community-options/c-prototype?page=create&state=create-image&device=mobile` |
+| 移动端 H5 · 视频生成（mobile-create-video.html） | 切换视频，设置参数，查看任务和成果。 | `/community-options/c-prototype?page=create&state=create-video&device=mobile` |
 | 移动端 H5 · 生成中与恢复（mobile-generation-progress.html） | 任务排队、处理中、失败及已完成状态。 | `/community-options/c-prototype?page=mine&panel=records&device=mobile` |
 | 移动端 H5 · 生成结果（mobile-generation-result.html） | 查看本人选中的成果，复用参数或发布。 | `/community-options/c-prototype?page=create-result&device=mobile` |
 | 移动端 H5 · 活动（mobile-activity.html） | 查看进行中、即将开始及往期活动。 | `/community-options/c-prototype?page=activities&device=mobile` |
 | 移动端 H5 · 通用活动详情（mobile-activity-detail.html） | 查看活动规则和任务，按资格继续。 | `/community-options/c-prototype?page=activity&item=ai_image_challenge&device=mobile` |
-| 移动端 H5 · AI 生图创作挑战（mobile-campaign-detail.html） | 查看投稿条件并带入活动。 | `/community-options/c-prototype?page=activity&item=prompt_co_creation&device=mobile` |
+| 移动端 H5 · AI 生图创作挑战（mobile-campaign-detail.html） | 查看投稿条件并带入活动。 | `/community-options/c-prototype?page=activity&item=ai_image_challenge&device=mobile` |
 | 移动端 H5 · 投稿详情（mobile-submission-detail.html） | 个人投稿中查看具体作品及资格。 | `/community-options/c-prototype?page=mine&panel=submissions&device=mobile` |
 | 移动端 H5 · 我的（mobile-my.html） | 个人服务、关系和内容。 | `/community-options/c-prototype?page=mine&device=mobile` |
 | 移动端 H5 · 编辑个人资料（mobile-profile-edit.html） | 修改资料，保存后返回个人页。 | `/community-options/c-prototype?page=profile-edit&device=mobile` |
 | 移动端 H5 · 我的内容（mobile-my-works.html） | 查看公开、审核中、退回、下架等本人内容状态。 | `/community-options/c-prototype?page=mine&panel=content&device=mobile` |
 | 移动端 H5 · 我的投稿（mobile-my-submissions.html） | 按活动查看本人稿件。 | `/community-options/c-prototype?page=mine&panel=submissions&device=mobile` |
-| 移动端 H5 · 新手任务（mobile-tasks.html） | 每周任务、进度与创作入口。 | `/community-options/c-prototype?page=activity&item=meizhourenwu&device=mobile` |
+| 移动端 H5 · 新手任务（mobile-tasks.html） | 每周任务、进度与创作入口。 | `/community-options/c-prototype?page=activity&item=newbie_task&device=mobile` |
 | 移动端 H5 · 积分中心（mobile-points.html） | 查余额并进入签到。 | `/community-options/c-prototype?page=points&device=mobile` |
 | 移动端 H5 · 积分记录（mobile-points-records.html） | 查看积分来源、增减及到期。 | `/community-options/c-prototype?page=points&state=records&device=mobile` |
 | 移动端 H5 · AI商城（mobile-exchange.html） | 按当前资格、积分和库存办理兑换。 | `/community-options/c-prototype?page=shop&device=mobile` |
@@ -206,6 +229,8 @@
 | `/b/system/roles` | 角色管理 | `/community-options/b-prototype?page=system-roles` |
 | `/b/system/permissions` | 权限管理 | `/community-options/b-prototype?page=system-permissions` |
 | `/b/system/admin-users` | 后台用户管理 | `/community-options/b-prototype?page=system-admins` |
+
+| `/landing/platform-handoff` | MakeNow 返回社区 | `/landing/platform-handoff?state=success&device=mobile` |
 
 ## 19 项运营需求
 

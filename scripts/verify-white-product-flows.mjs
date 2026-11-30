@@ -13,7 +13,13 @@ const browser=await chromium.launch({headless:true,...process.env.WHITE_QA_BROWS
 const results=[],errors=[];
 const C=base+'/community-options/c-prototype?',B=base+'/community-options/b-prototype?';
 const url=(end,page,device='pc',extra='')=>end+'page='+page+'&device='+device+extra;
-const open=async(page,href)=>{await page.goto(href,{waitUntil:'domcontentloaded'});};
+const open=async(page,href)=>{
+ try{await page.goto(href,{waitUntil:'domcontentloaded'});}
+ catch(error){
+  if(!/net::ERR_ABORTED/.test(String(error))||!/\/(share|works)\//.test(href))throw error;
+  await page.waitForURL(value=>value.pathname==='/community-options/c-prototype');
+ }
+};
 const has=async(loc)=>{await loc.first().waitFor({state:'visible'});};
 const selected=async(page,selector)=>assert.ok(await page.locator(selector).count(),selector);
 const shot=async(page,name)=>{await page.screenshot({path:path.join(evidence,name+'.png'),animations:'disabled'});};
@@ -52,11 +58,11 @@ await run('定向通知双端回执与收件人隔离',async(p,ctx)=>{
 });
 await run('合并账号、重复奖励与原号停用',async p=>{
  await open(p,url(B,'users'));for(const uid of ['U-DEMO-101','U-DEMO-102'])await p.getByRole('checkbox',{name:'选择 '+uid,exact:true}).check();
- await p.getByRole('button',{name:'合并账号',exact:true}).click();await p.getByRole('button',{name:'预览合并结果'}).click();await has(p.getByText(/合并后可用 194 积分/));await p.getByRole('button',{name:'确认合并'}).click();await has(p.getByText('已合并至 U-DEMO-101',{exact:true}));await p.reload();await has(p.getByText('已合并至 U-DEMO-101',{exact:true}));await p.mouse.move(5,5);await shot(p,'account-merge-admin');return '100+114−20=194，保留号入账，另一个账号停用，刷新后记录保留';
+ await p.getByRole('button',{name:'合并账号',exact:true}).click();await p.getByRole('button',{name:'预览合并结果'}).click();await has(p.getByText(/合并后可用 100 积分/));await p.getByPlaceholder('例如：用户申请将历史账号合入常用账号').fill('本机迁移验收');await p.getByRole('button',{name:'确认合并'}).click();await has(p.getByText('已合并至 U-DEMO-101',{exact:true}));await p.reload();await has(p.getByText('已合并至 U-DEMO-101',{exact:true}));await p.mouse.move(5,5);await shot(p,'account-merge-admin');return '两号扣重后取高为100，保留号入账，另一个账号停用，刷新后记录保留';
 });
 await run('电脑模型筛选与官方模板',async p=>{
- await open(p,url(C,'home'));await p.getByRole('button',{name:'模型广场',exact:true}).click();await has(p.getByRole('textbox',{name:'搜索模型'}));await p.getByRole('textbox',{name:'搜索模型'}).fill('midjourney');assert.equal(await p.locator('.cw-model-card').count(),1);assert.match(await p.locator('.cw-model-card a').getAttribute('href'),/pricing\/midjourney$/);
- await p.getByRole('button',{name:'音频',exact:true}).click();await has(p.getByText('没有找到匹配的模型'));await p.getByRole('button',{name:'清空筛选'}).click();assert.equal(await p.locator('.cw-model-card').count(),9);await shot(p,'models-desktop');
+ await open(p,url(C,'home'));const modelEntry=p.getByRole('link',{name:'模型广场',exact:true});assert.equal(await modelEntry.getAttribute('href'),'https://duoyuanx.com/pricing');assert.equal(await modelEntry.getAttribute('target'),'_blank');await p.getByRole('button',{name:/模型直通车/}).click();await has(p.getByRole('textbox',{name:'搜索模型'}));await p.getByRole('textbox',{name:'搜索模型'}).fill('midjourney');assert.equal(await p.locator('.cw-model-card').count(),1);assert.match(await p.locator('.cw-model-card a').getAttribute('href'),/pricing\/midjourney$/);
+ await p.getByRole('button',{name:/^音频/}).click();await has(p.getByText('没有找到匹配的模型'));await p.getByRole('button',{name:'清空筛选'}).click();assert.equal(await p.locator('.cw-model-card').count(),9);await shot(p,'models-desktop');
  await open(p,url(B,'content-templates'));await has(p.getByRole('button',{name:'新增官方模板'}));await open(p,url(C,'official-templates'));await has(p.getByRole('button',{name:'使用模板'}));await p.getByRole('button',{name:'使用模板'}).first().click();await has(p.locator('.pg-toolbar'));assert.ok((await p.locator('textarea').first().inputValue()).length);return '指定模型服务、无结果恢复、9 张样例卡、后台模板入口、使用模板预填创作';
 });
 await run('手机首页、社群和签到回流',async p=>{
@@ -97,7 +103,7 @@ for(const width of [390,1440]){
  },width);
 }
 await run('后台人工发分、个人收件与明细',async(p,ctx)=>{
- const c=await ctx.newPage();await open(c,url(C,'notifications','mobile'));await open(p,url(B,'users'));
+ const c=await ctx.newPage();await open(c,url(C,'notifications','mobile'));await open(p,url(B,'users'));await p.bringToFront();
  const account=p.locator('tr').filter({hasText:'U-DEMO-101'}).first();
  await account.getByRole('button',{name:'更多操作'}).click();await p.getByRole('menuitem',{name:'调整积分'}).click();
  const dialog=p.getByRole('dialog').last();await dialog.locator('input[id$="points"]').fill('12');await dialog.locator('[id$="publicReason"]').fill('社区共创奖励');await dialog.locator('[id$="reason"]').fill('运营复核演示');

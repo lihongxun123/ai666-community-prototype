@@ -1,6 +1,8 @@
 'use client';
-import {finishNewcomerAction} from './newcomer-actions';
+import {recordGrowthAction,finishNewcomerAction} from './newcomer-actions';
 import {shareLink} from './share-link';
+import {commentTargetId} from './comment-identity';
+import {useContentModel} from '../b-prototype/content-model';
 import {TransientFeedback} from './transient-feedback';
 /* oxlint-disable next/no-img-element -- Shared local prototype icons. */
 import {useEffect,useRef,useState} from 'react';
@@ -43,8 +45,9 @@ export function ActionBar({
   failOnAction?: boolean;
 }) {
   const contentTarget=target||interactionTarget();
+  const commentTotal=(counts?.comments??(contentTarget.startsWith('post?')?7:2))+useContentModel().comments.filter(row=>row.contentId===commentTargetId(contentTarget)&&row.id.startsWith('community-comment-')&&row.state==='公开').length;
   const workTarget=contentTarget.split('?')[0]==='work';
-  useEffect(()=>{if(workTarget&&!guest&&signedIn())finishNewcomerAction('newbie_browse');},[workTarget,guest,contentTarget]);
+  useEffect(()=>{if(workTarget&&!guest&&signedIn()){finishNewcomerAction('newbie_browse');recordGrowthAction('content.view',contentTarget);}},[workTarget,guest,contentTarget]);
   const likeKey='cp-like:'+kind+':'+(new URLSearchParams(contentTarget.split('?')[1]||'').get('item')||contentTarget);
   const [liked, setLiked] = useState(()=>sessionStorage.getItem(likeKey)==='1');
   const [saved, setSaved] = useState(() =>
@@ -67,10 +70,12 @@ export function ActionBar({
     }
     if((name==='like'&&!liked)||(name==='save'&&!saved))finishNewcomerAction('newbie_interact');
     if (name === 'like') {
+      if(!liked)recordGrowthAction('interaction.like_or_comment',contentTarget);
       sessionStorage.setItem(likeKey,liked?'0':'1');
       setLiked(!liked);
       setToast('');
     } else {
+      if(!saved)recordGrowthAction('interaction.favorite',contentTarget);
       setSaved(
         toggleFavorite({
           target: contentTarget,
@@ -87,7 +92,7 @@ export function ActionBar({
   const share = async () => {
     try {
       await navigator.clipboard.writeText(shareLink(contentTarget));
-      if(workTarget&&!guest&&signedIn())finishNewcomerAction('newbie_share');
+      if(!guest&&signedIn()){if(workTarget)finishNewcomerAction('newbie_share');recordGrowthAction(workTarget?'work.share':'post.share',contentTarget);}
       setShareFeedback('已复制');
     } catch {
       setShareFeedback('重试复制');
@@ -114,7 +119,7 @@ export function ActionBar({
           }
         >
           <Icon name="chat-3" />
-          评论{counts&&<span>{counts.comments}</span>}
+          评论<span>{commentTotal}</span>
         </button>
         <button
           type="button"

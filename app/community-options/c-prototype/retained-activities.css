@@ -410,3 +410,5 @@
 .cp-root .cp-ra-pc-center .cp-ra-empty{background:#f6f6f6;border-color:#e6e6e6;color:#6f7377}
 @media(max-width:1050px){.cp-ra-pc-featured{grid-template-columns:minmax(0,1.6fr) minmax(240px,1fr)}.cp-ra-pc-featured-copy{padding:18px}.cp-root .cp-ra-pc-featured-copy h2{font-size:25px}.cp-root .cp-ra-pc-featured-copy p{font-size:12px}.cp-ra-pc-filters{gap:6px}.cp-root .cp-ra-pc-filters button{padding:8px 12px}}
 .cp-root.cp-desktop[data-page=activities] .cp-desktop-workspace{max-width:1360px;margin-inline:auto;padding-inline:40px}.cp-root.cp-desktop .cp-ra-pc-featured-copy h2{font-size:30px!important}.cp-root.cp-desktop .cp-ra-pc-heading h1{font-size:30px!important}
+
+.cp-ra-member-reward{margin:20px 0;padding:16px 20px;border:1px solid #e3e7e4;border-radius:12px;background:#fff;color:#394840}.cp-ra-member-reward summary{cursor:pointer;font-weight:650}.cp-ra-member-reward button{margin-right:8px;padding:7px 10px;border:1px solid #dee6e0;border-radius:6px;background:#f4f8f5;color:#355548;cursor:pointer}

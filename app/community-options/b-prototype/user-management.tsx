@@ -30,12 +30,17 @@ import { readUserSupport } from './user-support-model';
 import { readOperations } from './operations-model';
 import {PointPresets} from './point-presets';
 import {UserDeliveryActions,type UserAction} from './user-delivery-actions';
-import {previewMerge,type MergePlan} from './account-merge';
+import {availableAccountPointBatches,consumePointBatches,previewMerge,type MergePlan} from './account-merge';
 import {eligible} from '../targeted-notices';
 import './user-management.css';
+import {accountsStorageKey,demoAccountFixtures,type AccountAssets,type AccountPointBatch} from '../active-account';
+import {allowsDemoAdminAction,userAccountActions} from './account-action-permissions';
 
 type Ledger = {
   publicReason?:string;
+  archived?:boolean;
+  originAccount?:string;
+  remaining?:number;
   beforeBalance?: number;
   afterBalance?: number;
   id: string;
@@ -64,6 +69,11 @@ type User = {
   officialStatus: string;
   ledger: Ledger[];
   inviter: string;
+  mergedInto?: string;
+  mergedAt?: string;
+  sessionVersion?: number;
+  mergeHoldings?: AccountAssets;
+  pointBatches?: AccountPointBatch[];
   [key: string]: unknown;
 };
 export type ManagedUser = User;
@@ -90,7 +100,7 @@ type Action =
   | '移出白名单'
   | '封禁'
   | '解封';
-const key = 'research-b-platform-v1';
+const key = accountsStorageKey;
 const textValue = (value: unknown) =>
   typeof value === 'string'
     ? value
@@ -157,17 +167,13 @@ function normalizeUser(r: Record<string, unknown>, i: number): User {
 }
 function seed(): Store {
   return {
-    users: Array.from({ length: 28 }, (_, i) =>
+    users: demoAccountFixtures().map((account, i) =>
       normalizeUser(
         {
-          id: `U-DEMO-${100 + i}`,
-          name: i===1?'林间':['林间','鹿与光','云上旅人','编辑部'][i%4],
-          status:
-            i === 3 ? '冻结' : i === 6 ? '限制登录' : i === 8 ? '删除' : '正常',
-          kind: i % 7 === 0 ? '官方账号' : '普通用户',
+          ...account,
+          ledger: undefined,
           date: '2026-10-05 10:20:00',
           source: ['站内注册', '创作者合作', '未记录渠道'][i % 3],
-          points: i===1?100:100+i*7,
           summary: '记录创作过程，分享日常灵感。',
         },
         i,
@@ -222,17 +228,29 @@ export function UserManagement({
     [busy, setBusy] = useState(false);
   const [form] = Form.useForm();
   const [selectedIds,setSelectedIds]=useState<string[]>([]),[batchAction,setBatchAction]=useState<UserAction|null>(null);
-  function commitMerge(plan:MergePlan){
-    const latest=readStore(),current=previewMerge(latest.users,plan.ids,plan.keep,plan.chosen);
+  const canSend=allowsDemoAdminAction(userAccountActions.send,localState);
+  const canViewHistory=allowsDemoAdminAction(userAccountActions.history,localState);
+  const canMerge=allowsDemoAdminAction(userAccountActions.merge,localState);
+  function commitMerge(plan:MergePlan,reason:string){
+    if(!allowsDemoAdminAction(userAccountActions.merge,localState))throw Error('当前角色没有合并账号权限。');
+    if(!reason.trim())throw Error('请填写合并申请原因。');
+    const latest=readStore();
+    if(latest.logs.some(log=>log.mergeSignature===plan.signature))return;
+    const current=previewMerge(latest.users,plan.ids,plan.keep,plan.chosen);
     if(current.signature!==plan.signature||current.blockers.length)throw Error('账号已变化，请重新预览');
     const date=stamp(),event=crypto.randomUUID();
+    const previous=latest.users.filter(user=>plan.ids.includes(user.id));
+    const formerLedger=previous.filter(u=>u.id!==plan.keep).flatMap(u=>u.ledger.map(entry=>({...entry,archived:true,originAccount:entry.originAccount||u.id})));
     const users=latest.users.map(u=>{
       if(!plan.ids.includes(u.id))return u;
-      const keep=u.id===plan.keep,points=keep?plan.points:0;
+      const keep=u.id===plan.keep,points=keep?current.points:0;
       const record={id:event+'-'+u.id,kind:'账号合并',change:points-u.points,beforeBalance:u.points,afterBalance:points,reason:'保留账号 '+plan.keep,date,expires:''};
-      return {...u,points,ledger:[record,...u.ledger],...(keep?{mergeHoldings:plan.holdings}:{status:'删除',mergedInto:plan.keep})};
+      const common={...u,points,mergedAt:date,sessionVersion:(u.sessionVersion||0)+1};
+      return keep
+        ? {...common,mergeHoldings:current.holdings,pointBatches:current.pointBatches,ledger:[record,...u.ledger,...formerLedger.filter(entry=>!u.ledger.some(original=>original.id===entry.id))]}
+        : {...common,status:'删除',mergedInto:plan.keep,pointBatches:[],ledger:[record,...u.ledger]};
     });
-    const next={...latest,users,logs:[{id:event,name:'账号合并',kind:'用户管理',status:'成功',date,actor:'内容运营',target:plan.keep,reason:'预览并确认合并',summary:plan.ids.join('、')},...latest.logs]};
+    const next={...latest,users,logs:[{id:event,name:'账号合并',kind:'用户管理',status:'成功',date,actor:'内容运营',target:plan.keep,reason:reason.trim(),summary:plan.ids.join('、'),mergeSignature:plan.signature,before:previous,after:users.filter(user=>plan.ids.includes(user.id))},...latest.logs]};
     localStorage.setItem(key,JSON.stringify(next));setData(next);window.dispatchEvent(new Event('white-accounts'));
   }
   const lock = useRef(false),
@@ -456,15 +474,17 @@ export function UserManagement({
     } else if (context.action === '调整积分') {
       const amount =
         Number(values.points) * (values.direction === 'deduct' ? -1 : 1);
-      if (amount + current.points < 0) {
+      const batches=availableAccountPointBatches(current);
+      const available=batches.reduce((sum,batch)=>sum+batch.points,0);
+      if (amount + available < 0) {
         lock.current = false;
         setBusy(false);
         message.error('扣减积分不能超过当前余额');
         return;
       }
       const entry: Ledger = {
-        beforeBalance: current.points,
-        afterBalance: current.points + amount,
+        beforeBalance: available,
+        afterBalance: available + amount,
         id: 'LP-DEMO-' + crypto.randomUUID().slice(0, 8),
         change: amount,
         kind: amount > 0 ? '人工发放' : '人工扣减',
@@ -478,9 +498,12 @@ export function UserManagement({
         reason: textValue(values.reason).trim(),
         date: stamp(),
       };
+      if(amount>0)batches.push({id:entry.id,points:amount,expires:entry.expires,kind:entry.kind});
+      else consumePointBatches(batches,-amount);
       next = {
         ...current,
-        points: current.points + amount,
+        points: available + amount,
+        ...(current.pointBatches?{pointBatches:batches.filter(batch=>batch.points>0)}:{}),
         ledger: [entry, ...current.ledger],
       };
     } else
@@ -488,7 +511,7 @@ export function UserManagement({
         ...current,
         ...(context.action.includes('白名单')
           ? { whitelist: context.action === '加入白名单' }
-          : { status: context.action === '封禁' ? '冻结' : '正常' }),
+          : { status: context.action === '封禁' ? '冻结' : '正常',sessionVersion:(current.sessionVersion||0)+1 }),
       };
     const nextStore = {
       ...latest,
@@ -557,7 +580,9 @@ export function UserManagement({
   };
   const renderActions = (u: User) => (
     <Space size={0} wrap>
-      {eligible(u)&&<Button type="link" size="small" onClick={()=>setBatchAction({mode:"send",ids:[u.id]})}>发通知</Button>}
+      {canSend&&eligible(u)&&<Button type="link" size="small" onClick={()=>setBatchAction({mode:"send",ids:[u.id]})}>发通知</Button>}
+      {canViewHistory&&<Button type="link" size="small" onClick={()=>setBatchAction({mode:"history",ids:[u.id]})}>通知发送记录</Button>}
+      {canMerge&&eligible(u)&&<Button type="link" size="small" onClick={()=>setBatchAction({mode:"merge",ids:[u.id]})}>合并账号</Button>}
       {actions(u).map((a) => (
         <Button
           type="link"
@@ -617,7 +642,7 @@ export function UserManagement({
           <Button type="link" size="small" onClick={() => view(u)}>
             查看
           </Button>
-          {eligible(u)&&<Button type="link" size="small" onClick={()=>setBatchAction({mode:"send",ids:[u.id]})}>发通知</Button>}
+          {canSend&&eligible(u)&&<Button type="link" size="small" onClick={()=>setBatchAction({mode:"send",ids:[u.id]})}>发通知</Button>}
           {actions(u).length>0&&<Dropdown trigger={["click"]} menu={{items:actions(u).map(key=>({key,label:key,danger:key==="封禁"})),onClick:({key})=>open(u,key as Action)}}><Button size="small" type="text" aria-label={"更多操作 "+u.id}>更多 ▾</Button></Dropdown>}
         </Space>
       ),
@@ -672,8 +697,8 @@ export function UserManagement({
   const isPoints = editing?.action === '调整积分';
   const profilesEditable = !editing?.user || editing.user.kind === '官方账号';
   return (
-    <section className="um-root">{batchAction&&<UserDeliveryActions action={batchAction} users={data.users} reload={readManagedUsers} merge={commitMerge} close={()=>{setBatchAction(null);setSelectedIds([]);}}/>}
-      <div className="um-toolbar"><Space wrap><Button onClick={()=>setBatchAction({mode:"merge",ids:selectedIds})}>合并账号</Button><Button disabled={!selectedIds.length} onClick={()=>setBatchAction({mode:"send",ids:selectedIds})}>批量发通知{selectedIds.length?"（"+selectedIds.length+"）":""}</Button><Button onClick={()=>setBatchAction({mode:"history",ids:[]})}>通知发送记录</Button></Space>
+    <section className="um-root">{batchAction&&<UserDeliveryActions action={batchAction} state={localState} users={data.users} reload={readManagedUsers} merge={commitMerge} close={()=>{setBatchAction(null);setSelectedIds([]);}}/>}
+      <div className="um-toolbar"><Space wrap>{canMerge&&<Button onClick={()=>setBatchAction({mode:"merge",ids:selectedIds})}>合并账号</Button>}{canSend&&<Button disabled={!selectedIds.length} onClick={()=>setBatchAction({mode:"send",ids:selectedIds})}>批量发通知{selectedIds.length?"（"+selectedIds.length+"）":""}</Button>}{canViewHistory&&<Button onClick={()=>setBatchAction({mode:"history",ids:[]})}>通知发送记录</Button>}</Space>
         <Button type="primary" onClick={() => open(null, '创建官方账号')}>
           创建官方账号
         </Button>
@@ -847,6 +872,12 @@ export function UserManagement({
               />
               {renderActions(detail)}
             </div>
+            {detail.mergedAt&&<Space style={{marginBlock:12}} wrap>
+              <Tag color={detail.mergedInto?'gray':'green'}>{detail.mergedInto?'已合并至 '+detail.mergedInto:'合并后的保留账号'}</Tag>
+              <a href={'/community-options/c-prototype?page=login&device=pc&reader='+encodeURIComponent(detail.id)} target="_blank" rel="noopener">
+                核对用户端登录和合并结果
+              </a>
+            </Space>}
             <Tabs
               activeKey={tab}
               onChange={setTab}

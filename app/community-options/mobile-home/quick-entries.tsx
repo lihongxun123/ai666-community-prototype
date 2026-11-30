@@ -1,6 +1,6 @@
 'use client';
 import {readCActivities} from '../c-prototype/retained-activities';
-import {checkinRecords,prototypeStore} from '../c-prototype/storage';
+import {checkinRecords,prototypeStore,newcomerIncomplete} from '../c-prototype/storage';
 import {resolveSlotTarget,type Slot} from '../c-prototype/slots';
 
 const artwork:Record<string,string>={'教程':'tutorial','专题列表':'topics','加入社群':'community'};
@@ -8,7 +8,7 @@ function nextAction(state:string){
   const signed=checkinRecords().some(r=>r.date===new Date(Date.now()+8*3600000).toISOString().slice(0,10));
   const actions=readCActivities();
   const newcomer=actions.find(a=>a.code==='newbie_task');
-  if(state==='guest'||state==='newbie'||prototypeStore.getItem('cp-auth')!=='1'||newcomer?.status==='进行中'&&!newcomer.locked&&prototypeStore.getItem('cp-newcomer-incomplete')==='1')return {title:'新手任务',desc:'查看入门任务与奖励',target:'activity?item=newbie_task',icon:'gift'};
+  if(state==='guest'||state==='newbie'||prototypeStore.getItem('cp-auth')!=='1'||newcomer?.status==='进行中'&&!newcomer.locked&&newcomerIncomplete())return {title:'新手任务',desc:'查看入门任务与奖励',target:'activity?item=newbie_task',icon:'gift'};
   if(state==='task-error')return {title:'积分任务',desc:'查看可用积分和任务',target:'points',icon:'star'};
   if(!signed&&!['signed','no-activity'].includes(state))return {title:'每日签到',desc:'领取今天的签到积分',target:'checkin',icon:'calendar-check'};
   const activity=actions.find(a=>!a.locked&&a.status==='进行中'&&a.code!=='newbie_task');

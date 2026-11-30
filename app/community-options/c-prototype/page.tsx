@@ -34,6 +34,7 @@ import {CanvasHandoff} from './canvas-handoff';
 import {DiscoveryPage} from './discovery';
 import {ProductRules} from '../product-rules';
 import {TargetedReminder} from './targeted-inbox';
+import {isAccountSessionActive,subscribeAccount} from '../active-account';
 export const homePages = [
   {id:'membership',title:'社区会员',module:'我的',states:['normal']},
   {id:'model-plaza',title:'模型广场',module:'AIGC',states:['normal','empty','error']},
@@ -100,6 +101,7 @@ export default function Prototype() {
   const hydrated=useSyncExternalStore(hydrationSubscribe,()=>true,()=>false);
   const search = useSyncExternalStore(subscribe, snapshot, () => ''),
     params = new URLSearchParams(search);
+  const signedIn=useSyncExternalStore(subscribeAccount,isAccountSessionActive,()=>true);
   const legacyPage=params.get('page')||'topics';
   const rawPage=legacyPage==='publish' ? (params.get('state')==='activity'||params.get('state')==='expired' ? 'activity' : 'post-edit') : legacyPage === 'publish-status' ? 'my-content' : legacyPage;
   useEffect(()=>{
@@ -143,6 +145,7 @@ export default function Prototype() {
       prototypeStore.removeItem('cp-result');
     }
     const q = new URLSearchParams(rest || '');
+    if(params.has('reader')&&!q.has('reader'))q.set('reader',params.get('reader')||'');
     if(['apps','app'].includes(id)&&params.has('activity')&&!q.has('activity'))q.set('activity',params.get('activity')||'');
     if (params.get('origin') === 'pc') {
       q.set('origin', 'pc');
@@ -181,7 +184,7 @@ export default function Prototype() {
       );
   };
   if(!hydrated)return <main aria-busy="true"/>;
-  const operationsLayer=<><OperationsOverlays key={search} sample={params.get('reviewOverlay')||''} go={go}/>{!embed&&!loginOpen&&<TargetedReminder page={page} go={go}/>}</>;
+  const operationsLayer=<><OperationsOverlays key={search} sample={params.get('reviewOverlay')||''} go={go}/>{!embed&&!loginOpen&&signedIn&&<TargetedReminder page={page} go={go}/>}</>;
   const loginLayer=loginOpen?<PersonalPage page="login" state={params.get('state')||'normal'} go={go}/>:checkinOpen?<PersonalPage page="checkin" state={params.get('state')||'normal'} go={go}/>:null;
   const invitationFeedbackLayer=<TransientFeedback message={inviteFeedback} onClear={()=>setInviteFeedback('')}/>;
   if (page === 'home' || page === 'creation-entry')

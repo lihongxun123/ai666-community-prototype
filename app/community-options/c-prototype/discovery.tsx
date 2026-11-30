@@ -2,6 +2,8 @@
 import {useEffect,useRef,useState} from 'react';
 import {QRCode} from 'antd';
 import {readTemplates} from '../b-prototype/retained-operations-management';
+import {MODEL_PRICE_DIRECTORY} from '../model-service';
+import {readPublishedSlots,subscribeSlots} from './slots';
 import models from './model-directory.json';
 import {prototypeStore} from './storage';
 import './discovery.css';
@@ -22,18 +24,36 @@ function ModelPrice({value}:{value:string}){
 function ModelDirectory({state}:Pick<Props,'state'>){
   const q=new URLSearchParams(typeof location==='undefined'?'':location.search);
   const [type,setType]=useState(q.get('category')||'all'),[query,setQuery]=useState(q.get('q')||''),[failure,setFailure]=useState(state==='error');
+  const [,refreshSlots]=useState(0);
+  useEffect(()=>subscribeSlots(()=>refreshSlots(n=>n+1)),[]);
+  const slot=readPublishedSlots(q.get('device')==='pc'?'pc':'mobile').find(row=>row.type==='模型广场 Banner');
+  const selected=models.find(model=>model.id===(q.get('model')||q.get('model_name')));
+  const count=(id:string)=>id==='all'?models.length:models.filter(model=>model.type===id).length;
+  const bannerLink=slot?.jump_url?.startsWith('https://')?slot.jump_url:MODEL_PRICE_DIRECTORY;
   const rows=models.filter(m=>(type==='all'||m.type===type)&&[m.id,m.vendor,m.description,...m.tags].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
-  return <section className="cw-discovery"><div className="cw-directory-tools"><nav aria-label="模型类型">{types.map(([id,label])=><button aria-pressed={type===id} key={id} onClick={()=>setType(id)}>{label}</button>)}</nav><label><img aria-hidden="true" alt="" src="/home-prototype/icons/search-line.svg"/><input aria-label="搜索模型" value={query} placeholder="模型、供应商或用途" onChange={e=>setQuery(e.target.value)}/></label></div>
+  return <section className="cw-discovery">{slot&&<a className="cw-model-banner" href={bannerLink} target="_blank" rel="noopener noreferrer">{slot.cover&&<img src={slot.cover==='banner'?'/home-prototype/banner.png':slot.cover} alt=""/>}<span><strong>{slot.title}</strong><small>查看模型能力与服务价格</small></span><span aria-hidden="true">↗</span></a>}{selected&&<aside className="cw-model-direct"><span>继续查看 {selected.id}</span><a href={selected.url} target="_blank" rel="noopener noreferrer">打开对应模型服务 ↗</a></aside>}<div className="cw-directory-tools"><nav aria-label="模型类型">{types.map(([id,label])=><button aria-pressed={type===id} key={id} onClick={()=>setType(id)}>{label} <small>{count(id)}</small></button>)}</nav><label><img aria-hidden="true" alt="" src="/home-prototype/icons/search-line.svg"/><input aria-label="搜索模型" value={query} placeholder="模型、供应商或用途" onChange={e=>setQuery(e.target.value)}/></label></div>
     {failure?<div className="cw-empty"><strong>模型列表加载失败</strong><button onClick={()=>setFailure(false)}>重新加载</button></div>:rows.length&&state!=='empty'?<div className="cw-model-grid">{rows.map(m=><article key={m.id} className={'cw-model-card cw-'+m.type}><header><span className="cw-provider"><i aria-hidden="true"><img alt="" src={'/home-prototype/icons/'+typeIcons[m.type]+'-line.svg'}/></i>{m.vendor}</span><small>{types.find(t=>t[0]===m.type)?.[1]}</small></header><h2><a href={m.url} target="_blank" rel="noopener noreferrer">{m.id} <span aria-hidden="true">↗</span></a></h2>{m.description&&<p>{m.description}</p>}<div className="cw-model-tags">{m.tags.map(t=><span key={t}>{t}</span>)}</div><ModelPrice value={m.price}/></article>)}</div>:<div className="cw-empty"><strong>没有找到匹配的模型</strong><p>可以换个关键词，或查看全部类型。</p><button onClick={()=>{setType('all');setQuery('');}}>清空筛选</button></div>}
   </section>;
 }
 function Templates({go,state}:Pick<Props,'go'|'state'>){
-  const [all,setAll]=useState(readTemplates),[query,setQuery]=useState(''),[type,setType]=useState('全部');
+  const saved=()=>{try{return JSON.parse(prototypeStore.getItem('cp-template-filters')||'{}');}catch{return {};}};
+  const [all,setAll]=useState(readTemplates),[query,setQuery]=useState<string>(()=>saved().query||''),[type,setType]=useState<string>(()=>saved().type||'全部'),[topic,setTopic]=useState<string>(()=>saved().topic||''),[page,setPage]=useState<number>(()=>saved().page||1);
+  const [notice,setNotice]=useState('');
   useEffect(()=>{const refresh=()=>setAll(readTemplates());window.addEventListener('ai666-work-admin-change',refresh);window.addEventListener('storage',refresh);return()=>{window.removeEventListener('ai666-work-admin-change',refresh);window.removeEventListener('storage',refresh);};},[]);
-  const rows=all.filter(w=>w.status==='已公开'&&(type==='全部'||type==='热门'&&w.hotTemplate||type===w.mediaType)&&[w.title,w.prompt,w.model].join(' ').toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>Number(b.hotTemplate)-Number(a.hotTemplate)||a.templateSortOrder-b.templateSortOrder);
-  return <section className="cw-discovery"><div className="cw-directory-tools"><nav aria-label="模板类型">{['全部','热门','图片','视频','文本','漫剧'].map(t=><button key={t} aria-pressed={type===t} onClick={()=>setType(t)}>{t}</button>)}</nav><label><input aria-label="查找官方模板" placeholder="查找模板或提示词" value={query} onChange={e=>setQuery(e.target.value)}/></label></div>
-    <div className="cw-template-grid">{state!=='empty'&&rows.map(w=><article className="cw-template" key={w.id}>{w.images[0]&&<img src={w.images[0]} alt={w.title}/>}<div><small>{w.mediaType} · {w.model||w.templateModel}</small><h2>{w.title}</h2><p>{w.summary||w.prompt}</p><button onClick={()=>{prototypeStore.setItem('cp-light-create-draft',JSON.stringify({type:w.mediaType==='视频'?'video':w.mediaType==='文本'?'text':'image',model:w.templateModel,templateModel:w.templateModel,prompt:w.prompt,ratio:w.generation?.ratio||'1:1',references:w.images.slice(0,1).map(url=>({url,name:w.title}))}));go('create');}}>使用模板</button></div></article>)}</div>
-    {(!rows.length||state==='empty')&&<p className="cw-empty">暂无符合条件的公开模板</p>}
+  const topics=[...new Set(all.filter(w=>w.status==='已公开').flatMap(w=>w.topics||[]))];
+  const rows=all.filter(w=>w.status==='已公开'&&(type==='全部'||type==='热门'&&w.hotTemplate||type===w.mediaType)&&(!topic||w.topics?.includes(topic))&&[w.title,w.prompt,w.model,...(w.topics||[])].join(' ').toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>Number(b.hotTemplate)-Number(a.hotTemplate)||a.templateSortOrder-b.templateSortOrder||a.id.localeCompare(b.id));
+  const maxPage=Math.max(1,Math.ceil(rows.length/6)),current=Math.min(page,maxPage);
+  useEffect(()=>{prototypeStore.setItem('cp-template-filters',JSON.stringify({query,type,topic,page:current}));},[query,type,topic,current]);
+  const useTemplate=(id:string)=>{
+    const row=readTemplates().find(w=>w.id===id&&w.status==='已公开');
+    if(!row){setNotice('此模板已更新或下架，请重新选择。');setAll(readTemplates());return;}
+    prototypeStore.setItem('cp-light-create-draft',JSON.stringify({type:row.mediaType==='视频'?'video':row.mediaType==='文本'?'text':'image',model:row.templateModel,templateModel:row.templateModel,prompt:row.prompt,ratio:row.generation?.ratio||'1:1',references:row.images.slice(0,1).map(url=>({url,name:row.title}))}));
+    go('create');
+  };
+  return <section className="cw-discovery"><div className="cw-directory-tools"><nav aria-label="模板类型">{['全部','热门','图片','视频','文本','漫剧'].map(t=><button key={t} aria-pressed={type===t} onClick={()=>{setType(t);setPage(1);}}>{t}</button>)}</nav><label><input aria-label="查找官方模板" placeholder="查找模板或提示词" value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}}/></label><label className="cw-template-topic">话题<select aria-label="按话题筛选模板" value={topic} onChange={e=>{setTopic(e.target.value);setPage(1);}}><option value="">全部话题</option>{topics.map(t=><option key={t}>{t}</option>)}</select></label></div>
+    {notice&&<p role="status">{notice}</p>}
+    <div className="cw-template-grid">{state!=='empty'&&rows.slice((current-1)*6,current*6).map(w=><article className="cw-template" key={w.id}>{w.images[0]&&<button className="cw-template-cover" onClick={()=>go('work?id='+encodeURIComponent(w.id))} aria-label={'查看模板作品 '+w.title}><img src={w.images[0]} alt={w.title}/></button>}<div><small>{w.mediaType} · {w.model||w.templateModel}</small><h2><button className="cw-template-title" onClick={()=>go('work?id='+encodeURIComponent(w.id))}>{w.title}</button></h2><p>{w.summary||w.prompt}</p><div className="cw-model-tags">{w.topics?.map(t=><span key={t}>{t}</span>)}</div><div className="cw-template-actions"><button onClick={()=>useTemplate(w.id)}>使用模板</button><button onClick={()=>go('work?id='+encodeURIComponent(w.id))}>查看作品</button></div></div></article>)}</div>
+    {(!rows.length||state==='empty')?<div className="cw-empty"><p>暂无符合条件的公开模板</p><button onClick={()=>{setQuery('');setTopic('');setType('全部');setPage(1);}}>清空筛选</button></div>:<nav aria-label="模板分页" className="cw-pagination"><button disabled={current===1} onClick={()=>setPage(current-1)}>上一页</button><span>第 {current} / {maxPage} 页 · {rows.length} 个模板</span><button disabled={current===maxPage} onClick={()=>setPage(current+1)}>下一页</button></nav>}
   </section>;
 }
 function Contact(){

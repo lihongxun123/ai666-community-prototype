@@ -1,11 +1,14 @@
 'use client';
 import {membership} from '../membership/state';
+import {beginGrowth,growthDay,growthEnrollment} from './growth-progress';
+import {communityDate,communityMidnight,DAY_MS} from '../sign-in';
+import {membershipDestination} from '../membership/page-content';
 /* oxlint-disable next/no-img-element -- These are copied local prototype assets. */
 import { useEffect, useState } from 'react';
 import { CreationEntry } from './creation-entry';
 import { newcomerAwards,prototypeStore } from './storage';
 import { readEventStatuses } from '../b-prototype/operations-data';
-import { readPublishedEventConfigs, type EventConfig, type EventTask } from '../b-prototype/retained-event-config';
+import { readStoredEventConfig, readPublishedEventConfigs, type EventConfig, type EventTask } from '../b-prototype/retained-event-config';
 import { defaultEventConfigs } from '../b-prototype/retained-event-defaults';
 import './retained-activities.css';
 import { ActivityDetail, type DetailTask } from './activity-detail';
@@ -95,7 +98,7 @@ const taskFromConfig = (task: EventTask, reference?: Task): Task => ({
   description: task.description,
   reward: task.reward_points > 0 ? `+${task.reward_points} 积分` : '按活动规则',
   progress: `0/${task.target_count}`,
-  action: task.cta_route || (['work.publish','post.publish','content.view','interaction.favorite','interaction.like_or_comment','work.share','aigc.generation_success'].includes(task.event_type) && task.reward_dispatch_mode!=='manual') || reference?.action ? task.cta_text || reference?.action : undefined,
+  action: task.cta_route || (['work.publish','post.publish','content.view','interaction.favorite','interaction.like_or_comment','work.share','post.share','prompt.copy','aigc.generation_success'].includes(task.event_type) && task.reward_dispatch_mode!=='manual') || reference?.action ? task.cta_text || reference?.action : undefined,
   route: task.cta_route,
   eventType: task.event_type,
   bizType: task.event_filter.biz_type,
@@ -110,7 +113,7 @@ const periodFromConfig = (config: EventConfig) => {
   return '活动时间待公布';
 };
 export function readCActivities(): Activity[] {
-  const hasPublishedStore = Boolean(prototypeStore.getItem('bp-op-event-configs'));
+  const hasPublishedStore = Boolean(readStoredEventConfig());
   const legacyStatuses = readEventStatuses();
   const defaultConfigs = new Map(defaultEventConfigs().map((item) => [item.code, item]));
   const configs = readPublishedEventConfigs().filter((config) => config.status !== '草稿');
@@ -155,19 +158,42 @@ const stateText: Record<string, string> = {
   'login-expired': '登录已失效，请重新登录后继续。',
 };
 
+function MemberRewardExample({code,go}:{code:string;go:(target:string)=>void}){
+  const [,refresh]=useState(0);
+  const id='campaign-reward-demo:'+code,reward=membership.task(id);
+  const estimated=reward?.points??membership.reward(100,'task');
+  if(typeof window==='undefined')return null;
+  const snapshot=membership.readAdmin().activityBudget;
+  const act=(action:()=>unknown)=>{action();refresh(n=>n+1);};
+  return <details className="cp-ra-member-reward">
+    <summary>会员活动积分示例</summary>
+    <p>本项基础奖励 100 分。{reward?'达标时锁定 '+estimated+' 分。'+(reward.status==='pending'?'当前待发放。':'已到账。'):'按当前身份达标可得 '+estimated+' 分。'}</p>
+    {!reward&&<button type="button" onClick={()=>go(membershipDestination('activity','activity?item='+encodeURIComponent(code)))}>查看会员加成</button>}
+    <p>待发预算 {snapshot.pending} 分 · 已用预算 {snapshot.used} 分</p>
+    {!reward?<button type="button" onClick={()=>act(()=>membership.achieveTask(100,id))}>模拟任务达标</button>:reward.status==='pending'?<>
+      {membership.activeTier()&&<button type="button" onClick={()=>act(()=>membership.expireMembership())}>模拟会员到期</button>}
+      <button type="button" onClick={()=>act(()=>membership.releaseTask(id))}>发放锁定积分</button>
+    </>:<button type="button" onClick={()=>go('points?state=records')}>查看积分明细</button>}
+  </details>;
+}
+
 export function RetainedActivities({ page, state, go }: Props) {
   const query = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search);
   const [activities, setActivities] = useState(readCActivities);
   const requestedCode = canonicalCode(query?.get('item') || prototypeStore.getItem('cp-activity-code') || 'guoqing_qitianle_20261001');
   // Initial prototype fixtures share one list; published B-end configuration takes precedence.
-  const listActivities = !prototypeStore.getItem('bp-op-event-configs') ? activities.map((item,index)=>item.code==='guoqing_qitianle_20261001'?item:({ ...item,
+  const listActivities = !readStoredEventConfig() ? activities.map((item,index)=>item.code==='guoqing_qitianle_20261001'?item:({ ...item,
     status: index === 1 ? '未开始' : index === 3 ? '已结束' : item.status,
     period: index === 0 ? '2026-10-01 09:00 — 2026-10-15 23:59' : index === 1 ? '2026-10-20 09:00 — 2026-10-31 23:59' : index === 3 ? '2026-09-01 09:00 — 2026-09-30 23:59' : item.period,
   })) : activities;
-  const selected = listActivities.find((item) => item.code === requestedCode);
+  const growth=growthEnrollment();
+  const activity = listActivities.find((item) => item.code === requestedCode);
+  const selected=activity?.code==='growth_7day'&&growth?.tasks?{...activity,tasks:growth.tasks.map(task=>taskFromConfig(task))}:activity;
   const [joinedCode, setJoinedCode] = useState<string | null>(null);
   const [activityFilter, setActivityFilter] = useState('全部');
-  const joined = joinedCode === requestedCode || prototypeStore.getItem('cp-joined-'+requestedCode) === '1';
+  const previousGrowth=Number(prototypeStore.getItem('cp-joined-at-growth_7day')||0);
+  const growthStart=growth?.startedAt||previousGrowth;
+  const joined = requestedCode==='growth_7day'?Boolean(growthStart):requestedCode==='newbie_task'&&prototypeStore.getItem('cp-auth')==='1'||joinedCode===requestedCode||prototypeStore.getItem('cp-joined-'+requestedCode)==='1';
   const [clockTime, setClockTime] = useState(0);
   useEffect(() => {
     const refresh = () => { setActivities(readCActivities()); setClockTime(Date.now()); };
@@ -176,12 +202,16 @@ export function RetainedActivities({ page, state, go }: Props) {
     window.addEventListener('focus', refresh);
     window.addEventListener('bp-operations-change', refresh);
     window.addEventListener('bp-slots-change', refresh);
-    return () => { window.clearTimeout(timer); window.clearInterval(interval); window.removeEventListener('focus', refresh); window.removeEventListener('bp-operations-change', refresh); window.removeEventListener('bp-slots-change', refresh); };
+    window.addEventListener('storage',refresh);
+    window.addEventListener('cp-task-change',refresh);
+    return () => { window.clearTimeout(timer); window.clearInterval(interval); window.removeEventListener('focus', refresh); window.removeEventListener('bp-operations-change', refresh); window.removeEventListener('bp-slots-change', refresh); window.removeEventListener('storage',refresh); window.removeEventListener('cp-task-change',refresh); };
   }, []);
-  const statusBlocked = (item: Activity) => item.status !== '进行中' || item.locked;
+  const day=growthDay(growthStart,clockTime||Date.now());
+  const statusBlocked = (item: Activity) => item.status !== '进行中' || item.locked || item.code==='growth_7day'&&day>7;
   const taskBlocked = (item: Activity, task: Task, at = clockTime) => {
     if (statusBlocked(item)) return true;
     if (!task.unlockDay) return false;
+    if(item.code==='growth_7day')return growthDay(growthStart,at)!==task.unlockDay;
     if(item.code==='guoqing_qitianle_20261001') return task.unlockDay!==Math.floor((at-Date.parse('2026-10-01T00:00:00+08:00'))/86400000)+1;
     const joinedAt = Number(prototypeStore.getItem('cp-joined-at-' + item.code));
     return !joinedAt || Math.floor((at - joinedAt) / 86400000) + 1 < task.unlockDay;
@@ -199,6 +229,7 @@ export function RetainedActivities({ page, state, go }: Props) {
   const join = () => {
     if (!selected || selectedBlocked || statusBlocked(readCActivities().find(x=>x.code===selected.code) || {...selected,status:'已结束'})) return;
     if (!requireLogin()) return;
+    if(selected.code==='growth_7day')beginGrowth(growthStart||Date.now());
     prototypeStore.setItem('cp-joined-'+selected.code, '1');
     if (!prototypeStore.getItem('cp-joined-at-' + selected.code)) prototypeStore.setItem('cp-joined-at-' + selected.code, String(Date.now()));
     setJoinedCode(selected.code);
@@ -221,24 +252,28 @@ export function RetainedActivities({ page, state, go }: Props) {
   };
   const followTask = (item: Activity, task: Task) => {
     const current = readCActivities().find(x=>x.code===item.code);
-    const currentTask = current?.tasks.find(x=>x.title===task.title);
+    const currentTask = (item.code==='growth_7day'?item.tasks:current?.tasks)?.find(x=>x.code?x.code===task.code:x.title===task.title);
     if (!current || !currentTask || taskBlocked(current, currentTask, Date.now()) || taskBlocked(item, task, Date.now())) return;
     task = currentTask;
     if (!requireLogin()) return;
     const routeQuery = task.route?.split('?')[1] || '';
     const route = new URLSearchParams(routeQuery).get('page') || task.route?.split('?')[0].split('/').filter(Boolean).at(-1) || '';
     if(task.eventType?.startsWith('circle.')){go('circles');return;}
+    if(item.code==='growth_7day'){
+      if(task.eventType==='prompt.copy'||task.eventType==='interaction.like_or_comment'||task.eventType==='work.share'||task.eventType==='interaction.favorite'){go('work');return;}
+      if(task.eventType==='post.share'){go('community?tab=talk');return;}
+    }
     const publish = ['publish', 'post-edit'].includes(route) || task.eventType?.endsWith('.publish') || task.action?.includes('发布');
     if (publish) {
       const postKind = task.bizType === 'post' || task.eventType?.startsWith('post.') || task.title.includes('圈子帖子') ? 'post' : 'work';
-      goPublish(item, postKind, task.title);
+      goPublish(item, postKind, task.code||task.title);
       return;
     }
     if (route === 'create' || task.eventType === 'aigc.generation_success') {
       prototypeStore.setItem('cp-activity', '1');
       prototypeStore.setItem('cp-activity-code', item.code);
       prototypeStore.setItem('cp-activity-name', item.name);
-      prototypeStore.setItem('cp-activity-task', task.title);
+      prototypeStore.setItem('cp-activity-task',task.code||task.title);
       go('create?activity=' + encodeURIComponent(item.code));
       return;
     }
@@ -287,31 +322,37 @@ export function RetainedActivities({ page, state, go }: Props) {
   if (state === 'removed' || !selected) return <section className="cp-retained-activities" data-device={device}><div className="cp-ra-empty">活动不存在或已下架。<button onClick={() => go('activities')}>返回活动中心</button></div></section>;
   if (state === 'failure') return <section className="cp-retained-activities" data-device={device}><output className="cp-ra-empty">活动详情暂时无法加载。<button onClick={() => go(`activity?item=${selected.code}`)}>重试</button></output></section>;
   const blocked = ['ended', 'ineligible', 'review', 'submitted', 'login-expired'].includes(state) || selectedBlocked;
-  const activityStatusLabel = selectedBlocked ? (selected.locked && selected.status === '进行中' ? '尚未解锁' : selected.status === '已结束' || selected.status === '已停用' ? '已结束' : selected.status === '未开始' ? '未开始' : '尚未解锁') : state === 'ended' ? '已结束' : '进行中';
+  const endedGrowth=selected.code==='growth_7day'&&day>7;
+  const activityStatusLabel = endedGrowth?'参与期已结束':selectedBlocked ? (selected.locked && selected.status === '进行中' ? '尚未解锁' : selected.status === '已结束' || selected.status === '已停用' ? '已结束' : selected.status === '未开始' ? '未开始' : '尚未解锁') : state === 'ended' ? '已结束' : '进行中';
   const national = selected.code==='guoqing_qitianle_20261001';
   const nationalDay = Math.floor((clockTime-Date.parse('2026-10-01T00:00:00+08:00'))/86400000)+1;
-  const showsWorks = selected.kind!=='invite' && selected.tasks.some(task=>task.bizType!=='post' && !task.eventType?.startsWith('post.') && !task.title.includes('帖子') && (task.eventType==='work.publish'||task.action?.includes('发布')));
+  const showsWorks = !['growth_7day','newbie_task'].includes(selected.code)&&selected.kind!=='invite' && selected.tasks.some(task=>task.bizType!=='post' && !task.eventType?.startsWith('post.') && !task.title.includes('帖子') && (task.eventType==='work.publish'||task.action?.includes('发布')));
   const detailTasks:(DetailTask & {unlockDay?:number})[]=(national?[...selected.tasks].sort((a,b)=>(a.unlockDay||0)-(b.unlockDay||0)):selected.tasks).map(task=>{
-    const earned=selected.code==='newbie_task'&&newcomerAwards().find(row=>row.code===task.code);
-    if(earned)return {...task,status:'已完成',progress:'1/1',reward:'+'+earned.points+' 积分',disabled:true,run:()=>{}};
+    const growthTask=selected.code==='growth_7day'&&task.code?growth?.steps.find(row=>row.code===task.code):undefined;
+    const earned=selected.code==='newbie_task'?newcomerAwards().find(row=>row.code===task.code):growthTask?.reward;
+    const [current,total]=task.progress.split('/').map(Number);
+    const expired=selected.code==='growth_7day'&&Boolean(growthStart)&&task.unlockDay!==undefined&&day>task.unlockDay;
+    if(earned)return {...task,status:'已完成',progress:total+'/'+total,reward:'+'+earned.points+' 积分',disabled:true,run:()=>{}};
+    if(expired)return {...task,status:'已过期',progress:(growthTask?.subjects.length||0)+'/'+total,disabled:true,run:()=>{}};
     const dateBlocked=national&&task.unlockDay?task.unlockDay!==nationalDay:taskBlocked(selected,task);
     const disabled=blocked||Boolean(dateBlocked);
     const label=blocked?activityStatusLabel:!task.action?'待判定':national&&task.unlockDay&&task.unlockDay<nationalDay?'已过期':dateBlocked?(task.unlockDay?`第 ${task.unlockDay} 天开放`:'未开放'):'待完成';
-    return {...task,title:national&&task.unlockDay?`第 ${task.unlockDay} 天：${task.title}`:task.title,status:label,disabled,reward:task.reward.replace(/\+(\d+)\s*积分/,(_,n)=>'+'+membership.reward(Number(n),'task')+' 积分')+(national&&!task.unlockDay?' / 条':''),run:()=>followTask(selected,task)};
+    return {...task,progress:(growthTask?.subjects.length??current)+'/'+total,title:(national||selected.code==='growth_7day')&&task.unlockDay?`第 ${task.unlockDay} 天：${task.title}`:task.title,status:label,disabled,reward:task.reward.replace(/\+(\d+)\s*积分/,(_,n)=>'+'+membership.reward(Number(n),'task')+' 积分')+(national&&!task.unlockDay?' / 条':''),run:()=>followTask(selected,task)};
   });
   // Historical sample completions never override today's availability.
-  if(device==='pc' && national && !blocked && !prototypeStore.getItem('bp-op-event-configs')){
+  if(device==='pc' && national && !blocked && !readStoredEventConfig()){
     detailTasks.forEach((task,index)=>{
       if(!task.unlockDay) detailTasks[index]={...task,progress:'1/2',status:'进行中'};
       else if(task.unlockDay<nationalDay && task.unlockDay<=2) detailTasks[index]={...task,progress:task.progress.split('/')[1]+'/'+task.progress.split('/')[1],status:'已完成',disabled:true};
     });
   }
   return <>
-    <ActivityDetail key={selected.code} code={selected.code} name={selected.name} image={selected.image} period={selected.period} reward={selected.reward} status={activityStatusLabel} description={selected.descriptionMarkdown ?? selected.description.join('\n\n')} joined={joined} blocked={blocked} join={join} go={go} tasks={detailTasks} showWorks={showsWorks} notice={selected.locked?'完成前置任务后解锁本活动。':stateText[state]}/>
+    <ActivityDetail key={selected.code} code={selected.code} name={selected.name} image={selected.image} period={selected.period} reward={selected.reward} status={activityStatusLabel} description={selected.descriptionMarkdown ?? selected.description.join('\n\n')} joined={joined} blocked={blocked} join={join} go={go} tasks={detailTasks} showWorks={showsWorks} notice={selected.locked?'完成前置任务后解锁本活动。':selected.code==='growth_7day'&&growthStart?'第 '+Math.min(day,7)+' 天 · 参与期至 '+communityDate(communityMidnight(communityDate(growthStart))+6*DAY_MS)+' 24:00':stateText[state]}/>
+    {!blocked&&!['growth_7day','newbie_task'].includes(selected.code)&&<MemberRewardExample code={selected.code} go={go}/>}
     <CreationEntry go={go} controlledOpen={Boolean(publishChoice)} onClose={()=>setPublishChoice(null)} onSelect={target=>{
       if(!publishChoice)return;
       const current = readCActivities().find(item=>item.code===publishChoice.item.code);
-      const task = current?.tasks.find(item=>item.title===publishChoice.task);
+      const task = (current?.code==='growth_7day'?publishChoice.item.tasks:current?.tasks)?.find(item=>item.code===publishChoice.task||item.title===publishChoice.task);
       if(!current||statusBlocked(current)||(publishChoice.task&&!task)||(task&&taskBlocked(current,task,Date.now())))return;
       prepareSubmission(publishChoice.item,'work',publishChoice.task);
       go(target==='create'?'create?activity='+encodeURIComponent(publishChoice.item.code):'post-edit?entry=activity-'+Date.now());

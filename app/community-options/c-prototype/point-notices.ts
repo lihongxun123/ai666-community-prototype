@@ -1,13 +1,11 @@
 'use client';
 import {useSyncExternalStore} from 'react';
-import {currentReader} from '../targeted-notices';
+import {currentAccountId,isAccountSessionActive} from '../active-account';
 import {personalPointsSample} from './personal-benefits-data';
 
-type Entry={id:string;change:number;kind:string;publicReason?:string;date:string};
-type Account={id:string;ledger?:Entry[]};
 type Notice={id:string;type:string;title:string;detail:string;time:string;target:string};
 function listen(change:()=>void){
-  const events=['storage','white-accounts','community-membership-updated','cp-task-change','popstate'];
+  const events=['storage','white-accounts','community-membership-updated','cp-task-change','bp-operations-change','popstate'];
   events.forEach(name=>window.addEventListener(name,change));
   return ()=>events.forEach(name=>window.removeEventListener(name,change));
 }
@@ -16,17 +14,11 @@ function fromEntry(reader:string,id:string,amount:number,reason:string,time:stri
     detail:(amount>0?'+':'')+amount+' 积分 · '+reason,time,target:'points'};
 }
 export function readPointNotices():Notice[]{
-  if(typeof window==='undefined')return [];
-  const reader=currentReader();
-  if(reader==='U-DEMO-101')return personalPointsSample().rows
-    .filter(r=>r.id!=='opening'&&r.points!==null&&r.points!==0&&['已到账','已扣除','已完成','费用已结算'].includes(r.status))
+  if(typeof window==='undefined'||!isAccountSessionActive())return [];
+  const reader=currentAccountId();
+  return personalPointsSample().rows
+    .filter(r=>r.id!=='opening'&&r.points!==null&&r.points!==0&&['已到账','已扣除','已完成','费用已结算','已到期'].includes(r.status))
     .map(r=>fromEntry(reader,r.id,r.points!,r.title,r.date));
-  try{
-    const users:Account[]=JSON.parse(localStorage.getItem('research-b-platform-v1')||'{}').users||[];
-    return (users.find(row=>row.id===reader)?.ledger||[])
-      .filter(row=>row.id.startsWith('LP-DEMO-')&&row.change!==0)
-      .map(row=>({...fromEntry(reader,row.id,row.change,row.publicReason||row.kind,row.date),target:''}));
-  }catch{return [];}
 }
 export function usePointNotices():Notice[]{
   return JSON.parse(useSyncExternalStore(listen,()=>JSON.stringify(readPointNotices()),()=>'[]'));

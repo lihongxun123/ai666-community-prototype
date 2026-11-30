@@ -21,8 +21,8 @@ export const defaultEventConfigs = (): EventConfig[] => {
     "每期七天依次解锁任务，每轮每项任务最多自动发放 1 次奖励。具体开放时间以活动期限及任务状态为准。", [
       task("weekly_browse", "第 1 天 · 浏览 5 条社区内容", "浏览 5 条社区内容，熟悉本周的灵感与作品。", 20, 5, 1, "", "去浏览"),
       task("weekly_favorite", "第 2 天 · 收藏 3 个 AI 作品", "收藏 3 个想参考的 AI 作品。", 30, 3, 2, "", "去收藏"),
-      task("weekly_text_post", "第 3 天 · 发布 1 条纯文字圈子帖子", "记录一个灵感、想法或创作计划。", 40, 1, 3, "", "去发布"),
-      task("weekly_image_post", "第 4 天 · 发布 1 条图片圈子帖子", "用至少 1 张图片表达一个想法。", 50, 1, 4, "", "去发布"),
+      { ...task("weekly_text_post", "第 3 天 · 发布 1 条纯文字圈子帖子", "记录一个灵感、想法或创作计划。", 40, 1, 3, "post.publish", "去发布"), event_filter: {biz_type:"post",content_types:[1]} },
+      { ...task("weekly_image_post", "第 4 天 · 发布 1 条图片圈子帖子", "用至少 1 张图片表达一个想法。", 50, 1, 4, "post.publish", "去发布"), event_filter: {biz_type:"post",content_types:[2],min_image_count:1} },
       task("weekly_image_work_1", "第 5 天 · 发布 1 个图片作品", "完成图片作品发布。", 60, 1, 5, "work.publish", "去发布"),
       task("weekly_image_work_2", "第 6 天 · 发布 2 个不同图片作品", "发布 2 个不同的图片作品。", 70, 2, 6, "work.publish", "去发布"),
       task("weekly_image_work_3", "第 7 天 · 发布 3 个不同图片作品", "发布 3 个不同图片作品。", 80, 3, 7, "work.publish", "去发布"),
@@ -33,7 +33,7 @@ export const defaultEventConfigs = (): EventConfig[] => {
       task("image_publish", "发布图片作品", "发布原创 AI 图片并带上 #生图挑战；本期前 2 条计入发布奖励。", 50, 1, undefined, "work.publish", "去发布图片"),
       { ...task("image_home_featured", "首页推荐奖励", "作品被推荐至首页后额外奖励；每人每期最多 10 次。", 500), reward_dispatch_mode: "manual", quota_rule: { scope: "per_period", limit: 10 } },
     ], 1);
-  image.extra_config.publish_config = { ...image.extra_config.publish_config, required_topic: true, required_model: true, required_scene: true, topic_codes: [], model_codes: [], scene_codes: [], title_min_len: 4, min_image_count: 1, require_join_token: true };
+  image.extra_config.publish_config = { ...image.extra_config.publish_config, required_topic: true, required_model: true, required_scene: true, topic_codes: ['生图挑战'], model_codes: [], scene_codes: [], title_min_len: 4, min_image_count: 1, require_join_token: true };
   image.tasks[0].quota_rule.limit = 2;
   image.tasks[0].validation_rule = { title_min_len: 4, content_min_cn_chars: 30, required_fields: ["title", "content", "scene", "model"] };
   const prompt = activity("prompt_co_creation", "Prompt 共创计划", "activity-live-prompt.png", 3000,
@@ -43,17 +43,16 @@ export const defaultEventConfigs = (): EventConfig[] => {
     ], 2);
   prompt.extra_config.publish_config = { ...prompt.extra_config.publish_config, biz_type: "prompt", content_types: [2, 3], media_types: ["image", "video"], required_model: true, required_scene: true, model_codes: [], scene_codes: [], title_min_len: 4, require_join_token: true };
   prompt.tasks[0].quota_rule = { scope: "per_day", limit: 2 };
-  prompt.tasks[0].validation_rule = { title_min_len: 4, content_min_cn_chars: 30, required_fields: ["title", "content", "scene", "model"] };
+  prompt.tasks[0].validation_rule = { title_min_len: 4, content_min_cn_chars: 30, required_fields: ["title", "content", "scene", "model", "case", "prompt"] };
   const invite = activity("invite_reward", "邀请有礼", "activity-live-invite.png", 10000,
     "邀请好友加入，一起创作。", [], 3);
   invite.type = "referral";
   invite.extra_config.quota_config = { scope: "per_period", limit: 1 };
-  // C snapshot does not state the three B task reward amounts; keep these visible for review.
   invite.tasks = [
-    task("invite_register", "邀请注册", "好友注册后进入该阶段。奖励数待核对。", 0, 1, undefined, "invite.register"),
-    task("invite_interact", "邀请互动", "好友完成首次互动后进入该阶段。奖励数待核对。", 0, 1, undefined, "invite.interact"),
-    task("invite_publish", "邀请发布", "好友完成首次发布后进入该阶段。奖励数待核对。", 0, 1, undefined, "invite.publish"),
-  ];
+    task("invite_register", "邀请注册", "好友成功建立邀请关系；每阶段每月最多 50 位好友。", 50, 1, undefined, "invite.register"),
+    task("invite_interact", "邀请互动", "首次有效点赞、评论或收藏；每阶段每月最多 50 位好友。", 50, 1, undefined, "invite.interact"),
+    task("invite_publish", "邀请发布", "首次作品通过审核；每阶段每月最多 50 位好友。", 100, 1, undefined, "invite.publish"),
+  ].map(item=>({...item,quota_rule:{scope:"per_month",limit:50}}));
   const newbie = activity("newbie_task", "新手任务", "activity-live-newbie.png", 150,
     "完成注册、浏览、完善资料、首次互动和转发作品五项任务，最高获得 150 积分；完成后解锁七日成长计划。", [
       task("newbie_register", "注册成功，获得新人积分", "完成注册后自动到账。", 20),
@@ -64,14 +63,14 @@ export const defaultEventConfigs = (): EventConfig[] => {
     ], 4);
   newbie.unlock_rule.next_activity_code = "growth_7day";
   const growth = activity("growth_7day", "七日成长计划", "activity-live-growth.png", 300,
-    "完成新手任务后开启专属七日成长计划，按日完成从发现灵感到创作发布的任务。", [
-      task("day1_browse_content", "浏览5条AIGC内容", "浏览 5 条 AIGC 内容。", 20, 5, 1, "content.view", "去浏览"),
-      task("day2_copy_prompt", "收藏3个AI作品", "收藏 3 个 AI 作品。", 30, 3, 2, "interaction.favorite", "去收藏"),
-      task("day3_favorite_work", "发布2条闪念", "发布 2 条闪念。", 30, 2, 3, "post.publish", "去发布"),
-      task("day4_like_or_comment", "点赞或评论5个AI作品", "点赞或评论 5 个 AI 作品。", 40, 5, 4, "interaction.like_or_comment", "去互动"),
-      { ...task("day5_share_work", "发布2条带图闪念", "发布 2 条带图闪念。", 50, 2, 5, "post.publish", "去发布"), operator_note: "当前测试端带图过滤字段未确认；本原型不能保证仅带图闪念自动计数。" },
-      task("day6_share_post", "生成3次AIGC内容", "生成 3 次 AIGC 内容。", 60, 3, 6, "aigc.generation_success", "去创作"),
-      task("day7_publish_work", "发布1个AI作品", "发布 1 个 AI 作品。", 70, 1, 7, "work.publish", "去发布"),
+    "完成新手任务后可开始。按北京时间自然日计算，开始当天 24:00 结束第 1 天；错过当天不能补做，第 8 天自动结束。", [
+      task("day1_browse_content", "浏览 3 条 AIGC 内容", "浏览 3 条不同的 AIGC 内容。", 20, 3, 1, "content.view", "去浏览"),
+      task("day2_copy_prompt", "复制 1 条 Prompt", "在作品中成功复制一条提示词。", 30, 1, 2, "prompt.copy", "去复制"),
+      task("day3_favorite_work", "收藏 1 条 AI 作品", "首次收藏一条 AI 作品。", 30, 1, 3, "interaction.favorite", "去收藏"),
+      task("day4_like_or_comment", "点赞或评论 1 条内容", "对一条内容做一次有效点赞或评论。", 40, 1, 4, "interaction.like_or_comment", "去互动"),
+      task("day5_share_work", "转发 1 个 AI 作品", "在作品详情复制作品分享链接。", 50, 1, 5, "work.share", "去转发"),
+      task("day6_share_post", "转发 1 条闪念", "在闪念详情复制闪念分享链接。", 60, 1, 6, "post.share", "去转发闪念"),
+      task("day7_publish_work", "发布 1 个 AI 作品", "首次发布并通过审核一件 AI 作品。", 70, 1, 7, "work.publish", "去发布"),
     ].map((item, index) => ({ ...item, expire_days: 365, reward_dispatch_mode: "realtime", sort_order: index + 1, cta_route: "" })), 5);
   growth.unlock_rule = { requires: ["newbie_task"], requires_condition: "all_completed", duration_days: 7 };
   const national = activity("guoqing_qitianle_20261001", "国庆七天乐", "activity-live-image-challenge.png", 1750,

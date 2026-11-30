@@ -8,7 +8,7 @@ export type Bucket = 'circles'|'topics'|'taxonomy'|'features'|'slots'|'events'|'
 export type TopicSection = {id:string;title:string;summary:string;refs:string[]};
 export type OpRow = { sections?:TopicSection[]; id:string; name:string; status:string; type:string; order:number; owner?:string; summary?:string; count?:number; published?:boolean; [key:string]:unknown };
 export type OpLog = {id:string;at:string;actor:string;module:string;object:string;action:string;detail:string};
-export type OperationsData = { placementsMigrated?:boolean; searchExamplesMigrated?:boolean; searchFourExamplesMigrated?:boolean; rows:Record<Bucket,OpRow[]>; logs:OpLog[]; revision:number };
+export type OperationsData = { modelBannerMigrated?:boolean; placementsMigrated?:boolean; searchExamplesMigrated?:boolean; searchFourExamplesMigrated?:boolean; rows:Record<Bucket,OpRow[]>; logs:OpLog[]; revision:number };
 export const opKey='bp-operations-management-v1';
 const row=(id:string,name:string,type:string,status='已发布',extra:Partial<OpRow>={}):OpRow=>({id,name,type,status,order:10,...extra});
 export const eventRow=(config:EventConfig):OpRow=>row(config.code,config.name,config.type,config.status,{order:config.sort_order,config,count:config.tasks.length,published:true});
@@ -28,11 +28,16 @@ export function seedOperations():OperationsData {
  redemptions:[row('rd-demo-01','十元卡密','卡密兑换','成功',{user:'用户 · 017',productId:'dy-ten',price:1000,code:'[DEMO_CARD_CODE:rd-demo-01]',at:'2026-10-05 16:20',returnAmount:0,availableReturn:0}),row('rd-demo-02','镜像周卡','卡密兑换','兑换处理中',{user:'用户 · 032',productId:'mirror-week',price:500,at:'2026-10-05 17:10',reason:'兑换正在处理中，请核对原兑换记录。'}),row('rd-demo-03','两元卡密','卡密兑换','返还处理中',{user:'用户 · 028',productId:'dy-two',price:200,at:'2026-10-05 18:10',reason:'交付失败，原扣减流水正在返还。',returnAmount:200,availableReturn:150,expiredReturn:50,originalExpiry:'2026-10-05 18:00'})],
  points:[row('pt-01','连续创作里程碑','活动奖励','已到账',{user:'用户 · 017',points:50,source:'ai_image_challenge',at:'2026-10-05 12:30',expires:'2026-11-04 12:30'}),row('pt-02','一句话生成','生成预占','已预占',{user:'用户 · 032',points:-20,source:'task-demo-02',at:'2026-10-05 13:00'}),row('pt-03','两元卡密','兑换扣减','返还处理中',{user:'用户 · 028',points:-200,source:'rd-demo-03',at:'2026-10-05 18:10'})],
  checkin:[row('checkin-plan','自然周签到计划','自然周计划','启用',{rewards:Array.from({length:7},(_,i)=>({day_index:i+1,points:20})),streak_rewards:[{streak_days:3,points:20},{streak_days:5,points:30},{streak_days:7,points:50}],summary:'北京时间周一至周日，断签或跨周重计连续进度。'}),row('ck-user-17','用户 · 017','签到记录','已签到',{week:'2026-W41',streak:2,points:5,at:'2026-10-06 08:20'}),row('ck-user-32','用户 · 032','签到记录','未签到',{week:'2026-W41',streak:0,points:0,at:'2026-10-05 09:10'})],
- invite:[row('invite-plan','邀请有礼规则','邀请规则','启用',{registerPoints:20,publishPoints:50,dailyLimit:5,monthlyLimit:30,expireDays:30,summary:'未绑定的新旧账号均可补绑，无注册后期限；首次成功关系不可换绑。'}),row('iv-17-32','邀请关系 · 017 → 032','邀请关系','有效',{inviter:'用户 · 017',invitee:'用户 · 032',stage:'注册完成',reward:'已到账',points:20,at:'2026-10-05 12:10',reason:''}),row('iv-17-28','邀请关系 · 017 → 028','邀请关系','待核验',{inviter:'用户 · 017',invitee:'用户 · 028',stage:'有效发布待核验',reward:'待判定',points:0,at:'2026-10-05 14:10',reason:'由运营核对有效事件，不自动拦截或改账。'})]
+ invite:[row('invite-plan','邀请有礼规则','邀请规则','启用',{registerPoints:50,interactPoints:50,publishPoints:100,perStageMonthlyLimit:50,monthlyPointsLimit:10000,expireDays:30,summary:'未绑定的新旧账号均可补绑，无注册后期限；首次成功关系不可换绑。'}),row('iv-17-32','邀请关系 · 017 → 032','邀请关系','有效',{inviter:'用户 · 017',invitee:'用户 · 032',stage:'注册完成',reward:'已到账',points:20,at:'2026-10-05 12:10',reason:''}),row('iv-17-28','邀请关系 · 017 → 028','邀请关系','待核验',{inviter:'用户 · 017',invitee:'用户 · 028',stage:'有效发布待核验',reward:'待判定',points:0,at:'2026-10-05 14:10',reason:'由运营核对有效事件，不自动拦截或改账。'})]
  }};
 }
 export function readOperations():OperationsData {
  let data:OperationsData|undefined;try {const raw=prototypeStore.getItem(opKey);if(raw){const parsed=JSON.parse(raw) as OperationsData;if(parsed.rows&&parsed.logs)data=parsed;}}catch{/* preserve seeded review state */}data=data||seedOperations();
+ if(!data.modelBannerMigrated){
+  const banner=defaultSlots.find(slot=>slot.type==='模型广场 Banner');
+  if(banner&&!data.rows.slots.some(slot=>slot.id===banner.id))data.rows.slots.push(row(banner.id,banner.title,banner.type,banner.status,{...banner,published:true}));
+  data.modelBannerMigrated=true;
+ }
  if(!data.placementsMigrated){const mapping:Record<string,string>={"ft-banner":"appBanner","ft-search-topic":"searchTopics","ft-search-app":"searchApps","ft-hotwords":"hotwords"};for(const legacy of publicOperationRows(data.rows.features)){const slotTab=mapping[legacy.id];if(!slotTab)continue;const values=slotTab==="hotwords"?legacy.words:(legacy.liveRefs??legacy.refs);for(const [index,value] of (Array.isArray(values)?values:[]).entries()){const id="migrated-"+legacy.id+"-"+index;if(!data.rows.slots.some(x=>x.id===id))data.rows.slots.push(row(id,slotTab==="hotwords"?String(value):legacy.name,slotTab,slotTab==="appBanner"?"停用":legacy.status,{slotTab,targetId:slotTab==="hotwords"?undefined:String(value),order:index+1,cover:legacy.cover||"",published:true}));}}data.placementsMigrated=true;}
 // Fill the previously empty search demonstration once; preserve configured or deliberately cleared placements.
  if(!data.searchExamplesMigrated){

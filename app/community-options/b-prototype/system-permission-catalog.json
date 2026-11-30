@@ -1079,6 +1079,42 @@
     "level": 1
   },
   {
+    "code": "user-list:account-merge",
+    "name": "合并社区账号",
+    "parentCode": "user-list:view",
+    "type": "2",
+    "front_key": "action_user_list_account_merge",
+    "icon": "",
+    "sort_order": 810,
+    "status": "1",
+    "apis": [],
+    "level": 2
+  },
+  {
+    "code": "user-list:notification-send",
+    "name": "发送定向站内通知",
+    "parentCode": "user-list:view",
+    "type": "2",
+    "front_key": "action_user_list_notification_send",
+    "icon": "",
+    "sort_order": 820,
+    "status": "1",
+    "apis": [],
+    "level": 2
+  },
+  {
+    "code": "user-list:notification-view",
+    "name": "查看定向通知发送记录",
+    "parentCode": "user-list:view",
+    "type": "2",
+    "front_key": "action_user_list_notification_view",
+    "icon": "",
+    "sort_order": 830,
+    "status": "1",
+    "apis": [],
+    "level": 2
+  },
+  {
     "code": "user-list:detail",
     "name": "用户详情",
     "parentCode": "user-list:view",

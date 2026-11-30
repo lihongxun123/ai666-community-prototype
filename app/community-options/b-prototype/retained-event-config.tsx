@@ -31,7 +31,9 @@ export type EventConfig = {
 
 const key = "bp-op-event-configs";
 const removedKey = "bp-op-event-deleted";
-function deletedCodes(): string[] { try { return JSON.parse(prototypeStore.getItem(removedKey) || "[]"); } catch { return []; } }
+const eventStore=()=>typeof location==='undefined'||new URLSearchParams(location.search).get('embed')==='1'?prototypeStore:localStorage;
+export const readStoredEventConfig=()=>eventStore().getItem(key)||prototypeStore.getItem(key);
+function deletedCodes(): string[] { try { return JSON.parse(eventStore().getItem(removedKey)||prototypeStore.getItem(removedKey) || "[]"); } catch { return []; } }
 const eventTypeLabels: Record<EventType, string> = { long_term: "长期活动", referral: "邀请活动", campaign: "档期活动", archive: "往期归档" };
 const contentTypeOptions = {
   work: [{ value: 4, label: "文字作品" }, { value: 2, label: "图片作品" }, { value: 3, label: "视频作品" }],
@@ -63,7 +65,7 @@ const hydrate = (rows: EventConfig[]): EventConfig[] => {
 export const readEventConfigs = (): EventConfig[] => {
   if (typeof window === "undefined") return defaults().filter(item => !deletedCodes().includes(item.code));
   try {
-    const stored = JSON.parse(prototypeStore.getItem(key) || "null");
+    const stored = JSON.parse(readStoredEventConfig() || "null");
     if (!stored || !Array.isArray(stored.drafts)) return defaults().filter(item => !deletedCodes().includes(item.code));
     return hydrate(stored.drafts as EventConfig[]);
   } catch { return defaults().filter(item => !deletedCodes().includes(item.code)); }
@@ -71,22 +73,22 @@ export const readEventConfigs = (): EventConfig[] => {
 export const readPublishedEventConfigs = (): EventConfig[] => {
   if (typeof window === "undefined") return defaults().filter(item => !deletedCodes().includes(item.code));
   try {
-    const stored = JSON.parse(prototypeStore.getItem(key) || "null");
+    const stored = JSON.parse(readStoredEventConfig() || "null");
     return Array.isArray(stored?.published) ? hydrate(stored.published as EventConfig[]) : defaults().filter(item => !deletedCodes().includes(item.code));
   } catch { return defaults().filter(item => !deletedCodes().includes(item.code)); }
 };
 const persist = (drafts: EventConfig[], published: EventConfig[]) => {
-  prototypeStore.setItem(key, JSON.stringify({ drafts, published }));
+  eventStore().setItem(key, JSON.stringify({ drafts, published }));
   window.dispatchEvent(new Event("bp-operations-change"));
 };
 export const saveEventDraft = (item: EventConfig) => {
-  prototypeStore.setItem(removedKey, JSON.stringify(deletedCodes().filter(code => code !== item.code)));
+  eventStore().setItem(removedKey, JSON.stringify(deletedCodes().filter(code => code !== item.code)));
   const drafts = readEventConfigs();
   const next = drafts.some(row => row.code === item.code) ? drafts.map(row => row.code === item.code ? item : row) : [item, ...drafts];
   persist(next, readPublishedEventConfigs());
 };
 export const publishEventConfig = (item: EventConfig) => {
-  prototypeStore.setItem(removedKey, JSON.stringify(deletedCodes().filter(code => code !== item.code)));
+  eventStore().setItem(removedKey, JSON.stringify(deletedCodes().filter(code => code !== item.code)));
   const drafts = readEventConfigs();
   const nextDrafts = drafts.some(row => row.code === item.code) ? drafts.map(row => row.code === item.code ? item : row) : [item, ...drafts];
   const published = readPublishedEventConfigs();
@@ -104,8 +106,8 @@ export const deleteEventConfig = (code: string) => {
   const canonical = canonicalCode(code);
   const drafts = readEventConfigs().filter(item => item.code !== canonical);
   const published = readPublishedEventConfigs().filter(item => item.code !== canonical);
-  prototypeStore.setItem(removedKey, JSON.stringify([...new Set([...deletedCodes(), canonical])]));
-  prototypeStore.setItem(key, JSON.stringify({drafts, published}));
+  eventStore().setItem(removedKey, JSON.stringify([...new Set([...deletedCodes(), canonical])]));
+  eventStore().setItem(key, JSON.stringify({drafts, published}));
   const rows = JSON.parse(prototypeStore.getItem("bp-op-events") || "[]") as {id:string}[];
   prototypeStore.setItem("bp-op-events", JSON.stringify(rows.filter(row => row.id !== canonical && row.id !== "ev-" + canonical)));
   window.dispatchEvent(new Event("bp-operations-change"));
