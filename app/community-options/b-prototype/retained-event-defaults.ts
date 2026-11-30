@@ -19,10 +19,11 @@ const activity = (code: string, name: string, cover: string, max: number, descri
 export const defaultEventConfigs = (): EventConfig[] => {
   const weekly = activity("meizhourenwu", "每周任务", "activity-live-weekly.png", 350,
     "每期七天依次解锁任务，每轮每项任务最多自动发放 1 次奖励。具体开放时间以活动期限及任务状态为准。", [
+      task("weekly_generation", "第 1 天 · 生成并保存 1 份结果", "生成成功且结果能打开后记录进度。", 0, 1, 1, "aigc.generation_success", "去生成"),
       task("weekly_browse", "第 1 天 · 浏览 5 条社区内容", "浏览 5 条社区内容，熟悉本周的灵感与作品。", 20, 5, 1, "", "去浏览"),
       task("weekly_favorite", "第 2 天 · 收藏 3 个 AI 作品", "收藏 3 个想参考的 AI 作品。", 30, 3, 2, "", "去收藏"),
-      { ...task("weekly_text_post", "第 3 天 · 发布 1 条纯文字圈子帖子", "记录一个灵感、想法或创作计划。", 40, 1, 3, "post.publish", "去发布"), event_filter: {biz_type:"post",content_types:[1]} },
-      { ...task("weekly_image_post", "第 4 天 · 发布 1 条图片圈子帖子", "用至少 1 张图片表达一个想法。", 50, 1, 4, "post.publish", "去发布"), event_filter: {biz_type:"post",content_types:[2],min_image_count:1} },
+      { ...task("weekly_text_post", "第 3 天 · 发布 1 条纯文字闪念", "记录一个灵感、想法或创作计划。", 40, 1, 3, "post.publish", "去发布"), event_filter: {biz_type:"post",content_types:[1]} },
+      { ...task("weekly_image_post", "第 4 天 · 发布 1 条图片闪念", "用至少 1 张图片表达一个想法。", 50, 1, 4, "post.publish", "去发布"), event_filter: {biz_type:"post",content_types:[2],min_image_count:1} },
       task("weekly_image_work_1", "第 5 天 · 发布 1 个图片作品", "完成图片作品发布。", 60, 1, 5, "work.publish", "去发布"),
       task("weekly_image_work_2", "第 6 天 · 发布 2 个不同图片作品", "发布 2 个不同的图片作品。", 70, 2, 6, "work.publish", "去发布"),
       task("weekly_image_work_3", "第 7 天 · 发布 3 个不同图片作品", "发布 3 个不同图片作品。", 80, 3, 7, "work.publish", "去发布"),

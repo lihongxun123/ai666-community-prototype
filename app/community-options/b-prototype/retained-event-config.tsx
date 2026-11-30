@@ -22,6 +22,8 @@ export type EventConfig = {
   is_featured: boolean; status: "草稿" | "进行中" | "已结束";
   unlock_rule: { requires: string[]; requires_condition?: "all_completed" | "all_claimed"; duration_days?: number; unlock_day?: number; next_activity_code?: string; period_code?: string };
   extra_config: {
+    featured_award?: { points: number; limit: number };
+    auto_recover_on_machine_rejection?: boolean;
     quota_config?: { scope: "per_period" | "per_day" | "per_month"; limit: number };
     publish_config: { biz_type: "work" | "post" | "prompt"; content_types: number[]; media_types: string[]; required_topic: boolean; required_category: boolean; required_model: boolean; required_scene: boolean; topic_codes: string[]; category_codes: string[]; model_codes: string[]; scene_codes: string[]; min_image_count: number; min_video_count: number; title_min_len: number; require_join_token: boolean };
     streak_config?: { timezone: "Asia/Shanghai"; milestones: { days: number; points: number }[] };

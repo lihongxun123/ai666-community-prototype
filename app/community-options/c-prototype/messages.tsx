@@ -9,7 +9,6 @@ import {TargetedInbox} from './targeted-inbox';
 import {useDeliveries,readDeliveries,inboxFor,unreadFor,markDeliveryRead} from '../targeted-notices';
 const messages=[
 {id:'reply',type:'互动',title:'周末观察回复了你的评论',detail:'可以先整理参考素材，再确定画面效果。',time:'今天 10:32',target:'post?item=restore&discussion=1'},
-{id:'points',type:'通知',title:'签到积分已到账',detail:'+20',time:'今天 09:15',target:''},
 {id:'review',type:'通知',title:'作品修改审核结果',detail:'本次修改已通过',time:'昨天',target:'my-content'},
 {id:'like',type:'互动',title:'鹿与光喜欢了你的作品',detail:'旧照修复练习',time:'昨天',target:'work?item=restore'},
 {id:'activity',type:'通知',title:'活动投稿资格更新',detail:'查看本人稿件资格与奖励记录',time:'9月24日',target:'submissions'},

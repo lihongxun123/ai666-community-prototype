@@ -10,6 +10,8 @@ export type OpRow = { sections?:TopicSection[]; id:string; name:string; status:s
 export type OpLog = {id:string;at:string;actor:string;module:string;object:string;action:string;detail:string};
 export type OperationsData = { modelBannerMigrated?:boolean; placementsMigrated?:boolean; searchExamplesMigrated?:boolean; searchFourExamplesMigrated?:boolean; rows:Record<Bucket,OpRow[]>; logs:OpLog[]; revision:number };
 export const opKey='bp-operations-management-v1';
+const manualGrantKey='white-activity-manual-grants';
+const grantStorage=()=>new URLSearchParams(location.search).get('embed')==='1'?prototypeStore:localStorage;
 const row=(id:string,name:string,type:string,status='已发布',extra:Partial<OpRow>={}):OpRow=>({id,name,type,status,order:10,...extra});
 export const eventRow=(config:EventConfig):OpRow=>row(config.code,config.name,config.type,config.status,{order:config.sort_order,config,count:config.tasks.length,published:true});
 export function seedOperations():OperationsData {
@@ -73,13 +75,35 @@ export function readOperations():OperationsData {
  for(const item of data.rows.taxonomy)if(item.type==='作品标签')item.type='内容话题';
  const plan=data.rows.checkin.find(x=>x.type==='自然周计划');if(plan&&!Array.isArray(plan.rewards)){plan.rewards=Array.from({length:7},(_,i)=>({day_index:i+1,points:Number(plan.daily??20)}));plan.streak_rewards=[{streak_days:3,points:Number(plan.milestone3??20)},{streak_days:5,points:Number(plan.milestone5??30)},{streak_days:7,points:Number(plan.milestone7??50)}];delete plan.daily;delete plan.milestone3;delete plan.milestone5;delete plan.milestone7;delete plan.expireDays;}
  // Accepted C records remain authoritative; B processing adds status without changing their identity/material.
- const submissions=readActivitySubmissions();for(const s of submissions){const previous=data.rows.submissions.find(r=>r.id===s.id);const next=row(s.id,s.title,s.kind==='post'?'帖子':'作品','已接受',{...previous,activity:s.activityCode,activityName:s.activityName,submittedAt:s.submittedAt,contentStatus:s.contentStatus,material:s.body||s.title,eligibility:previous?.eligibility||'待核验',review:previous?.review||'待评审',reward:s.reward==='success'?'已到账':previous?.reward||'待判定'});data.rows.submissions=previous?data.rows.submissions.map(r=>r.id===s.id?next:r):[next,...data.rows.submissions];}
+ const submissions=readActivitySubmissions();for(const s of submissions){const previous=data.rows.submissions.find(r=>r.id===s.id);const next=row(s.id,s.title,s.kind==='post'?'帖子':'作品','已接受',{...previous,activity:s.activityCode,activityName:s.activityName,submittedAt:s.submittedAt,user:s.accountId||previous?.user,period:s.period||previous?.period,work:s.contentId||previous?.work,contentStatus:s.contentStatus==='approved'?'公开':s.contentStatus,material:s.body||s.title,eligibility:s.eligibility==='passed'||s.eligibility==='valid'?'通过':previous?.eligibility||'待核验',review:previous?.review||'待评审',reward:s.reward==='issued'||s.reward==='success'?'已到账':previous?.reward||'待判定'});data.rows.submissions=previous?data.rows.submissions.map(r=>r.id===s.id?next:r):[next,...data.rows.submissions];}
  for(const r of shopRecords()){const previous=data.rows.redemptions.find(x=>x.id===r.id);const next=row(r.id,r.name,'卡密兑换',r.status==='success'?'成功':r.status==='pending'?'兑换处理中':'失败',{...previous,productId:r.productId,price:r.price,site:r.site,at:r.createdAt,code:'[DEMO_CARD_CODE:'+r.id+']',user:'当前演示用户'});data.rows.redemptions=previous?data.rows.redemptions.map(x=>x.id===r.id?next:x):[next,...data.rows.redemptions];}
  for(const r of checkinRecords()){const id='cp-checkin-'+r.date;if(!data.rows.checkin.some(x=>x.id===id))data.rows.checkin.push(row(id,'当前演示用户','签到记录','已签到',{at:r.date,points:r.points,week:'北京时间自然周',streak:'以原签到结果为准'}));}
  data.rows.stock=readStock().map(s=>row(s.id,'[CARD_CODE]','演示卡密',s.status,{...data!.rows.stock.find(x=>x.id===s.id),status:s.status,productId:s.productId,code:'[DEMO_CARD_CODE:'+s.id+']',recordId:s.recordId,createdAt:s.createdAt}));
+ const shared=readManualActivityGrants();
+ const sharedIds=new Set(shared.map(award=>award.id));
+ data.rows.points=[...shared,...data.rows.points.filter(award=>!sharedIds.has(award.id))];
  return data;
 }
-export function writeOperations(data:OperationsData){prototypeStore.setItem(opKey,JSON.stringify(data));window.dispatchEvent(new Event('bp-operations-change'));}
+export function readManualActivityGrants():OpRow[] {
+ if(typeof window==='undefined')return [];
+ try{return JSON.parse(grantStorage().getItem(manualGrantKey)||'[]') as OpRow[];}catch{return [];}
+}
+export function recoverManualActivityGrant(id:string,amount:number){
+ const data=readOperations(), original=data.rows.points.find(row=>row.id===id&&row.manualActivityGrant===true&&!row.revokedAt);
+ if(!original)return false;
+ writeOperations({...data,rows:{...data.rows,points:data.rows.points.map(row=>row.id===id?{...row,revokedAt:Date.now(),revokedPoints:amount}:row)}});
+ return true;
+}
+export function writeOperations(data:OperationsData){
+ const shared=new Map(readManualActivityGrants().map(award=>[award.id,award]));
+ for(const award of data.rows.points.filter(award=>award.manualActivityGrant===true)){
+  const original=shared.get(award.id);
+  if(!original?.revokedAt)shared.set(award.id,award);
+ }
+ if(shared.size)grantStorage().setItem(manualGrantKey,JSON.stringify([...shared.values()]));
+ prototypeStore.setItem(opKey,JSON.stringify({...data,rows:{...data.rows,points:data.rows.points.filter(award=>award.manualActivityGrant!==true)}}));
+ window.dispatchEvent(new Event('bp-operations-change'));
+}
 export function appendLog(data:OperationsData,bucket:Bucket,object:string,action:string,detail:string):OperationsData {return {...data,revision:data.revision+1,logs:[{id:'log-'+Date.now()+'-'+data.revision,at:new Date().toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'}),actor:'演示运营员',module:bucket,object,action,detail},...data.logs]};}
 export function persistEventDraft(config:EventConfig){saveEventDraft(config);}
 export function publishEvent(config:EventConfig){persistEventDraft(config);publishEventConfig(config);}

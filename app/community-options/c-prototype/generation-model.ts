@@ -18,7 +18,8 @@ export function writeGenerationTask(task:PrototypeTask & GenerationTaskParameter
       prompt:task.input||'',resultText,
     });
   }
-  writeTask(task);
+  const completed=['completed','success'].includes(task.status);
+  writeTask(completed?{...task,completedAt:task.completedAt||Date.now()}:task);
 }
 
 export function generationMode(value:unknown):GenerationMode{

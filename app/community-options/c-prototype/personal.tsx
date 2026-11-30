@@ -648,9 +648,10 @@ function PostEdit({ page, state: requestedState, go }: Props) {
     const original=editingOrigin.current;
     const contentId=original?.contentId||kind+'-'+crypto.randomUUID().slice(0,8);
     const event=activity?publishedActivity():undefined;
-    const eventTask=event?currentActivityTask(kind):undefined;
+    const submissionEvent=event?.code==='meizhourenwu'?undefined:event;
+    const eventTask=submissionEvent?currentActivityTask(kind):undefined;
     let savedMedia;try{savedMedia=await persistentSubmissionMedia(files);}catch(error){setMessage(error instanceof Error?error.message:'素材保存失败，请重试');return;}
-    try{submitCContent({contentId,kind,title,category,workType,topics,body,circle,circleId:circle?contentCircleId(circle,circleId):undefined,scene,caseNote,creationPrompt,model,accountId:currentAccountId(),activityCode:event?.code,activityPeriod:event?contentPeriod(event):undefined,submittedAt:Date.now(),firstPublishedAt:original?.firstPublishedAt,media:savedMedia,status:'review'},sessionStorage.getItem('cp-profile-name')||'林间');}catch{setMessage('提交失败，输入已保留，请重试');return;}
+    try{submitCContent({contentId,kind,title,category,workType,topics,body,circle,circleId:circle?contentCircleId(circle,circleId):undefined,scene,caseNote,creationPrompt,model,accountId:currentAccountId(),activityCode:submissionEvent?.code,activityPeriod:submissionEvent?contentPeriod(submissionEvent):undefined,submittedAt:Date.now(),firstPublishedAt:original?.firstPublishedAt,media:savedMedia,status:'review'},sessionStorage.getItem('cp-profile-name')||'林间');}catch{setMessage('提交失败，输入已保留，请重试');return;}
     sessionStorage.setItem(
       'cp-submission',
       JSON.stringify({ contentId, firstPublishedAt:original?.firstPublishedAt, kind, title, category, workType, topics, body, relation, circle, circleId, scene, caseNote, creationPrompt, model, activity, activityCode: activity ? sessionStorage.getItem('cp-activity-code') : null, activityName: activity ? sessionStorage.getItem('cp-activity-name') : null, activityTask: activity ? sessionStorage.getItem('cp-activity-task') : null, submittedAt: Date.now(), fileCount: files.length, media: savedMedia, status: 'review' }),
@@ -659,7 +660,8 @@ function PostEdit({ page, state: requestedState, go }: Props) {
     managed[contentId]={status:'review',modified:true};
     sessionStorage.setItem('cp-personal-content-state',JSON.stringify(managed));
     window.dispatchEvent(new Event('cp-content-change'));
-    if(event){
+    if(submissionEvent){
+      const event=submissionEvent;
       const period=contentPeriod(event),stamp=Date.now();
       const row:ActivitySubmission={id:relationId(contentId,event),contentId,accountId:currentAccountId(),period,taskCode:eventTask?.task_code,title,body,kind,
         activityCode:event.code,activityName:event.name,contentStatus:'review',eligibility:'pending',reward:'pending',submittedAt:stamp};
@@ -1102,7 +1104,7 @@ function MyContent({ state, go }: Props & {embedded?:boolean}) {
           {status==='public'&&<button onClick={()=>setAction({id:row.id,kind:'remove'})}>主动下架</button>}
           {status==='removed'&&authorRemoved&&<button onClick={()=>setAction({id:row.id,kind:'restore'})}>重新发布</button>}
           <button onClick={()=>setAction({id:row.id,kind:'delete'})}>删除内容</button>
-        </div></details></div>{(status==='rejected'||status==='banned'||status==='removed'&&!authorRemoved)&&row.reason&&<p className="cp-management-reason">{row.reason}</p>}</article>;
+        </div></details></div>{(status==='rejected'||status==='banned'||status==='removed'&&!authorRemoved)&&(row.reason||status==='banned')&&<p className="cp-management-reason">{row.reason||'历史未记录'}</p>}</article>;
     })}</div>
     {!visible.length&&<Empty title="暂无内容" detail="发布作品或帖子后可在这里查看。" action="去发布" creationGo={go}/>}
     {action&&<ConfirmDelete id="content-delete-title" title={action.kind==='delete'?'删除这条内容？':action.kind==='remove'?'下架这条内容？':'重新发布这条内容？'} detail={action.kind==='delete'?'删除后无法恢复，原详情、评论与互动不再公开；生成资产和必要参与、奖励记录保留。':action.kind==='remove'?'下架后其他人无法访问，原投稿记录保留；要求公开的奖励发放前重新校验。':'保留原内容身份和首次发布时间。修改过的内容重新审核；恢复不重复投稿、发奖或补发已结束活动奖励。'} confirmLabel={action.kind==='delete'?'确认删除':action.kind==='remove'?'确认下架':'确认重新发布'} onCancel={()=>setAction(null)} onConfirm={confirmAction}/>}

@@ -1,15 +1,16 @@
+import {readManualActivityGrants} from '../b-prototype/operations-model';
 import {currentAccountId,readAccountRecord} from '../active-account';
 import {invitePointEvents} from '../invite-rewards';
 import {membership} from '../membership/state';
 import {readActivitySubmissions} from '../b-prototype/operations-data';
 import {growthEnrollment} from './growth-progress';
 import {communityDate,communityMidnight,DAY_MS} from '../sign-in';
-import {checkinRecords,firstRegistrationGrant,newcomerAwards,prototypeStore,shopRecords,taskHistory} from './storage';
+import {checkinRecords,newcomerAwards,prototypeStore,shopRecords,taskHistory} from './storage';
 
 export type PointEvent={id:string;title:string;at:number;delta:number;target:string;expires?:number;batch?:string;status?:string;displayOnly?:boolean};
 type Batch={id:string;title:string;expires?:number;points:number};
 type AdminCredit={id:string;change:number;kind:string;publicReason?:string;date:string;expires?:string;archived?:boolean};
-type Account={
+type Account={createdAt?:number;
   points:number;ledger?:AdminCredit[];
   pointBatches?:{id:string;points:number;expires:string;kind:string}[];
   mergedAt?:string;
@@ -47,8 +48,7 @@ export function pointAccount(now=Date.now(),id=currentAccountId()){
     events.push({id:entry.id,title:entry.publicReason||entry.kind,at:eventAt,delta:entry.change,expires:localDateTime(entry.expires)||undefined,target:'points?state=records',displayOnly:history,status:entry.archived?'原账号历史':entry.kind==='账号合并'?'合并记录':undefined});
   }
   for(const row of newcomerAwards(id))events.push({id:row.code,title:row.title,at:row.at,delta:row.points,expires:row.expires,target:row.code.startsWith('growth:')?'activity?item=growth_7day':'activity?item=newbie_task'});
-  const register=firstRegistrationGrant(id);
-  if(register)events.push({id:'first-registration',title:'首次创建社区账号',at:register.at,delta:200,expires:register.expires,target:'points?state=expiry'});
+  if(account?.createdAt){const at=account.createdAt;events.push({id:'first-registration',title:'首次创建社区账号',at,delta:200,expires:at+60*DAY_MS,target:'points?state=expiry'});}
   for(const row of checkinRecords(id)){
     const when=row.at||communityMidnight(row.date);
     if(!Number.isFinite(when))continue;
@@ -74,6 +74,11 @@ export function pointAccount(now=Date.now(),id=currentAccountId()){
     const key='submission-reward:'+row.id;
     events.push({id:key,title:'活动投稿奖励',at:row.rewardAt,delta:row.awardPoints,expires:row.expiresAt||row.rewardAt+30*DAY_MS,target:'mine?panel=submissions'});
     if(row.revokedAt&&(row.revokedPoints??row.awardPoints)>0)events.push({id:key+'-reversal',title:'活动投稿奖励追回',at:row.revokedAt,delta:-(row.revokedPoints??row.awardPoints),target:'mine?panel=submissions',batch:key});
+  }
+  for(const award of readManualActivityGrants()){
+    if(award.user!==id)continue;
+    events.push({id:award.id,title:award.rewardType==='featured'?'活动精选奖励':'活动投稿奖励',at:Number(award.grantedAt),delta:Number(award.points),expires:Number(award.expiresAt),target:'mine?panel=submissions'});
+    if(award.revokedAt&&Number(award.revokedPoints)>0)events.push({id:award.id+'-reversal',title:'活动奖励追回',at:Number(award.revokedAt),delta:-Number(award.revokedPoints),batch:award.id,target:'mine?panel=submissions'});
   }
   for(const row of shopRecords(id).filter(item=>item.status==='success'||item.status==='pending')){
     events.push({id:row.id,title:row.name+'兑换',at:localDateTime(row.createdAt)||now,delta:-row.price,target:'shop-records',status:row.status==='pending'?'费用占用中':'已完成'});

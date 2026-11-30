@@ -29,6 +29,7 @@ import { MediaUpload } from './media-upload';
 import { readUserSupport } from './user-support-model';
 import { readOperations } from './operations-model';
 import {PointPresets} from './point-presets';
+import {pointAccount} from '../c-prototype/point-account';
 import {UserDeliveryActions,type UserAction} from './user-delivery-actions';
 import {availableAccountPointBatches,consumePointBatches,previewMerge,type MergePlan} from './account-merge';
 import {eligible} from '../targeted-notices';
@@ -630,7 +631,7 @@ export function UserManagement({
         <Tag color={v ? 'green' : 'default'}>{v ? '是' : '否'}</Tag>
       ),
     },
-    { title: '可用积分', dataIndex: 'points', width: 105, sorter:(x,y)=>x.points-y.points },
+    { title: '可用积分', dataIndex: 'points', width: 105, sorter:(x,y)=>x.points-y.points||x.id.localeCompare(y.id) },
     { title: '注册时间', dataIndex: 'date', width: 170 },
     { title: '最后登录', dataIndex: 'lastLogin', width: 170 },
     {
@@ -664,7 +665,7 @@ export function UserManagement({
               u.whitelist === applied.whitelist) &&
             (!applied.from || u.date.slice(0, 10) >= applied.from) &&
             (!applied.to || u.date.slice(0, 10) <= applied.to),
-        );
+        ).map(user=>({...user,points:user.mergedInto?0:pointAccount(Date.now(),user.id).balance}));
   const update = (patch: Partial<Filters>) =>
     setFilters((p) => ({ ...p, ...patch }));
   if (localState === 'no-permission')

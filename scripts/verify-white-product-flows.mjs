@@ -126,12 +126,12 @@ await run('新手从注册到解锁七日成长计划',async p=>{
  await signIn();await open(p,url(C,'home','mobile'));await has(p.locator('.wq-action').filter({hasText:'新手任务'}));
  await open(p,url(C,'work','mobile','&item=restore'));await p.getByRole('button',{name:/^喜欢/}).first().click();await p.getByRole('button',{name:'分享',exact:true}).first().click();await has(p.getByRole('button',{name:'已复制',exact:true}));
  await open(p,url(C,'profile-edit','mobile'));await p.locator('input[type=file]').setInputFiles(path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../public/home-prototype/portrait.png'));await p.locator('textarea').fill('记录松林和山间创作。');await p.locator('input[value="女"]').check();await p.getByRole('button',{name:'保存资料'}).click();
- await p.waitForFunction(()=>sessionStorage.getItem('cp-newcomer-incomplete')==='0');
+ await p.waitForFunction(()=>sessionStorage.getItem('account:U-DEMO-200:cp-newcomer-incomplete')==='0');
  await open(p,url(C,'activity','mobile','&item=newbie_task'));await has(p.getByText('已完成',{exact:true}).first());assert.equal(await p.getByText('已完成',{exact:true}).count(),5);
  await open(p,url(C,'home','mobile'));await has(p.locator('.wq-action').filter({hasText:'每日签到'}));await signIn();
- const records=await p.evaluate(()=>({earned:JSON.parse(sessionStorage.getItem('cp-newcomer-awards')),register:JSON.parse(sessionStorage.getItem('cp-registration-grant'))}));
+ const records=await p.evaluate(()=>({earned:JSON.parse(sessionStorage.getItem('account:U-DEMO-200:cp-newcomer-awards')),register:JSON.parse(sessionStorage.getItem('account:U-DEMO-200:cp-registration-grant'))}));
  assert.equal(records.earned.length,5);assert.equal(records.earned.reduce((s,r)=>s+r.points,0),150);assert.equal(records.register.expires-records.register.at,60*86400000);
- await open(p,url(C,'points','mobile'));assert.match(await p.locator('.cp-points-balance').innerText(),/450/);
+ await open(p,url(C,'points','mobile'));assert.match(await p.locator('.cp-points-balance').innerText(),/350/);
  return '新手完成注册、浏览、完善资料、互动、分享，五项共 150 分；独立建号奖励 200 分只发一次。首页回到签到，七日成长计划解除新手前置限制';
 },390);
 await run('官方模板下架与恢复跨端同步',async(p,ctx)=>{

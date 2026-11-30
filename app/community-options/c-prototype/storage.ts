@@ -100,9 +100,9 @@ export function currentTarget() {
   return page + (q.size ? '?' + q.toString() : '');
 }
 
-export type PrototypeTask={model?:string;ratio?:string;demoFailure?:boolean;referenceName?:string;activityTask?:string;id?:string;status:string;createdAt?:number;item?:string;input?:string;purpose?:string;tone?:string;points?:number;settledPoints?:number;count?:number;activityCode?:string;activityName?:string};
+export type PrototypeTask={model?:string;ratio?:string;demoFailure?:boolean;referenceName?:string;activityTask?:string;id?:string;status:string;createdAt?:number;completedAt?:number;item?:string;input?:string;purpose?:string;tone?:string;points?:number;settledPoints?:number;count?:number;activityCode?:string;activityName?:string};
 export function taskHistory(account=currentAccountId()):PrototypeTask[] {
-  try {const rows=JSON.parse(storedAccountItem(account,'cp-tasks')||'[]');if(Array.isArray(rows)&&rows.length){const settled=rows.map((t:PrototypeTask)=>t.item?.startsWith('light-') && ['queued','running'].includes(t.status) && Date.now()-(t.createdAt||Date.now())>4000 ? {...t,status:t.demoFailure?'failed':'completed'}:t);if(account===currentAccountId()&&JSON.stringify(rows)!==JSON.stringify(settled))prototypeStore.setItem('cp-tasks',JSON.stringify(settled));return settled;}const old=JSON.parse(storedAccountItem(account,'cp-task')||'null');return old?[{...old,id:old.id||'task-'+String(old.createdAt||'legacy')}]:[];}catch{return [];}
+  try {const rows=JSON.parse(storedAccountItem(account,'cp-tasks')||'[]');if(Array.isArray(rows)&&rows.length){const settled=rows.map((t:PrototypeTask)=>t.item?.startsWith('light-') && ['queued','running'].includes(t.status) && Date.now()-(t.createdAt||Date.now())>4000 ? {...t,status:t.demoFailure?'failed':'completed',completedAt:t.demoFailure?undefined:(t.createdAt||Date.now())+4000}:t);if(account===currentAccountId()&&JSON.stringify(rows)!==JSON.stringify(settled))prototypeStore.setItem('cp-tasks',JSON.stringify(settled));return settled;}const old=JSON.parse(storedAccountItem(account,'cp-task')||'null');return old?[{...old,id:old.id||'task-'+String(old.createdAt||'legacy')}]:[];}catch{return [];}
 }
 export function readTask():PrototypeTask|null {
   try {

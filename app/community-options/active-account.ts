@@ -19,6 +19,7 @@ export type DemoAccount = {
   status: string;
   kind: string;
   points: number;
+  createdAt?: number;
   mergedInto?: string;
   mergedAt?: string;
   sessionVersion?: number;
@@ -46,6 +47,14 @@ export function readAccountRecord(id: string): DemoAccount | undefined {
     // Keep the static sample usable when browser storage is unavailable.
   }
   return demoAccountFixtures().find(user=>user.id===id);
+}
+export function createDemoCommunityAccount(id: string) {
+  if (!accountPattern.test(id) || readAccountRecord(id)) return false;
+  const raw = JSON.parse(localStorage.getItem(accountsStorageKey) || '{}');
+  const users = Array.isArray(raw.users) ? raw.users : demoAccountFixtures();
+  const user: DemoAccount = {id, name: '新用户', kind: '普通用户', status: '正常', points: 0, createdAt: Date.now(), ledger: []};
+  localStorage.setItem(accountsStorageKey, JSON.stringify({...raw, users: [...users, user]}));
+  return true;
 }
 function queryAccount() {
   if (typeof window === 'undefined') return null;

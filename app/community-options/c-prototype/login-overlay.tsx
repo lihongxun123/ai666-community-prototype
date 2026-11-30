@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { createPortal } from 'react-dom';
 import { prototypeStore as sessionStorage } from './storage';
 import {bindDemoInviter,readDemoInviter} from './personal-benefits-data';
-import {currentAccountId,demoBindingAccount,readActiveAccount,retainedAccountFor,startAccountSession} from '../active-account';
+import {createDemoCommunityAccount,currentAccountId,demoBindingAccount,readActiveAccount,retainedAccountFor,startAccountSession} from '../active-account';
 import './login-overlay.css';
 
 type LoginOverlayProps = { state: string; go: (page: string) => void };
@@ -64,11 +64,12 @@ export function LoginOverlay({ state, go }: LoginOverlayProps) {
   const completeFor = (source:string,method:string) => {
     const target = sessionStorage.getItem('cp-return') || sessionStorage.getItem('cp-login-background') || 'home';
     let id:string;
-    try{id=demoBindingAccount(source,method);startAccountSession(id);}catch(error){setMessage((error as Error).message);return;}
+    let created=false;
+    try{id=demoBindingAccount(source,method);created=state==='new-account'&&createDemoCommunityAccount(id);startAccountSession(id);}catch(error){setMessage((error as Error).message);return;}
     // Form values and the chosen demo binding stay local.
     sessionStorage.setItem('cp-auth','1');
     if(!membership.read().user.loggedIn)membership.login();
-    if(state==='new-account'&&!sessionStorage.getItem('cp-registration-grant')){const at=Date.now();sessionStorage.setItem('cp-registration-grant',JSON.stringify({at,expires:at+60*86400000}));sessionStorage.setItem('cp-newcomer-incomplete','1');finishNewcomerAction('newbie_register');}
+    if(created){const at=Date.now();sessionStorage.setItem('cp-registration-grant',JSON.stringify({at,expires:at+60*86400000}));sessionStorage.setItem('cp-newcomer-incomplete','1');finishNewcomerAction('newbie_register');}
     if(invite.trim()){
       const result=readDemoInviter()?{ok:false,message:'已绑定邀请人，原邀请关系保持不变。'}:bindDemoInviter(invite);
       sessionStorage.setItem('cp-demo-invite-feedback',result.message);
@@ -88,7 +89,9 @@ export function LoginOverlay({ state, go }: LoginOverlayProps) {
     setCodeError(validCode?'':'请输入 6 位验证码。');
     if(!validPhone||!validCode)return;
     const demoNumber=/^10000000(1\d{2})$/.exec(phone);
-    completeFor(demoNumber?'U-DEMO-'+demoNumber[1]:currentAccountId(),'手机号');
+    const demoRegistration=/^10000000(\d{3})$/.exec(phone);
+    const newDemoId='U-DEMO-'+(200+Number(demoRegistration?.[1]||0));
+    completeFor(demoNumber?'U-DEMO-'+demoNumber[1]:state==='new-account'?newDemoId:currentAccountId(),'手机号');
   };
 
   return typeof document !== 'undefined' ? createPortal(
@@ -118,7 +121,7 @@ export function LoginOverlay({ state, go }: LoginOverlayProps) {
         <section className={`cp-login-scan${showQr ? ' is-visible' : ''}`} aria-label="微信扫码登录">
           <h3 id="cp-login-scan-title">微信扫码登录</h3>
           <div className="cp-login-qr-placeholder" role="img" aria-label="虚拟微信登录二维码" />
-          <button type="button" className="cp-login-submit" onClick={()=>completeFor(currentAccountId(),'微信')}>模拟微信扫码完成</button>
+          <button type="button" className="cp-login-submit" onClick={()=>completeFor(state==='new-account'?'U-DEMO-200':currentAccountId(),'微信')}>模拟微信扫码完成</button>
           {message && !isPc && showQr && <output className="cp-login-message">{message}</output>}
           <button type="button" className="cp-login-scan-back" onClick={() => setShowQr(false)}>返回手机号登录</button>
         </section>

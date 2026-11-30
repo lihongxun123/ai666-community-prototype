@@ -6,7 +6,10 @@ import {membershipDestination} from '../membership/page-content';
 /* oxlint-disable next/no-img-element -- These are copied local prototype assets. */
 import { useEffect, useState } from 'react';
 import { CreationEntry } from './creation-entry';
-import { newcomerAwards,prototypeStore } from './storage';
+import { newcomerAwards,prototypeStore,taskHistory } from './storage';
+import {currentAccountId} from '../active-account';
+import {readAdminWorks} from '../b-prototype/work-management';
+import {readContentModel} from '../b-prototype/content-model';
 import { readEventStatuses } from '../b-prototype/operations-data';
 import { readStoredEventConfig, readPublishedEventConfigs, type EventConfig, type EventTask } from '../b-prototype/retained-event-config';
 import { defaultEventConfigs } from '../b-prototype/retained-event-defaults';
@@ -14,7 +17,7 @@ import './retained-activities.css';
 import { ActivityDetail, type DetailTask } from './activity-detail';
 
 type Props = { page: string; state: string; go: (page: string) => void };
-type Task = { code?:string;title: string; description: string; reward: string; progress: string; action?: string; route?: string; eventType?: string; bizType?: string; unlockDay?: number };
+type Task = { code?:string;title: string; description: string; reward: string; progress: string; action?: string; route?: string; eventType?: string; bizType?: string; unlockDay?: number; contentTypes?: number[]; minImages?: number };
 type Activity = {
   code: string;
   name: string;
@@ -103,6 +106,8 @@ const taskFromConfig = (task: EventTask, reference?: Task): Task => ({
   eventType: task.event_type,
   bizType: task.event_filter.biz_type,
   unlockDay: task.unlock_day || task.day_index,
+  contentTypes:task.event_filter.content_types,
+  minImages:task.event_filter.min_image_count,
 });
 const periodFromConfig = (config: EventConfig) => {
   if (config.type === 'long_term' || config.type === 'referral') return '长期活动';
@@ -214,6 +219,7 @@ export function RetainedActivities({ page, state, go }: Props) {
     if(item.code==='growth_7day')return growthDay(growthStart,at)!==task.unlockDay;
     if(item.code==='guoqing_qitianle_20261001') return task.unlockDay!==Math.floor((at-Date.parse('2026-10-01T00:00:00+08:00'))/86400000)+1;
     const joinedAt = Number(prototypeStore.getItem('cp-joined-at-' + item.code));
+    if(item.code==='meizhourenwu')return !joinedAt||growthDay(joinedAt,at)!==task.unlockDay;
     return !joinedAt || Math.floor((at - joinedAt) / 86400000) + 1 < task.unlockDay;
   };
   const activeCount = listActivities.filter((item) => item.status === '进行中').length;
@@ -327,10 +333,27 @@ export function RetainedActivities({ page, state, go }: Props) {
   const national = selected.code==='guoqing_qitianle_20261001';
   const nationalDay = Math.floor((clockTime-Date.parse('2026-10-01T00:00:00+08:00'))/86400000)+1;
   const showsWorks = !['growth_7day','newbie_task'].includes(selected.code)&&selected.kind!=='invite' && selected.tasks.some(task=>task.bizType!=='post' && !task.eventType?.startsWith('post.') && !task.title.includes('帖子') && (task.eventType==='work.publish'||task.action?.includes('发布')));
+  const weekly = selected.code==='meizhourenwu';
+  const weeklyJoinedAt=weekly?Number(prototypeStore.getItem('cp-joined-at-'+selected.code)):0;
+  const account=weeklyJoinedAt?currentAccountId():'';
+  const factTime=(time:string)=>Date.parse(time.replace(' ','T')+(/Z$|[+-]\d\d:\d\d$/.test(time)?'':'+08:00'));
+  const workFacts=account?readAdminWorks().filter(work=>work.authorId===account&&work.publicAt).map(work=>({id:work.id,at:factTime(work.publicAt!),kind:'work.publish',contentType:work.mediaType==='文本'?1:2,images:work.images.length})):[];
+  const postFacts=account?readContentModel().records.filter(post=>post.authorId===account&&post.kind==='post'&&post.firstPublishedAt).map(post=>({id:post.id,at:factTime(post.firstPublishedAt!),kind:'post.publish',contentType:post.published?.media?2:1,images:post.published?.media?1:0})):[];
+  const generationFacts=account?taskHistory(account).filter(result=>result.id&&!result.id.startsWith('sample-')&&result.completedAt&&['completed','success'].includes(result.status)).map(result=>({id:result.id!,at:result.completedAt!,kind:'aigc.generation_success',contentType:0,images:0})):[];
+  const weeklyFacts=[...workFacts,...postFacts,...generationFacts];
   const detailTasks:(DetailTask & {unlockDay?:number})[]=(national?[...selected.tasks].sort((a,b)=>(a.unlockDay||0)-(b.unlockDay||0)):selected.tasks).map(task=>{
     const growthTask=selected.code==='growth_7day'&&task.code?growth?.steps.find(row=>row.code===task.code):undefined;
     const earned=selected.code==='newbie_task'?newcomerAwards().find(row=>row.code===task.code):growthTask?.reward;
     const [current,total]=task.progress.split('/').map(Number);
+    if(weekly&&['aigc.generation_success','work.publish','post.publish'].includes(task.eventType||'')){
+      const facts=weeklyFacts.filter(fact=>fact.kind===task.eventType&&fact.at>=weeklyJoinedAt
+        &&(!task.unlockDay||growthDay(weeklyJoinedAt,fact.at)===task.unlockDay)
+        &&(!task.contentTypes?.length||task.contentTypes.includes(fact.contentType))
+        &&fact.images>=(task.minImages||0));
+      const progress=Math.min(total,new Set(facts.map(fact=>fact.id)).size);
+      const open=!blocked&&(!task.unlockDay||Boolean(weeklyJoinedAt)&&growthDay(weeklyJoinedAt,clockTime)===task.unlockDay);
+      return {...task,progress:progress+'/'+total,status:progress>=total?'已完成':open?'待完成':blocked?activityStatusLabel:'未开放',disabled:progress>=total||!open,run:()=>followTask(selected,task)};
+    }
     const expired=selected.code==='growth_7day'&&Boolean(growthStart)&&task.unlockDay!==undefined&&day>task.unlockDay;
     if(earned)return {...task,status:'已完成',progress:total+'/'+total,reward:'+'+earned.points+' 积分',disabled:true,run:()=>{}};
     if(expired)return {...task,status:'已过期',progress:(growthTask?.subjects.length||0)+'/'+total,disabled:true,run:()=>{}};
