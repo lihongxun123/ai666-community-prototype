@@ -56,3 +56,5 @@
 .cp-root:not(.cp-desktop) .lw-review-menu{padding-bottom:24px}
 .cp-root.cp-desktop .lw-review-menu .lw-parameter-trigger{scroll-margin-bottom:28px}
 .lw-reference>.lw-reference-preview{position:static!important;width:100%!important;height:100%!important;border:0!important;background:none!important;padding:0!important;border-radius:6px!important}.lw-reference>.lw-reference-preview>img{width:100%;height:100%;object-fit:cover}
+
+.lw-template-access{display:flex;justify-content:flex-end;margin:2px 2px 4px}.lw-template-access button{background:#f4f7f4;color:#355345;border:1px solid #dfE7df;border-radius:18px;padding:5px 11px;font:13px/1.6 inherit;cursor:pointer}.lw-template-access button:focus-visible{outline:2px solid #557b75;outline-offset:2px}

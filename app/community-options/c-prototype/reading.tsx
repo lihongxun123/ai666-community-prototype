@@ -1,4 +1,6 @@
 'use client';
+import {finishNewcomerAction} from './newcomer-actions';
+import {MemberAvatar} from '../membership/member-avatar';
 import {deletedTarget,hiddenPublicTarget} from './content-visibility';
 import {SearchHighlight,searchSnippet} from './search-highlight';
 import {countCharacters,searchRank} from './business-text';
@@ -373,6 +375,7 @@ export function Comments({
     try{persist([...entries,{id:crypto.randomUUID(),text:value,reply:replyTo,parentId:replyId,image:attachment||undefined}]);}catch{setError('暂时无法保存，请保留输入后重试');return;}
     sessionStorage.removeItem(pendingKey);
     setReplyTo('');setReplyId('');setAttachment('');setText('');
+    finishNewcomerAction('newbie_interact');
     setError('评论已提交');
   };
   const renderEntry=(entry:Entry):React.ReactNode=>entry.deleted?entries.filter(child=>child.parentId===entry.id).map(child=>renderEntry({...child,parentId:entry.parentId,reply:''})):<div className={entry.parentId?'reading-reply':'reading-comment'} key={entry.id}>{!entry.parentId&&<span className="reading-avatar mini">我</span>}<div><strong>我 {entry.reply&&<small>回复 {entry.reply}</small>}</strong>{<><p>{entry.text}</p>{entry.image&&<button className="reading-comment-image" aria-label="预览评论图片" onClick={()=>setImagePreview(entry.image!)}><img src={entry.image} alt="评论图片"/></button>}<button type="button" className="reading-link" onClick={()=>chooseReply('我',entry.id)}>回复</button><button type="button" className="reading-link" onClick={()=>setConfirmDelete(entry.id)}>删除</button></>}{entries.filter(child=>child.parentId===entry.id).map(renderEntry)}</div></div>;
@@ -1154,10 +1157,9 @@ function Search({ state, go }: Props) {
 function Author({ state, go }: Props) {
   const db=useB();
   const desktop=useSyncExternalStore(()=>()=>{},()=>new URLSearchParams(location.search).get('device')==='pc',()=>false);
-  const name =
-    typeof window === 'undefined'
-      ? '林间'
-      : new URLSearchParams(window.location.search).get('name') || '林间';
+  const query=new URLSearchParams(typeof window==='undefined'?'':location.search);
+  const ownProfile=query.get('account')==='U-DEMO-101';
+  const name=ownProfile?(sessionStorage.getItem('cp-profile-name')||'林间'):(query.get('name')||'林间');
   const [tab, setTab] = useState('作品');
   const [following, setFollowing] = useState(false);
   useEffect(()=>{setFollowing(followedAuthor(name))},[name]);
@@ -1180,12 +1182,12 @@ function Author({ state, go }: Props) {
     <>
       <Head title="作者主页" go={go} back="community" />
       <section className="author-public-profile"><div className="reading-author">
-        <span className="reading-avatar large">{name.slice(0, 1)}</span>
+        {ownProfile?<MemberAvatar large badge src={sessionStorage.getItem('cp-profile-avatar')||'/home-prototype/portrait.png'}/>:<span className="reading-avatar large">{name.slice(0, 1)}</span>}
         <div>
           <h2>{name}</h2>
           <p>AI 创作分享者</p>
         </div>
-          <Button
+          {ownProfile&&signedIn()?<Button onClick={()=>go('profile-edit')}>编辑资料</Button>:<Button
             onClick={() => {
               if (state === 'guest' || !signedIn()) {
                 loginFor(go);
@@ -1197,7 +1199,7 @@ function Author({ state, go }: Props) {
             }}
           >
             {following ? '已关注' : '关注'}
-          </Button>
+          </Button>}
       </div>
       <p className="author-public-bio">{name==='林间'?'记录影像与日常创作的练习，分享作品背后的提示词、参考素材与尝试过程。':'分享 AI 创作中的作品、灵感与实践记录。'}</p>
       <div className="author-public-stats" aria-label="作者公开数据"><div><strong>128</strong><span>获赞</span></div><div><strong>24</strong><span>关注</span></div><div><strong>{following?37:36}</strong><span>粉丝</span></div><div><strong>{Object.values(items).reduce((total,list)=>total+list.length,0)}</strong><span>公开内容</span></div></div>

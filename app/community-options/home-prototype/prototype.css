@@ -32,3 +32,5 @@
 .hp-work,.hp-topic{border-radius:var(--community-work-radius)}
 .hp-work-info{padding:var(--community-work-caption-padding)}
 .hp-work-info>strong{font-size:var(--community-work-title-size)}
+
+.hp-root .hp-shortcuts button{border-radius:13px;border:1px solid #e1e6e3;box-shadow:0 2px 7px #334a3d06;transition:border-color .15s,background .15s}.hp-root .hp-shortcuts button:focus-visible,.hp-root .hp-banner:focus-visible{outline:3px solid #638e7d;outline-offset:3px}@media(hover:hover){.hp-root .hp-shortcuts button:hover{border-color:#a0b5a8;background:#f4f8f4}}@media(prefers-reduced-motion:reduce){.hp-root .hp-shortcuts button{transition:none}}

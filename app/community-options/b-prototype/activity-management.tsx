@@ -1,4 +1,5 @@
 'use client';
+import {ProductRules} from '../product-rules';
 import { useEffect, useRef, useState } from 'react';
 import {
   App,
@@ -742,6 +743,7 @@ export function ActivityManagement({
         }
         destroyOnHidden
       >
+        {draft&&typeof window!=="undefined"&&["review","rules"].some(k=>new URLSearchParams(location.search).get(k)==="1")&&<ProductRules page="op-event-edit"/>}
         {draft && config && (
           <Form
             form={form}

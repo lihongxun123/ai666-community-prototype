@@ -1,0 +1,110 @@
+[
+  {
+    "id": "gemini-3.1-pro-preview",
+    "vendor": "Google",
+    "type": "text",
+    "description": "适合需要广泛世界知识和跨模态高级推理的复杂任务。",
+    "tags": [
+      "对话",
+      "思考",
+      "多模态"
+    ],
+    "price": "Input price $1.6000 / 1M Tokens\nCompletion Price $9.6000 / 1M Tokens",
+    "url": "https://ai.ai666.net/pricing/gemini-3.1-pro-preview"
+  },
+  {
+    "id": "claude-opus-4-8",
+    "vendor": "Anthropic",
+    "type": "text",
+    "description": "适合长时间复杂工作、开发项目和 Agent 任务。",
+    "tags": [
+      "对话",
+      "识图",
+      "工具"
+    ],
+    "price": "Input price $1.5000 / 1M Tokens\nCompletion Price $7.5000 / 1M Tokens",
+    "url": "https://ai.ai666.net/pricing/claude-opus-4-8"
+  },
+  {
+    "id": "qwen3.6-plus",
+    "vendor": "阿里巴巴",
+    "type": "text",
+    "description": "",
+    "tags": [
+      "文本"
+    ],
+    "price": "Input price $0.7200 / 1M Tokens\nCompletion Price $5.0400 / 1M Tokens",
+    "url": "https://ai.ai666.net/pricing/qwen3.6-plus"
+  },
+  {
+    "id": "gemini-3-pro-image-preview-4K",
+    "vendor": "Google",
+    "type": "image",
+    "description": "专业级多模态图像生成与编辑模型，支持 4K 输出与文字渲染。",
+    "tags": [
+      "图像",
+      "4K"
+    ],
+    "price": "Price $0.2400 / call",
+    "url": "https://ai.ai666.net/pricing/gemini-3-pro-image-preview-4K"
+  },
+  {
+    "id": "gemini-3.1-flash-image-preview",
+    "vendor": "Google",
+    "type": "image",
+    "description": "以主流价格提供高质量图片生成和对话式编辑，延迟较短。",
+    "tags": [
+      "绘画"
+    ],
+    "price": "Price $0.1600 / call",
+    "url": "https://ai.ai666.net/pricing/gemini-3.1-flash-image-preview"
+  },
+  {
+    "id": "midjourney",
+    "vendor": "Midjourney",
+    "type": "image",
+    "description": "通过文字指令生成图像，可调整分辨率与风格参数。",
+    "tags": [
+      "图像",
+      "风格"
+    ],
+    "price": "Price $0.2500 / call",
+    "url": "https://ai.ai666.net/pricing/midjourney"
+  },
+  {
+    "id": "viduq3-pro",
+    "vendor": "Vidu",
+    "type": "video",
+    "description": "支持多图参考、首尾帧、音画同步和 1080P 输出。",
+    "tags": [
+      "视频",
+      "1080P"
+    ],
+    "price": "Price $1.0000 / call",
+    "url": "https://ai.ai666.net/pricing/viduq3-pro"
+  },
+  {
+    "id": "grok-video-3-15s",
+    "vendor": "Grok (xAI)",
+    "type": "video",
+    "description": "主打 15 秒原生音频输出、快速生成与多模态指令遵循。",
+    "tags": [
+      "视频",
+      "15 秒"
+    ],
+    "price": "Price $0.8000 / call",
+    "url": "https://ai.ai666.net/pricing/grok-video-3-15s"
+  },
+  {
+    "id": "kling-3.0-omni",
+    "vendor": "Kling (可灵)",
+    "type": "video",
+    "description": "统一多模态视频模型，支持音画同步、角色一致性和多镜头叙事。",
+    "tags": [
+      "视频",
+      "多模态"
+    ],
+    "price": "Price $0.8500 / sec",
+    "url": "https://ai.ai666.net/pricing/kling-3.0-omni"
+  }
+]

@@ -7,6 +7,7 @@ import {
   DatePicker,
   Descriptions,
   Drawer,
+  Dropdown,
   Empty,
   Form,
   Input,
@@ -27,9 +28,14 @@ import { UserIdentity } from './user-identity';
 import { MediaUpload } from './media-upload';
 import { readUserSupport } from './user-support-model';
 import { readOperations } from './operations-model';
+import {PointPresets} from './point-presets';
+import {UserDeliveryActions,type UserAction} from './user-delivery-actions';
+import {previewMerge,type MergePlan} from './account-merge';
+import {eligible} from '../targeted-notices';
 import './user-management.css';
 
 type Ledger = {
+  publicReason?:string;
   beforeBalance?: number;
   afterBalance?: number;
   id: string;
@@ -60,6 +66,7 @@ type User = {
   inviter: string;
   [key: string]: unknown;
 };
+export type ManagedUser = User;
 type Store = {
   users: User[];
   logs: Record<string, unknown>[];
@@ -154,13 +161,13 @@ function seed(): Store {
       normalizeUser(
         {
           id: `U-DEMO-${100 + i}`,
-          name: ['林间', '鹿与光', '云上旅人', '编辑部'][i % 4],
+          name: i===1?'林间':['林间','鹿与光','云上旅人','编辑部'][i%4],
           status:
             i === 3 ? '冻结' : i === 6 ? '限制登录' : i === 8 ? '删除' : '正常',
           kind: i % 7 === 0 ? '官方账号' : '普通用户',
           date: '2026-10-05 10:20:00',
           source: ['站内注册', '创作者合作', '未记录渠道'][i % 3],
-          points: 100 + i * 7,
+          points: i===1?100:100+i*7,
           summary: '记录创作过程，分享日常灵感。',
         },
         i,
@@ -214,6 +221,20 @@ export function UserManagement({
     [dirty, setDirty] = useState(false),
     [busy, setBusy] = useState(false);
   const [form] = Form.useForm();
+  const [selectedIds,setSelectedIds]=useState<string[]>([]),[batchAction,setBatchAction]=useState<UserAction|null>(null);
+  function commitMerge(plan:MergePlan){
+    const latest=readStore(),current=previewMerge(latest.users,plan.ids,plan.keep,plan.chosen);
+    if(current.signature!==plan.signature||current.blockers.length)throw Error('账号已变化，请重新预览');
+    const date=stamp(),event=crypto.randomUUID();
+    const users=latest.users.map(u=>{
+      if(!plan.ids.includes(u.id))return u;
+      const keep=u.id===plan.keep,points=keep?plan.points:0;
+      const record={id:event+'-'+u.id,kind:'账号合并',change:points-u.points,beforeBalance:u.points,afterBalance:points,reason:'保留账号 '+plan.keep,date,expires:''};
+      return {...u,points,ledger:[record,...u.ledger],...(keep?{mergeHoldings:plan.holdings}:{status:'删除',mergedInto:plan.keep})};
+    });
+    const next={...latest,users,logs:[{id:event,name:'账号合并',kind:'用户管理',status:'成功',date,actor:'内容运营',target:plan.keep,reason:'预览并确认合并',summary:plan.ids.join('、')},...latest.logs]};
+    localStorage.setItem(key,JSON.stringify(next));setData(next);window.dispatchEvent(new Event('white-accounts'));
+  }
   const lock = useRef(false),
     mounted = useRef(true),
     stateRef = useRef(state);
@@ -447,6 +468,7 @@ export function UserManagement({
         id: 'LP-DEMO-' + crypto.randomUUID().slice(0, 8),
         change: amount,
         kind: amount > 0 ? '人工发放' : '人工扣减',
+        publicReason:textValue(values.publicReason||'').trim()||(amount>0?'运营发放积分':'运营扣减积分'),
         expires:
           amount > 0
             ? dayjs()
@@ -493,6 +515,7 @@ export function UserManagement({
     try {
       localStorage.setItem(key, JSON.stringify(nextStore));
       setData(nextStore);
+      window.dispatchEvent(new Event('white-accounts'));
       setEditing(null);
       setDirty(false);
       message.success(
@@ -534,6 +557,7 @@ export function UserManagement({
   };
   const renderActions = (u: User) => (
     <Space size={0} wrap>
+      {eligible(u)&&<Button type="link" size="small" onClick={()=>setBatchAction({mode:"send",ids:[u.id]})}>发通知</Button>}
       {actions(u).map((a) => (
         <Button
           type="link"
@@ -566,10 +590,10 @@ export function UserManagement({
     {
       title: '状态',
       dataIndex: 'status',
-      width: 100,
-      render: (s) => (
+      width: 180,
+      render: (s,u) => (
         <Tag color={s === '正常' ? 'green' : s === '删除' ? 'default' : 'red'}>
-          {s}
+          {u.mergedInto?"已合并至 "+u.mergedInto:s}
         </Tag>
       ),
     },
@@ -581,19 +605,20 @@ export function UserManagement({
         <Tag color={v ? 'green' : 'default'}>{v ? '是' : '否'}</Tag>
       ),
     },
-    { title: '积分', dataIndex: 'points', width: 85 },
+    { title: '可用积分', dataIndex: 'points', width: 105, sorter:(x,y)=>x.points-y.points },
     { title: '注册时间', dataIndex: 'date', width: 170 },
     { title: '最后登录', dataIndex: 'lastLogin', width: 170 },
     {
       title: '操作',
       fixed: 'right',
-      width: 285,
+      width: 190,
       render: (_, u) => (
         <Space size={0} wrap>
           <Button type="link" size="small" onClick={() => view(u)}>
             查看
           </Button>
-          {renderActions(u)}
+          {eligible(u)&&<Button type="link" size="small" onClick={()=>setBatchAction({mode:"send",ids:[u.id]})}>发通知</Button>}
+          {actions(u).length>0&&<Dropdown trigger={["click"]} menu={{items:actions(u).map(key=>({key,label:key,danger:key==="封禁"})),onClick:({key})=>open(u,key as Action)}}><Button size="small" type="text" aria-label={"更多操作 "+u.id}>更多 ▾</Button></Dropdown>}
         </Space>
       ),
     },
@@ -647,8 +672,8 @@ export function UserManagement({
   const isPoints = editing?.action === '调整积分';
   const profilesEditable = !editing?.user || editing.user.kind === '官方账号';
   return (
-    <section className="um-root">
-      <div className="um-toolbar">
+    <section className="um-root">{batchAction&&<UserDeliveryActions action={batchAction} users={data.users} reload={readManagedUsers} merge={commitMerge} close={()=>{setBatchAction(null);setSelectedIds([]);}}/>}
+      <div className="um-toolbar"><Space wrap><Button onClick={()=>setBatchAction({mode:"merge",ids:selectedIds})}>合并账号</Button><Button disabled={!selectedIds.length} onClick={()=>setBatchAction({mode:"send",ids:selectedIds})}>批量发通知{selectedIds.length?"（"+selectedIds.length+"）":""}</Button><Button onClick={()=>setBatchAction({mode:"history",ids:[]})}>通知发送记录</Button></Space>
         <Button type="primary" onClick={() => open(null, '创建官方账号')}>
           创建官方账号
         </Button>
@@ -787,9 +812,10 @@ export function UserManagement({
         rowKey="id"
         size="small"
         loading={localState === 'loading'}
+        rowSelection={{selectedRowKeys:selectedIds,preserveSelectedRowKeys:true,onChange:keys=>setSelectedIds(keys.map(String)),getCheckboxProps:u=>({disabled:!eligible(u),"aria-label":"选择 "+u.id})}}
         dataSource={rows}
         columns={columns}
-        scroll={{ x: 1455 }}
+        scroll={{ x: 1510 }}
         pagination={{
           current: Math.min(
             page,
@@ -1160,6 +1186,8 @@ export function UserManagement({
               {isPoints ? (
                 <>
                   <p className="um-muted">增加积分须填写有效期。</p>
+                  <Form.Item name="publicReason" label="给用户看的积分说明"><Input maxLength={80} placeholder="例如：社区共创奖励"/></Form.Item>
+                  <PointPresets direction={direction||"add"} apply={values=>form.setFieldsValue(values)}/>
                   <Form.Item label="调整方式" name="direction">
                     <Radio.Group
                       options={[
@@ -1211,7 +1239,7 @@ export function UserManagement({
                 </p>
               )}
               <Form.Item
-                label={isPoints ? '调整原因' : '操作原因'}
+                label={isPoints ? '内部操作原因' : '操作原因'}
                 name="reason"
                 rules={[
                   {

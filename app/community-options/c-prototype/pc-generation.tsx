@@ -1,4 +1,7 @@
 'use client';
+import {readAigcModels} from '../b-prototype/aigc-model';
+import {saveMemberReturnMedia,restoreMemberReturnMedia} from './member-return-media';
+import {membershipDestination} from '../membership/page-content';
 import {readPublishedEventConfigs} from '../b-prototype/retained-event-config';
 import {MediaPreview} from './media-preview';
 /* eslint-disable next/no-img-element -- Local prototype assets. */
@@ -51,15 +54,37 @@ export function PcGeneration({state,rows,go,resultOnly=false}:{state:string;rows
  const feed=useRef<HTMLDivElement>(null),input=useRef<HTMLTextAreaElement>(null),close=useRef<HTMLButtonElement>(null);
  const urls=useRef<string[]>([]),timers=useRef<ReturnType<typeof setTimeout>[]>([]);
  const references=useRef<Record<string,string[]>>({});
+ const savingReturn=useRef(false);
+ useEffect(()=>{
+   if(resultOnly)return;
+   let active=true;
+   restoreMemberReturnMedia((images,video)=>{
+     if(!active)return false;
+     const restored=images.map(image=>image.url);
+     urls.current.push(...[...restored,...(video?[video.url]:[])].filter(url=>url.startsWith('blob:')));
+     setRefs(restored);setReferenceVideo(video?{url:video.url,name:video.name||'参考视频'}:null);
+     return true;
+   }).catch(()=>{if(active)setNotice('原参考素材暂时不可用，可重新选择后继续。');});
+   return ()=>{active=false;};
+ },[resultOnly]);
+ const openMembership=async()=>{
+   if(savingReturn.current)return;
+   savingReturn.current=true;
+   try{await saveMemberReturnMedia(refs.map(url=>({url})),referenceVideo);go(membershipDestination('generate',currentTarget(),config[mode].points));}
+   catch{setNotice('参考素材还没有保存，请保留此页并重试。');}
+   finally{savingReturn.current=false;}
+ };
  const cfg=config[mode];
  const insufficient=state==='insufficient'||reviewOverlay==='aigc-insufficient'||pointBalance()<cfg.points;
  const validRatios=mode==='video'?['16:9','9:16']:['1:1','16:9','9:16','4:3','3:4'];
  useEffect(()=>{if(mode!=='text'&&!validRatios.includes(ratio))setRatio(validRatios[0]);},[mode,ratio]);
- const activeModel=cfg.models.includes(model)?model:cfg.models[0];
+ const templateModel=saved().templateModel===model&&readAigcModels().some(m=>m.code===model&&m.status==='1');
+ const modelOptions=templateModel&&!cfg.models.includes(model)?[model,...cfg.models]:cfg.models;
+ const activeModel=modelOptions.includes(model)?model:cfg.models[0];
  const activities=readCActivities().filter(a=>{const p=readPublishedEventConfigs().find(c=>c.code===a.code)?.extra_config.publish_config;return a.status==='进行中'&&!a.locked&&a.publishKind==='work'&&a.tasks.some(t=>t.action?.includes('发布'))&&(!p?.content_types.length||p.content_types.includes(mode==='image'?2:mode==='video'?3:4));});
  const stream=rows.filter(r=>r.item==='light-'+mode).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
  useEffect(()=>()=>{urls.current.forEach(u=>URL.revokeObjectURL(u));timers.current.forEach(clearTimeout);},[]);
- useEffect(()=>{if(resultOnly)return;store.setItem('cp-light-create-draft',JSON.stringify({type:mode,prompt,model:activeModel,ratio,quality,duration,references:refs.filter(url=>url.startsWith(asset)).map(url=>({url}))}));},[mode,prompt,activeModel,ratio,quality,duration,refs,resultOnly]);
+ useEffect(()=>{if(resultOnly)return;store.setItem('cp-light-create-draft',JSON.stringify({type:mode,prompt,model:activeModel,templateModel:templateModel?model:undefined,ratio,quality,duration,references:refs.filter(url=>url.startsWith(asset)).map(url=>({url}))}));},[mode,prompt,activeModel,ratio,quality,duration,refs,resultOnly]);
  useEffect(()=>{const target=requested?feed.current?.querySelector<HTMLElement>('[data-task="'+requested.id+'"]'):null;feed.current?.scrollTo({top:target?target.offsetTop-80:feed.current.scrollHeight});},[mode,rows.length,submitted]);
  useEffect(()=>{if(preview)close.current?.focus();},[preview]);
  useEffect(()=>{if(!resultOnly)store.removeItem('cp-pc-reference-missing');},[resultOnly]);
@@ -80,7 +105,7 @@ export function PcGeneration({state,rows,go,resultOnly=false}:{state:string;rows
   <div className="pg-composer-wrap"><div className="pg-composer"><div className="pg-materials">{cfg.max>0&&<div className="pg-refs">{refs.map((u,i)=><div key={u}><button type="button" className="pg-reference-thumb" aria-label={'预览参考图 '+(i+1)} onClick={()=>setImagePreview(i)}><img src={u} alt={'参考图 '+(i+1)}/></button><button aria-label={'移除参考图 '+(i+1)} onClick={()=>setRefs(refs.filter((_,n)=>n!==i))}><img src={asset+'icons/close-line.svg'} alt=""/></button></div>)}{refs.length<cfg.max&&<label className="pg-upload"><span>＋</span><small>{refs.length}/{cfg.max}</small><input type="file" accept="image/*" multiple={cfg.max>1} aria-label="添加参考图片" onChange={e=>{const files=Array.from(e.target.files||[]);e.target.value='';if(files.some(f=>!f.type.startsWith('image/'))||files.length+refs.length>cfg.max){setNotice('请选择图片，最多 '+cfg.max+' 张');return;}const next=files.map(f=>URL.createObjectURL(f));urls.current.push(...next);setRefs([...refs,...next]);}}/></label>}</div>}
   {mode==='video'&&<div className="pg-video-reference">{referenceVideo?<><button type="button" className="pg-video-reference-open" onClick={()=>setVideoPreview(true)}><img src={asset+'icons/play-circle-line.svg'} alt=""/><span>{referenceVideo.name}<small>点击预览参考视频</small></span></button><button type="button" aria-label="移除参考视频" onClick={()=>{setReferenceVideo(null);setVideoPreview(false);}} data-dismiss-icon="true"><img src="/home-prototype/icons/close-line.svg" alt="" /></button></>:<label className="pg-video-upload" title="添加参考视频（可选）：MP4、WebM、MOV，单条不超过 10MB"><img src={asset+'icons/play-circle-line.svg'} alt=""/><span>添加参考视频</span><input type="file" accept="video/mp4,video/webm,video/quicktime" aria-label="添加参考视频" onChange={e=>{chooseReferenceVideo(e.target.files?.[0]);e.target.value='';}}/></label>}</div>}
   </div><textarea ref={input} aria-label="创作提示词" placeholder={mode==='text'?'描述故事主题、人物与情节…':mode==='video'?'描述画面、镜头运动和氛围…':'描述你想生成的画面，也可以添加参考图…'} value={prompt} onChange={e=>setPrompt(e.target.value)}/>
-  <div className="pg-toolbar"><div><ParameterMenu label="创作类型" value={cfg.title} options={Object.values(config).map(c=>c.title)} onChange={switchMode} initialOpen={reviewOverlay==='aigc-type'}/><ParameterMenu label="生成模型" value={activeModel} options={cfg.models} onChange={setModel} initialOpen={reviewOverlay==='aigc-model'}/>{mode!=='text'&&<ParameterMenu label="画面比例" value={ratio} options={mode==='video'?['16:9','9:16']:['1:1','16:9','9:16','4:3','3:4']} onChange={setRatio} initialOpen={reviewOverlay==='aigc-ratio'}/>}{mode==='video'&&<><ParameterMenu label="视频画质" value={quality} options={['720p','1080p']} onChange={setQuality} initialOpen={reviewOverlay==='aigc-video-quality'}/><ParameterMenu label="视频时长" value={duration} options={['5秒','10秒']} onChange={setDuration} initialOpen={reviewOverlay==='aigc-video-duration'}/></>}<ParameterMenu label="投稿活动" value={activities.find(a=>a.code===activity)?.name||(activity?'原活动不可用，请重新选择':'不参与活动')} options={['不参与活动',...activities.map(a=>a.name)]} onChange={name=>{setActivity(activities.find(a=>a.name===name)?.code||'');store.removeItem('cp-activity-task');}} initialOpen={reviewOverlay==='aigc-activity'}/></div><button className="pg-generate" disabled={!prompt.trim()||submitted||insufficient} onClick={submit}>{submitted?'生成中':insufficient?'积分不足':cfg.points+' 积分'}<img src={asset+'icons/arrow-up-line.svg'} alt="生成"/></button></div>
+  <div className="pg-toolbar"><div><ParameterMenu label="创作类型" value={cfg.title} options={Object.values(config).map(c=>c.title)} onChange={switchMode} initialOpen={reviewOverlay==='aigc-type'}/><ParameterMenu label="生成模型" value={activeModel} options={modelOptions} onChange={setModel} initialOpen={reviewOverlay==='aigc-model'}/>{mode!=='text'&&<ParameterMenu label="画面比例" value={ratio} options={mode==='video'?['16:9','9:16']:['1:1','16:9','9:16','4:3','3:4']} onChange={setRatio} initialOpen={reviewOverlay==='aigc-ratio'}/>}{mode==='video'&&<><ParameterMenu label="视频画质" value={quality} options={['720p','1080p']} onChange={setQuality} initialOpen={reviewOverlay==='aigc-video-quality'}/><ParameterMenu label="视频时长" value={duration} options={['5秒','10秒']} onChange={setDuration} initialOpen={reviewOverlay==='aigc-video-duration'}/></>}<ParameterMenu label="投稿活动" value={activities.find(a=>a.code===activity)?.name||(activity?'原活动不可用，请重新选择':'不参与活动')} options={['不参与活动',...activities.map(a=>a.name)]} onChange={name=>{setActivity(activities.find(a=>a.name===name)?.code||'');store.removeItem('cp-activity-task');}} initialOpen={reviewOverlay==='aigc-activity'}/></div><button type="button" className="pg-template-link" onClick={()=>go("official-templates")}>官方模板</button><button className="pg-generate" disabled={!prompt.trim()||submitted} onClick={insufficient?openMembership:submit}>{submitted?'生成中':insufficient?'积分不足 · 查看会员':cfg.points+' 积分'}<img src={asset+'icons/arrow-up-line.svg'} alt="生成"/></button></div>
   </div><small className="pg-disclaimer">内容由 AI 生成</small></div>
   <MediaPreview title="参考素材预览" items={videoPreview&&referenceVideo?[{src:referenceVideo.url,type:"video",name:referenceVideo.name}]:refs.map((src,i)=>({src,name:"参考图 "+(i+1)}))} index={videoPreview?0:imagePreview} onIndexChange={setImagePreview} onClose={()=>{setVideoPreview(false);setImagePreview(null)}}/>
   {resultView}{historyPreview}

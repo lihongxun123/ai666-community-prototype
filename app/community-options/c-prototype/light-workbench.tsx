@@ -1,4 +1,6 @@
 'use client';
+import {saveMemberReturnMedia,restoreMemberReturnMedia} from './member-return-media';
+import {membershipDestination} from '../membership/page-content';
 import {readPublishedEventConfigs} from '../b-prototype/retained-event-config';
 import {ResultDesktopGuide} from './desktop-continuation';
 import {MediaPreview} from './media-preview';
@@ -51,6 +53,23 @@ function MobileLightWorkbench({ state, go }: { state: string; go: (page: string)
   const [selected, setSelected] = useState(() => typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('task') || (state === 'running' ? 'sample-light-video-running' : state === 'completed' ? 'sample-light-image-complete' : state === 'failure' ? 'sample-light-image-failed' : ''));
   const [message, setMessage] = useState('');
   const busy = useRef(false);
+  const savingReturn=useRef(false);
+  useEffect(()=>{
+    let active=true;
+    restoreMemberReturnMedia((images)=>{
+      if(!active)return false;
+      referenceUrls.current.push(...images.map(image=>image.url).filter(url=>url.startsWith('blob:')));
+      setReferences(images);return true;
+    }).catch(()=>{if(active)setMessage('原参考素材暂时不可用，可重新选择后继续。');});
+    return ()=>{active=false;};
+  },[]);
+  const openMembership=async()=>{
+    if(savingReturn.current)return;
+    savingReturn.current=true;
+    try{await saveMemberReturnMedia(references.map(r=>({url:r.url,name:r.name||r.file?.name})));go(membershipDestination('generate',currentTarget(),modes[type].points));}
+    catch{setMessage('参考素材还没有保存，请保留此页并重试。');}
+    finally{savingReturn.current=false;}
+  };
   const task = rows.find(t => t.id === selected);
   const running = task?.status === 'queued' || task?.status === 'running';
   const linked = store.getItem('cp-activity') === '1';
@@ -82,7 +101,7 @@ function MobileLightWorkbench({ state, go }: { state: string; go: (page: string)
     if (busy.current || running) return;
     if (!prompt.trim()) { setMessage('请输入创作描述'); return; }
     if (!authenticate()) return;
-    if (pointBalance() < modes[type].points) { setMessage('积分不足'); return; }
+    if (pointBalance() < modes[type].points || state==='insufficient') { void openMembership(); return; }
     if(selectedActivity&&!activityOptions.some(a=>a.code===selectedActivity)){setMessage('当前活动已失效或不支持此类型，请重新选择活动或取消关联。');return;}
     busy.current = true; setMessage('');
     const next: PrototypeTask = { id: 'light-' + Date.now(), item: 'light-' + type, input: prompt.trim(), model: modes[type].model + " · " + model, ratio, referenceName: references.map(r => r.file?.name || r.name || '参考素材').join("、") || undefined, activityTask: linked ? store.getItem('cp-activity-task') || undefined : undefined, points: modes[type].points, count: 1, createdAt: Date.now(), status: 'queued', demoFailure: state === 'failure', activityCode: linked ? store.getItem('cp-activity-code') || undefined : undefined, activityName: linked ? store.getItem('cp-activity-name') || undefined : undefined };
@@ -128,6 +147,7 @@ function MobileLightWorkbench({ state, go }: { state: string; go: (page: string)
   };
   return <section className={'lw-workbench'+(reviewMenu?' lw-review-menu':'')}>
     {toolsSlot ? createPortal(<div className="lw-nav-tools"><button onClick={() => go('community')}>找灵感</button><button className="lw-history-trigger" aria-label="生成记录" title="生成记录" onClick={() => setHistory(true)}><img src="/home-prototype/icons/time-line.svg" alt="" /></button></div>, toolsSlot) : <div className="lw-nav-tools lw-tools"><button onClick={() => go('community')}>找灵感</button><button className="lw-history-trigger" aria-label="生成记录" title="生成记录" onClick={() => setHistory(true)}><img src="/home-prototype/icons/time-line.svg" alt="" /></button></div>}
+    <div className="lw-template-access"><button onClick={()=>go("official-templates")}>浏览官方模板 <span aria-hidden="true">›</span></button></div>
     <div className="lw-stage" aria-live="polite">
       {!task ? <div className="lw-empty"><img src="/home-prototype/icons/sparkling-line.svg" alt="" /><h2>AI 灵感工作台</h2><p>写下灵感，开始创作</p></div> : <article className="lw-result">
         <div className="lw-task-date">{task.createdAt ? <time dateTime={new Date(task.createdAt).toISOString()}><strong>{new Date(task.createdAt).toLocaleDateString('zh-CN',{month:'2-digit',day:'2-digit'}).replace('/','.')}</strong><span>{new Date(task.createdAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})}</span></time> : '生成记录'}</div>

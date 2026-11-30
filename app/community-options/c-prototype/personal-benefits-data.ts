@@ -1,4 +1,5 @@
-import {checkinRecords, pointBalance, prototypeStore, shopRecords, taskHistory} from './storage';
+import {membership} from '../membership/state';
+import {newcomerAwards,firstRegistrationGrant,checkinRecords, pointBalance, prototypeStore, shopRecords, taskHistory} from './storage';
 
 export const demoInviteCode='DEMO-ONLY';
 export const readDemoInviter=()=>prototypeStore.getItem('cp-demo-inviter')||'';
@@ -39,6 +40,15 @@ const dateKey=(time:number)=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Sha
 export function personalPointsSample(now=Date.now()) {
   const today=dateKey(now),weekStart=dateKey(now-6*day);
   const rows:PointRow[]=[{id:'opening',title:'创作体验奖励',date:dateKey(now-day),points:100,status:'已到账',target:'points?state=expiry'}];
+  const newcomer=newcomerAwards();
+  for(const earned of newcomer)rows.push({id:earned.code,title:earned.title,date:dateKey(earned.at),points:earned.points,status:'已到账',target:'activity?item=newbie_task'});
+  const register=firstRegistrationGrant();
+  if(register)rows.push({id:'first-registration',title:'首次创建社区账号',date:dateKey(register.at),points:200,status:'已到账',target:'points?state=expiry'});
+  for(const order of membership.read().orders)if(order.status==='paid'&&order.pointsStatus==='done')rows.push({id:order.id,title:order.planName+'开通积分',date:dateKey(Date.parse(order.paidAt)),points:order.points,status:'已到账',target:'membership?panel=orders'});
+  type Credit={id:string;change:number;kind:string;publicReason?:string;date:string;expires?:string};
+  let credits:Credit[]=[];
+  try{credits=JSON.parse(localStorage.getItem('research-b-platform-v1')||'{}').users?.find((u:{id:string})=>u.id==='U-DEMO-101')?.ledger||[];}catch{/* No operator entries in this browser. */}
+  for(const entry of credits)if(entry.change&&entry.kind!=='初始演示余额')rows.push({id:entry.id,title:entry.publicReason||entry.kind,date:entry.date.slice(0,10),points:entry.change,status:entry.change>0?'已到账':'已扣除',target:'points?state=records'});
   checkinRecords().forEach(r=>rows.push({id:'checkin-'+r.date,title:'每日签到',date:r.date,points:r.points,status:'已到账',target:'checkin'}));
   shopRecords().filter(r=>r.status==='success').forEach(r=>rows.push({id:r.id,title:r.name+'兑换',date:r.createdAt?dateKey(new Date(r.createdAt).getTime()):'legacy',points:-r.price,status:'已完成',target:'shop-records'}));
   if(prototypeStore.getItem('cp-redeemed')==='1') rows.push({id:'exchange',title:'AI 体验权益兑换',date:today,points:-50,status:'已完成',target:'shop-records'});
@@ -51,8 +61,10 @@ export function personalPointsSample(now=Date.now()) {
   });
   rows.sort((a,b)=>b.date.localeCompare(a.date));
   const income=(start:string,end:string)=>rows.filter(r=>r.status==='已到账'&&r.date!=='legacy'&&r.date>=start&&r.date<=end).reduce((sum,r)=>sum+(r.points||0),0);
-  const balance=pointBalance(),soon=Math.min(balance,100);
-  const expiries=[...(soon?[{id:'experience',title:'创作体验奖励',points:soon,expiresAt:dateKey(now+7*day)+' 23:59'}]:[]),...(balance>soon?[{id:'checkin',title:'签到奖励',points:balance-soon,expiresAt:dateKey(now+30*day)+' 23:59'}]:[])];
+  const balance=pointBalance();
+  const batches=[{id:'experience',title:'创作体验奖励',points:100,expiresAt:dateKey(now+7*day)+' 23:59'},...checkinRecords().filter(r=>r.date!=='legacy').map(r=>({id:'checkin-'+r.date,title:'签到奖励',points:r.points,expiresAt:dateKey(Date.parse(r.date)+30*day)+' 23:59'})),...credits.filter(r=>r.kind==='人工发放'&&r.change>0&&r.expires&&r.expires.slice(0,10)>=today).map(r=>({id:r.id,title:r.publicReason||'运营发放积分',points:r.change,expiresAt:r.expires!.slice(0,16)})),...newcomer.filter(r=>r.expires>now).map(r=>({id:r.code,title:r.title,points:r.points,expiresAt:dateKey(r.expires)+' 23:59'})),...(register&&register.expires>now?[{id:'first-registration',title:'首次建号奖励',points:200,expiresAt:dateKey(register.expires)+' 23:59'}]:[])].filter(b=>b.expiresAt.slice(0,10)>=today).sort((a,b)=>a.expiresAt.localeCompare(b.expiresAt));
+  let spent=Math.max(0,batches.reduce((sum,b)=>sum+b.points,0)+membership.read().user.permanent-balance);
+  const expiries=batches.map(b=>{const used=Math.min(b.points,spent);spent-=used;return {...b,points:b.points-used};}).filter(b=>b.points>0);
   const pendingSnapshot=prototypeStore.getItem('cp-demo-pending-reward');
   const pendingReward=pendingSnapshot===null||!Number.isFinite(Number(pendingSnapshot))||Number(pendingSnapshot)<0?null:Number(pendingSnapshot);
   return {todayEarned:income(today,today),weekEarned:income(weekStart,today),balance,pendingReward,occupied:unknownOccupied?null:occupied,rows,expiries};

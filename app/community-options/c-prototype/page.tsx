@@ -29,7 +29,17 @@ import {useB} from '../b-prototype/store';
 import { PublishedBoundary } from './published';
 import {ReviewPointsNotice} from './review-points-notice';
 import {OperationsOverlays} from './operations-overlays';
+import {MemberPage} from '../membership/page-content';
+import {CanvasHandoff} from './canvas-handoff';
+import {DiscoveryPage} from './discovery';
+import {ProductRules} from '../product-rules';
+import {TargetedReminder} from './targeted-inbox';
 export const homePages = [
+  {id:'membership',title:'社区会员',module:'我的',states:['normal']},
+  {id:'model-plaza',title:'模型广场',module:'AIGC',states:['normal','empty','error']},
+  {id:'official-templates',title:'官方创作模板',module:'AIGC',states:['normal','empty']},
+  {id:'canvas-handoff',title:'MakeNow 画布',module:'AIGC',states:['normal','failed','expired','account-mismatch']},
+  {id:'join-community',title:'加入社群',module:'首页',states:['normal']},
   {
     id: 'home',
     title: '首页',
@@ -153,6 +163,7 @@ export default function Prototype() {
     window.scrollTo(0, positions.get(search) || 0);
   }, [search]);
   const back = () => {
+    if(params.get('shared')==='1'){go(params.get('return_to')==='community'?'community?tab='+(page==='post'?'talk':'works'):'home');return;}
     if(page==='invite'&&state==='records'){go('invite');return;}
     if (['shop-exchange','shop-records'].includes(page)) { go('shop'); return; }
     if (window.history.state?.cp || from.current.length) {
@@ -170,7 +181,7 @@ export default function Prototype() {
       );
   };
   if(!hydrated)return <main aria-busy="true"/>;
-  const operationsLayer=<OperationsOverlays key={search} sample={params.get('reviewOverlay')||''} go={go}/>;
+  const operationsLayer=<><OperationsOverlays key={search} sample={params.get('reviewOverlay')||''} go={go}/>{!embed&&!loginOpen&&<TargetedReminder page={page} go={go}/>}</>;
   const loginLayer=loginOpen?<PersonalPage page="login" state={params.get('state')||'normal'} go={go}/>:checkinOpen?<PersonalPage page="checkin" state={params.get('state')||'normal'} go={go}/>:null;
   const invitationFeedbackLayer=<TransientFeedback message={inviteFeedback} onClear={()=>setInviteFeedback('')}/>;
   if (page === 'home' || page === 'creation-entry')
@@ -187,10 +198,10 @@ export default function Prototype() {
       <div inert={loginOpen||checkinOpen||undefined}>
       {desktop && <DesktopHeader active={page} go={go}/>}
       {!contentOnly && !desktop && <MobileHeader topic={page==='topic'} circle={page==='circle'} search={page==='search'} author={params.has('owned')?undefined:page==='post'&&!['loading','error','removed','private'].includes(state)?samplePosts.find(p=>p.id===(({'work-image':'restore','work-video':'sea','work-text':'letter'} as Record<string,string>)[state]||params.get('item')||'restore'))?.author:page==='work'&&!['loading','error','removed','private'].includes(state)?db.records.find(r=>r.id==='work-'+((({'work-image':'restore','work-video':'sea','work-text':'letter'} as Record<string,string>)[state]||params.get('item')||'restore')==='restore'?'1':params.get('item')))?.public?.author||workAuthors[({'work-image':'restore','work-video':'sea','work-text':'letter'} as Record<string,string>)[state]||params.get('item')||'restore']:undefined} community={['community','tutorials'].includes(page)} communityTab={communityTab(search)} onCommunityTab={switchCommunityTab} title={page==='invite'&&state==='records'?'邀请明细':page==='points'&&state==='records'?'积分明细':page==='search'?'搜索':meta?.title||'页面暂不可访问'} back={back} go={go}/>}
-      {desktop && !['aigc','mine','shop','activities'].includes(page) && <div className="cp-desktop-heading">{!['aigc','circles','discussion','tutorials','topics','apps','activities','shop','points','invite','notifications'].includes(page)&&<button onClick={back} aria-label="返回"><img src="/home-prototype/icons/arrow-left-s-line.svg" alt=""/></button>}<h1>{state==='records'&&['points','invite'].includes(page)?(page==='points'?'积分明细':'邀请明细'):page==='search'?'搜索':meta?.title}</h1>{(page==='points'||(page==='invite'&&state==='records'))&&<button className="pc-benefits-detail-link" onClick={()=>go(state==='records'?page:page+'?state=records')}>{state==='records'?'返回'+(page==='points'?'积分中心':'邀请有礼'):(page==='points'?'积分明细':'邀请明细')} ›</button>}</div>}
+      {desktop && !['aigc','mine','shop','activities','membership'].includes(page) && <div className="cp-desktop-heading">{!['aigc','circles','discussion','tutorials','topics','apps','activities','shop','points','invite','notifications'].includes(page)&&<button onClick={back} aria-label="返回"><img src="/home-prototype/icons/arrow-left-s-line.svg" alt=""/></button>}<h1>{state==='records'&&['points','invite'].includes(page)?(page==='points'?'积分明细':'邀请明细'):page==='search'?'搜索':meta?.title}</h1>{(page==='points'||(page==='invite'&&state==='records'))&&<button className="pc-benefits-detail-link" onClick={()=>go(state==='records'?page:page+'?state=records')}>{state==='records'?'返回'+(page==='points'?'积分中心':'邀请有礼'):(page==='points'?'积分明细':'邀请明细')} ›</button>}</div>}
       <div className="cp-desktop-workspace"><main className="cp-body" key={search}>
         {state==='loading'&&loadingLayouts[page]?<LayoutSkeleton kind={loadingLayouts[page]}/>:state==='loading'&&detailSkeletonPages.includes(page)?<DetailSkeleton page={page}/>:<PublishedBoundary {...props}>
-        {shopPage ? <RetainedShop {...props}/> : retained ? <RetainedActivities {...props}/> : topicPages.some((p) => p.id === page) ? (
+        {page==='canvas-handoff'?<CanvasHandoff {...props}/>:page==='membership'?<MemberPage go={go}/>:['model-plaza','official-templates','join-community'].includes(page)?<DiscoveryPage {...props}/>:shopPage ? <RetainedShop {...props}/> : retained ? <RetainedActivities {...props}/> : topicPages.some((p) => p.id === page) ? (
           <TopicsPage {...props} />
         ) : applicationPages.some((p) => p.id === page) ? (
           <ApplicationsPage {...props} />
@@ -207,8 +218,9 @@ export default function Prototype() {
           </div>
         )}
         </PublishedBoundary>}
+        {(params.get("review")==="1"||params.get("rules")==="1")&&<ProductRules page={page}/>}
       </main>
-      {desktop && !['work','mine'].includes(page) && <DesktopContext page={page} go={go}/>}
+      {desktop && !['work','mine','membership','model-plaza','official-templates','join-community'].includes(page) && <DesktopContext page={page} go={go}/>}
       </div>
       {!contentOnly && !desktop && !shopPage && page !== 'activity' && page !== 'app' && page !== 'post' && page !== 'work' && !['notifications','my-fans','my-relations','my-circles','profile-edit','my-content','drafts','records','favorites','submissions','points','checkin','invite','login','pc-handoff','account-link','return-result','search','author','resource'].includes(page) && page !== 'post-edit' && page !== 'post-publish' && <MobileNavigation active={['community','tutorials','circles','circle','post','tutorial'].includes(page)?'community':page} go={go} />}
       </div>

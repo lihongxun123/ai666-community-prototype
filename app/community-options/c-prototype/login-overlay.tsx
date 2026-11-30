@@ -1,4 +1,6 @@
 'use client';
+import {finishNewcomerAction} from './newcomer-actions';
+import {membership} from '../membership/state';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
@@ -62,7 +64,9 @@ export function LoginOverlay({ state, go }: LoginOverlayProps) {
     setCodeError(validCode?'':'请输入 6 位验证码。');
     if(!validPhone||!validCode)return;
     // Save the demo identity flag; phone and verification code stay in component memory.
-    sessionStorage.setItem('cp-auth', '1');
+    sessionStorage.setItem('cp-auth','1');
+    if(!membership.read().user.loggedIn)membership.login();
+    if(state==='new-account'&&!sessionStorage.getItem('cp-registration-grant')){const at=Date.now();sessionStorage.setItem('cp-registration-grant',JSON.stringify({at,expires:at+60*86400000}));sessionStorage.setItem('cp-newcomer-incomplete','1');finishNewcomerAction('newbie_register');}
     // Binding is a separate local demo result; its failure never prevents successful login.
     if(invite.trim()){
       const result=readDemoInviter()?{ok:false,message:'已绑定邀请人，原邀请关系保持不变。'}:bindDemoInviter(invite);

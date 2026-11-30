@@ -1,4 +1,6 @@
 'use client';
+import {finishNewcomerAction} from './newcomer-actions';
+import {shareLink} from './share-link';
 import {TransientFeedback} from './transient-feedback';
 /* oxlint-disable next/no-img-element -- Shared local prototype icons. */
 import {useEffect,useRef,useState} from 'react';
@@ -41,6 +43,8 @@ export function ActionBar({
   failOnAction?: boolean;
 }) {
   const contentTarget=target||interactionTarget();
+  const workTarget=contentTarget.split('?')[0]==='work';
+  useEffect(()=>{if(workTarget&&!guest&&signedIn())finishNewcomerAction('newbie_browse');},[workTarget,guest,contentTarget]);
   const likeKey='cp-like:'+kind+':'+(new URLSearchParams(contentTarget.split('?')[1]||'').get('item')||contentTarget);
   const [liked, setLiked] = useState(()=>sessionStorage.getItem(likeKey)==='1');
   const [saved, setSaved] = useState(() =>
@@ -61,6 +65,7 @@ export function ActionBar({
       setToast('操作未完成，请重试');
       return;
     }
+    if((name==='like'&&!liked)||(name==='save'&&!saved))finishNewcomerAction('newbie_interact');
     if (name === 'like') {
       sessionStorage.setItem(likeKey,liked?'0':'1');
       setLiked(!liked);
@@ -81,7 +86,8 @@ export function ActionBar({
   };
   const share = async () => {
     try {
-      await navigator.clipboard.writeText(new URL('/community-options/c-prototype?page='+contentTarget.replace('?','&'),location.origin).toString());
+      await navigator.clipboard.writeText(shareLink(contentTarget));
+      if(workTarget&&!guest&&signedIn())finishNewcomerAction('newbie_share');
       setShareFeedback('已复制');
     } catch {
       setShareFeedback('重试复制');

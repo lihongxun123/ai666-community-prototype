@@ -1,8 +1,9 @@
 'use client';
+import {membership} from '../membership/state';
 /* oxlint-disable next/no-img-element -- These are copied local prototype assets. */
 import { useEffect, useState } from 'react';
 import { CreationEntry } from './creation-entry';
-import { prototypeStore } from './storage';
+import { newcomerAwards,prototypeStore } from './storage';
 import { readEventStatuses } from '../b-prototype/operations-data';
 import { readPublishedEventConfigs, type EventConfig, type EventTask } from '../b-prototype/retained-event-config';
 import { defaultEventConfigs } from '../b-prototype/retained-event-defaults';
@@ -10,7 +11,7 @@ import './retained-activities.css';
 import { ActivityDetail, type DetailTask } from './activity-detail';
 
 type Props = { page: string; state: string; go: (page: string) => void };
-type Task = { title: string; description: string; reward: string; progress: string; action?: string; route?: string; eventType?: string; bizType?: string; unlockDay?: number };
+type Task = { code?:string;title: string; description: string; reward: string; progress: string; action?: string; route?: string; eventType?: string; bizType?: string; unlockDay?: number };
 type Activity = {
   code: string;
   name: string;
@@ -89,6 +90,7 @@ const referenceActivities: Omit<Activity, 'status' | 'locked'>[] = [
 
 const canonicalCode = (code: string) => code === 'referral' ? 'invite_reward' : code;
 const taskFromConfig = (task: EventTask, reference?: Task): Task => ({
+  code:task.task_code,
   title: task.name,
   description: task.description,
   reward: task.reward_points > 0 ? `+${task.reward_points} 积分` : '按活动规则',
@@ -122,7 +124,7 @@ export function readCActivities(): Activity[] {
       const now = Date.now();
       const status = configuredStatus === '进行中' && config.type === 'campaign' && config.end_time && Date.parse(config.end_time) <= now ? '已结束'
         : configuredStatus === '进行中' && config.type === 'campaign' && config.start_time && Date.parse(config.start_time) > now ? '未开始' : configuredStatus;
-      const locked = code === 'growth_7day' || config.unlock_rule.requires.length > 0;
+      const locked = config.unlock_rule.requires.some(required=>required!=='newbie_task'||!prototypeStore.getItem('cp-newcomer-finished')) || (code==='growth_7day'&&!prototypeStore.getItem('cp-newcomer-finished'));
       const description = config.description.trim().split(/\n+/).map((line) => line.trim()).filter(Boolean);
       const useReferenceCopy = Boolean(reference && config.description === defaultConfigs.get(code)?.description);
       const tasks = [...config.tasks].sort((a, b) => a.sort_order - b.sort_order).map((task) => taskFromConfig(task, reference?.tasks.find((item) => item.title === task.name)));
@@ -290,10 +292,12 @@ export function RetainedActivities({ page, state, go }: Props) {
   const nationalDay = Math.floor((clockTime-Date.parse('2026-10-01T00:00:00+08:00'))/86400000)+1;
   const showsWorks = selected.kind!=='invite' && selected.tasks.some(task=>task.bizType!=='post' && !task.eventType?.startsWith('post.') && !task.title.includes('帖子') && (task.eventType==='work.publish'||task.action?.includes('发布')));
   const detailTasks:(DetailTask & {unlockDay?:number})[]=(national?[...selected.tasks].sort((a,b)=>(a.unlockDay||0)-(b.unlockDay||0)):selected.tasks).map(task=>{
+    const earned=selected.code==='newbie_task'&&newcomerAwards().find(row=>row.code===task.code);
+    if(earned)return {...task,status:'已完成',progress:'1/1',reward:'+'+earned.points+' 积分',disabled:true,run:()=>{}};
     const dateBlocked=national&&task.unlockDay?task.unlockDay!==nationalDay:taskBlocked(selected,task);
     const disabled=blocked||Boolean(dateBlocked);
     const label=blocked?activityStatusLabel:!task.action?'待判定':national&&task.unlockDay&&task.unlockDay<nationalDay?'已过期':dateBlocked?(task.unlockDay?`第 ${task.unlockDay} 天开放`:'未开放'):'待完成';
-    return {...task,title:national&&task.unlockDay?`第 ${task.unlockDay} 天：${task.title}`:task.title,status:label,disabled,reward:task.reward+(national&&!task.unlockDay?' / 条':''),run:()=>followTask(selected,task)};
+    return {...task,title:national&&task.unlockDay?`第 ${task.unlockDay} 天：${task.title}`:task.title,status:label,disabled,reward:task.reward.replace(/\+(\d+)\s*积分/,(_,n)=>'+'+membership.reward(Number(n),'task')+' 积分')+(national&&!task.unlockDay?' / 条':''),run:()=>followTask(selected,task)};
   });
   // Historical sample completions never override today's availability.
   if(device==='pc' && national && !blocked && !prototypeStore.getItem('bp-op-event-configs')){

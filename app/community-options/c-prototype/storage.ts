@@ -1,3 +1,4 @@
+import {membership} from '../membership/state';
 // Isolate review frames from each other and from the interactive prototype tab.
 function prefix() {
   if (typeof window === 'undefined') return '';
@@ -115,12 +116,18 @@ export function checkinRecords(): { date: string; points: number }[] {
     return prototypeStore.getItem('cp-checkin') === 'done' ? [{ date: prototypeStore.getItem('cp-checkin-date') || 'legacy', points: 20 }] : [];
   } catch { return []; }
 }
+function accountPoints(){if(typeof window==='undefined')return 100;try{const users=JSON.parse(localStorage.getItem('research-b-platform-v1')||'{}').users;return Number(users?.find((u:{id:string})=>u.id==='U-DEMO-101')?.points??100);}catch{return 100;}}
+type NewcomerAward={code:string;title:string;points:number;at:number;expires:number};
+export function newcomerAwards():NewcomerAward[]{
+  try{return JSON.parse(prototypeStore.getItem('cp-newcomer-awards')||'[]');}catch{return [];}
+}
+export function firstRegistrationGrant(){try{return JSON.parse(prototypeStore.getItem('cp-registration-grant')||'null') as {at:number;expires:number}|null;}catch{return null;}}
 export function pointBalance() {
   const history=taskHistory(),tasks=history.length?history:[readTask()].filter((t):t is PrototypeTask=>Boolean(t));
   const reserved=tasks.filter(t=>t.item?.startsWith('light-') && !t.id?.startsWith('sample-light-')).reduce((sum,t)=>sum+(!['cancelled','unaccepted','failed'].includes(String(t.status))?Number(t.status==='partial'?(t.settledPoints??t.points??0):(t.points??0)):0),0);
   return Math.max(
     0,
-    100 +
+    accountPoints() + newcomerAwards().reduce((sum,r)=>sum+(r.expires>Date.now()?r.points:0),0) + membership.balance() + ((firstRegistrationGrant()?.expires||0)>Date.now()?200:0) +
       checkinRecords().reduce((sum, record) => sum + record.points, 0) -
       (shopRecords().filter(r=>r.status === 'success').reduce((n,r)=>n + Number(r.price || 0),0) + (prototypeStore.getItem('cp-redeemed') === '1' ? 50 : 0)) -
       reserved,
