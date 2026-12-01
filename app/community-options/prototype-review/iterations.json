@@ -233,6 +233,16 @@
       "requirements": "design-notes/page-requirements-c.json#mine"
     },
     {
+      "id": "c-membership",
+      "section": "c",
+      "page": "membership",
+      "title": "社区会员",
+      "iteration": 1,
+      "status": "pending",
+      "scope": "白版一期首发。用户可开通、手动续费、升档并查原单。正式验收要核对真实收款、会员和永久积分到账、年卡赠码。这里用本机数据演示。",
+      "requirements": "design-notes/page-requirements-c.json#membership"
+    },
+    {
       "id": "c-my-relations",
       "section": "c",
       "page": "my-relations",
@@ -861,6 +871,16 @@
       "status": "done",
       "scope": "已有能力的布局、操作和必要反馈改版；原有业务规则沿用。",
       "requirements": "design-notes/page-requirements-b.json#user-member-levels"
+    },
+    {
+      "id": "b-paid-memberships",
+      "section": "b",
+      "page": "paid-memberships",
+      "title": "付费会员",
+      "iteration": 1,
+      "status": "pending",
+      "scope": "白版一期首发。运营维护档位、优惠和年卡码库存，客服按原单查询或补齐异常项。这里用本机数据演示。",
+      "requirements": "design-notes/page-requirements-b.json#paid-memberships"
     },
     {
       "id": "b-permission-example",

@@ -9,7 +9,7 @@ export default function Page() {
     <p className="current-product-links"><Link href="/">← 研究总览</Link><Link className="research-prototype-entry" href="/community-options/prototype-review?section=c&amp;view=home&amp;device=pc&amp;reading=prototype">打开原型阅读台 →</Link></p>
     <header><p>多元拾光社区 2.0 白色版</p><h1>发现 AI 创作，学习方法，交流与分享</h1>
       <p>社区把作品、教程、专题和圈子组织起来，帮助对 AI 创作感兴趣的人找灵感、学做法。用户也可以动手创作、发布作品，或和其他人交流。</p>
-      <p className="brief-meta">一期交付社区改版和站内轻创作。AI 应用与 MakeNow 互通在二期。</p>
+      <p className="brief-meta">一期交付社区改版、站内轻创作和正式付费会员。AI 应用与 MakeNow 通用互通在二期。</p>
     </header>
     <nav className="brief-nav" aria-label="原型入口">
       <Link href="/community-options/c-prototype?page=home&amp;device=mobile">手机首页 →</Link>
@@ -17,8 +17,8 @@ export default function Page() {
       <Link href="/community-options/b-prototype?page=reviews">运营后台 →</Link>
       <Link href="/community-options/prototype-review?section=c&amp;view=home&amp;device=mobile&amp;reading=prototype&amp;notes=requirements">逐页需求 →</Link>
     </nav>
-    <nav className="brief-nav" aria-label="产品方案目录"><a href="#position">产品定位</a><a href="#audience">目标用户</a><a href="#journeys">核心场景</a><a href="#scope">一期与二期</a><a href="#validation">待验证事项</a></nav>
-    <section id="position"><h2>产品定位与价值</h2><p>已确认方向：以内容展示与交流为主，保留社区轻创作入口。浏览、学习、交流、创作和发布可以独立发生，用户不必完成一整套流程才获得价值。</p><p>希望提供的价值是：通过作品判断兴趣，通过教程和专题理解方法，通过圈子获得具体交流，再选择适合自己的工具。内容的组织、持续更新和回应能否构成用户选择这里的理由，需要实际验证。</p><p>本阶段重点是建立目标用户规模与持续活跃；工具调用和付费不能替代社区内容消费与回访的验证。</p></section>
+    <nav className="brief-nav" aria-label="产品方案目录"><a href="#position">产品定位</a><a href="#audience">目标用户</a><a href="#journeys">核心场景</a><a href="#scope">一期与二期</a><a href="#membership">一期付费会员</a><a href="#validation">待验证事项</a></nav>
+    <section id="position"><h2>产品定位与价值</h2><p>已确认方向：以内容展示与交流为主，保留社区轻创作入口。浏览、学习、交流、创作和发布可以独立发生，用户不必完成一整套流程才获得价值。</p><p>希望提供的价值是：通过作品判断兴趣，通过教程和专题理解方法，通过圈子获得具体交流，再选择适合自己的工具。内容的组织、持续更新和回应能否构成用户选择这里的理由，需要实际验证。</p><p>本阶段重点是建立目标用户规模与持续活跃，同时验证付费会员的权益能否兑现和带来使用价值。</p></section>
     <section id="audience"><h2>目标用户与优先级</h2><p>优先围绕“看内容、学方法、交流创作”的人群验证，先保证内容值得持续看，再观察其中的制作需求。以下是需求角色，同一个人可以兼具多种角色；具体招募比例尚未确定。</p>
       <article><h3>核心消费用户：对 AI 创作感兴趣的人</h3><p><strong>场景：</strong>空闲时找灵感，看到喜欢的作品后想了解方法，或围绕一个主题持续阅读。</p><p><strong>困难：</strong>内容分散，效果与做法难以对应，不知道哪些值得保存和继续看。</p><p><strong>社区价值：</strong>作品发现、专题编排、教程、收藏和作者关注。回访假设是专题与作者更新、收藏回看和讨论回应。</p></article>
       <article><h3>内容供给者：愿意分享的创作者与实践作者</h3><p><strong>场景：</strong>展示作品、分享过程、记录经验，或者带着具体问题寻找反馈。</p><p><strong>困难：</strong>作品难被合适的人看到，讨论缺乏上下文，持续整理内容需要投入。</p><p><strong>社区价值：</strong>作品与帖子发布、作者主页、圈子讨论和专题收录。持续供给的动机、合作条件及维护成本需要单独验证。</p></article>
@@ -31,10 +31,16 @@ export default function Page() {
       <article><h3>社区轻创作</h3><p>创作入口 → 图片、文字或视频轻创作 → 查看结果，按需继续调整或发布。</p></article>
     </div></section>
     <section id="scope"><h2>一期、二期与原型演示</h2>
-      <article><h3>一期</h3><p>交付电脑和手机的社区改版。包含作品、帖子、教程、专题、圈子、搜索、互动与发布，以及社区自己的轻创作。用户可生成、查看结果、调整和发布。运营后台负责对应的维护、审核和配置。</p></article>
-      <article><h3>二期与后置</h3><p>AI 应用目录、详情、互动和维护，以及 MakeNow 账号互通、票据登录、快捷跳转和继续创作属于二期。社区介绍应用用途、示例和准备材料，MakeNow 承接应用输入、费用、进度和结果。统计页面、指标计算和专用埋点另行交付。</p></article>
+      <article><h3>一期</h3><p>交付电脑和手机的社区改版。包含作品、帖子、教程、专题、圈子、搜索、互动与发布，以及社区自己的轻创作。用户可生成、查看结果、调整和发布。同期正式开售付费会员，包括年卡的 MakeNow 赠码。运营后台负责对应的维护、审核和配置。</p></article>
+      <article><h3>二期与后置</h3><p>AI 应用目录、详情、互动和维护，以及 MakeNow 通用账号互通、票据登录、快捷跳转和继续创作属于二期。社区介绍应用用途、示例和准备材料，MakeNow 承接应用输入、费用、进度和结果。统计页面、指标计算和专用埋点另行交付。</p></article>
       <article><h3>原型演示</h3><p>阅读台保留二期设计和统计示例，便于评审。支付、积分、模型调用、账号与外部画布交接在本机使用演示数据。正式业务在实际环境单独验收。</p></article>
-      <p><Link href={firstReleaseScope}>查看一期开发清单（需资料仓权限）→</Link></p>
+      <p><Link href={firstReleaseScope}>查看 10 月一期开发清单（需资料仓权限）→</Link></p>
+    </section>
+    <section id="membership"><h2>付费会员随一期上线</h2>
+      <p>2026 年 12 月 1 日确认，白版一期上线时正式开售月卡、季卡、年卡。用户可开通、手动续费和升档。正式验收要验证真实收款、会员生效和永久积分到账，并核对商城折扣、签到和活动加成及装扮。</p>
+      <p>年卡每笔成功支付订单送一份 MakeNow 兑换码，用户到 MakeNow 自行兑换。缺码时会员和积分照常到账，客服可在原单补发。后台可核对支付和每项权益的结果。</p>
+      <p>当前原型使用模拟支付、积分和赠码，真实链路待正式环境验收。具体开售日期、支付渠道和赠码的订阅种类、时长及码源待确认。</p>
+      <p><Link href="/community-options/prototype-review?section=c&amp;view=membership&amp;device=pc&amp;reading=prototype&amp;notes=requirements">用户端会员原型与需求 →</Link> · <Link href="/community-options/prototype-review?section=b&amp;view=paid-memberships&amp;device=pc&amp;reading=prototype&amp;notes=requirements">后台会员原型与需求 →</Link></p>
     </section>
     <section id="validation"><h2>待验证事项</h2><p>一期优先观察哪类用户愿意持续回来、哪些主题值得优先经营、作者能否持续供给，以及讨论是否有帮助。先围绕少数主题招募真实用户，观察浏览、收藏回看、回应和跨周回访，并记录用户是主动回来还是收到提醒后回来。</p><p>对有制作需求的用户，再观察素材适配、工具使用和结果采用。二期另验用户是否看得懂应用说明、能否顺利进入 MakeNow。</p></section>
     <section><h2>历史参考</h2><p><Link href="/community-options/fusion/gallery">社区概念图集</Link> · <Link href="/community-options">五套探索方案</Link> · <Link href="/community-options/library">研究依据</Link></p></section>
