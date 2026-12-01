@@ -1,0 +1,1174 @@
+{
+  "prototype": [
+    {
+      "category": "用户端",
+      "source": "index.html",
+      "label": "社区首页",
+      "actions": "运营展示位、快捷入口、作品分类、查看详情、返回原位置；手机还要看签到前后的下一步。",
+      "target": "/community-options/c-prototype?page=home&device=pc",
+      "backend": [
+        "op-slots",
+        "op-taxonomy",
+        "op-events",
+        "op-shop",
+        "works",
+        "reviews",
+        "users"
+      ],
+      "result": "原展示位、分类入口、卡片、内容详情评论和入口"
+    },
+    {
+      "category": "用户端",
+      "source": "aigc.html",
+      "label": "AIGC",
+      "actions": "选择图像、文字或视频、模型和参数，提交、等待、查询结果、失败恢复、生成后发布。",
+      "target": "/community-options/c-prototype?page=create&device=pc",
+      "backend": [
+        "op-taxonomy",
+        "works",
+        "work-detail",
+        "reviews",
+        "aigc-models",
+        "aigc-runtime-detail",
+        "aigc-model-detail",
+        "aigc-generations",
+        "content-templates",
+        "op-points",
+        "users"
+      ],
+      "result": "原分类入口、内容流、详情弹层评论、轻创作结果和模型/模板入口"
+    },
+    {
+      "category": "用户端",
+      "source": "aigc-templates.html",
+      "label": "AIGC 模板库",
+      "actions": "查找公开模板、按类型与热门筛选、带入提示词后编辑并生成。",
+      "target": "/community-options/c-prototype?page=official-templates&device=pc",
+      "backend": [
+        "op-taxonomy",
+        "content-templates",
+        "works",
+        "op-points",
+        "users"
+      ],
+      "result": "原模板卡片、详情和轻创作结果入口"
+    },
+    {
+      "category": "用户端",
+      "source": "model-plaza.html",
+      "label": "模型广场",
+      "actions": "选择类型、搜索模型名或供应商、清空过滤，打开指定服务。",
+      "target": "/community-options/c-prototype?page=model-plaza&device=pc",
+      "backend": [
+        "aigc-series",
+        "aigc-models",
+        "aigc-runtime-detail"
+      ],
+      "result": "原模型卡片与筛选结果"
+    },
+    {
+      "category": "用户端",
+      "source": "model-detail.html",
+      "label": "模型详情",
+      "actions": "模型卡展示报价单位，外部服务承接实际购买与定价。",
+      "target": "/community-options/c-prototype?page=model-plaza&model=midjourney&device=pc",
+      "backend": [
+        "aigc-models",
+        "aigc-runtime-detail",
+        "aigc-model-detail"
+      ],
+      "result": "原详情页状态条与替代入口"
+    },
+    {
+      "category": "用户端",
+      "source": "flash.html",
+      "label": "闪念",
+      "actions": "查看交流帖子、作者与回复；从圈子或全局发布，可用独立拼车分类和模板。",
+      "target": "/community-options/c-prototype?page=community&tab=talk&device=pc",
+      "backend": [
+        "posts",
+        "post-detail",
+        "reviews"
+      ],
+      "result": "原闪念卡片、评论抽屉和互动反馈"
+    },
+    {
+      "category": "用户端",
+      "source": "tutorial.html",
+      "label": "官方教程",
+      "actions": "查找已发布教程，从列表进入详情并返回。",
+      "target": "/community-options/c-prototype?page=tutorials&device=pc",
+      "backend": [
+        "op-taxonomy",
+        "tutorials"
+      ],
+      "result": "公开教程卡片与板块筛选结果"
+    },
+    {
+      "category": "用户端",
+      "source": "tutorial-detail.html",
+      "label": "教程详情",
+      "actions": "查看完整教程、作者、相关推荐和互动。",
+      "target": "/community-options/c-prototype?page=tutorial&item=restore&device=pc",
+      "backend": [
+        "op-taxonomy",
+        "tutorials"
+      ],
+      "result": "按 tutorial_no 展示的教程详情"
+    },
+    {
+      "category": "用户端",
+      "source": "activity-center.html",
+      "label": "活动中心",
+      "actions": "浏览活动状态、奖励、开始与结束时间以及可参加的任务。",
+      "target": "/community-options/c-prototype?page=activities&device=pc",
+      "backend": [
+        "op-events"
+      ],
+      "result": "原活动卡片与当前/历史分区"
+    },
+    {
+      "category": "用户端",
+      "source": "campaign-detail.html",
+      "label": "活动详情",
+      "actions": "生图活动详情查看规则，生成或直接投稿，查看审核、资格和奖励。",
+      "target": "/community-options/c-prototype?page=activity&item=ai_image_challenge&device=pc",
+      "backend": [
+        "op-event-edit",
+        "reviews",
+        "op-points"
+      ],
+      "result": "原活动详情、投稿评论、个人状态和奖励反馈"
+    },
+    {
+      "category": "用户端",
+      "source": "campaign-prompt.html",
+      "label": "Prompt 共创计划",
+      "actions": "查看共创活动、投稿条件、提示词及案例要求。",
+      "target": "/community-options/c-prototype?page=activity&item=prompt_co_creation&device=pc",
+      "backend": [
+        "op-event-edit",
+        "reviews"
+      ],
+      "result": "原活动详情、投稿状态和奖励状态"
+    },
+    {
+      "category": "用户端",
+      "source": "prompt-submit.html",
+      "label": "Prompt 投稿",
+      "actions": "带入活动与成果，保存草稿，校验投稿要求，提交后回查。",
+      "target": "/community-options/c-prototype?page=post-edit&device=pc",
+      "backend": [
+        "works",
+        "reviews",
+        "op-event-edit"
+      ],
+      "result": "原投稿编辑弹层与提交结果"
+    },
+    {
+      "category": "用户端",
+      "source": "prompt-detail.html",
+      "label": "Prompt 详情",
+      "actions": "作品详情复用提示词、查看作者与互动、做同款。",
+      "target": "/community-options/c-prototype?page=work&item=restore&device=pc",
+      "backend": [
+        "work-detail",
+        "reviews",
+        "op-event-edit"
+      ],
+      "result": "原 Prompt 详情页或弹层与同款入口"
+    },
+    {
+      "category": "用户端",
+      "source": "campaign-new-user.html",
+      "label": "新手任务",
+      "actions": "查看新人任务、当前进度、任务去向与积分，跟首次建号奖励分别结算。",
+      "target": "/community-options/c-prototype?page=activity&item=newbie_task&device=pc",
+      "backend": [
+        "op-event-edit",
+        "op-points"
+      ],
+      "result": "原任务行、完成状态和奖励反馈"
+    },
+    {
+      "category": "用户端",
+      "source": "campaign-seven-day.html",
+      "label": "七日成长任务",
+      "actions": "前置任务、逐日解锁、任务进度与奖励状态。",
+      "target": "/community-options/c-prototype?page=activity&item=growth_7day&device=pc",
+      "backend": [
+        "op-event-edit",
+        "op-points"
+      ],
+      "result": "原 D1-D7 任务行和连续奖励提示"
+    },
+    {
+      "category": "用户端",
+      "source": "message-center.html",
+      "label": "消息中心",
+      "actions": "互动、系统通知、个人定向通知与平台公告；预览、全文、关闭、全部已读。",
+      "target": "/community-options/c-prototype?page=notifications&device=pc",
+      "backend": [
+        "announcements",
+        "reviews",
+        "op-event-edit",
+        "op-points",
+        "op-shop",
+        "users",
+        "system-logs"
+      ],
+      "result": "通知列表、类型筛选、公告列表和公告详情"
+    },
+    {
+      "category": "用户端",
+      "source": "points-center.html",
+      "label": "积分中心",
+      "actions": "可用积分、即将到期、增减原因、任务与签到，会员开通积分永久有效。",
+      "target": "/community-options/c-prototype?page=points&device=pc",
+      "backend": [
+        "op-points",
+        "op-event-edit",
+        "op-shop",
+        "work-detail"
+      ],
+      "result": "积分摘要、三个任务入口和时间/动作/变化三列流水"
+    },
+    {
+      "category": "用户端",
+      "source": "invite.html",
+      "label": "邀请有礼",
+      "actions": "分享邀请、绑定邀请关系、条件和到账记录；拒绝无效或重复绑定。",
+      "target": "/community-options/c-prototype?page=invite&device=pc",
+      "backend": [
+        "op-invite",
+        "op-event-edit",
+        "op-points"
+      ],
+      "result": "原邀请进度、记录和奖励反馈"
+    },
+    {
+      "category": "用户端",
+      "source": "login.html",
+      "label": "登录承接",
+      "actions": "手机或微信登录，保留触发入口，失败可重试；首次注册、旧号关联分开。",
+      "target": "/community-options/c-prototype?page=login&device=pc",
+      "backend": [
+        "user-register-sources",
+        "op-login-popup"
+      ],
+      "result": "原登录错误反馈与回流目标"
+    },
+    {
+      "category": "用户端",
+      "source": "member-store.html",
+      "label": "AI商城",
+      "actions": "筛选可兑换商品、会员兑换价、确认扣分、结果、兑换码、记录和退款状态。",
+      "target": "/community-options/c-prototype?page=shop&device=pc",
+      "backend": [
+        "op-shop",
+        "op-points",
+        "users"
+      ],
+      "result": "商品卡、兑换确认、脱敏兑换结果和兑换记录"
+    },
+    {
+      "category": "用户端",
+      "source": "membership.html",
+      "label": "社区会员",
+      "actions": "选档、首购和促销、续费、升档、试戴、支付确认、异常到账、订单、缺码补发、返回原业务。",
+      "target": "/community-options/c-prototype?page=membership&device=pc",
+      "backend": [
+        "paid-memberships"
+      ],
+      "result": "会员档位比较、付款确认、原场景回流和会员订单"
+    },
+    {
+      "category": "用户端",
+      "source": "user-center.html",
+      "label": "用户中心",
+      "actions": "个人资料、作品、帖子、草稿、收藏、生成记录、获奖投稿、积分与会员装扮。",
+      "target": "/community-options/c-prototype?page=mine&device=pc",
+      "backend": [
+        "users",
+        "reviews",
+        "works",
+        "work-detail"
+      ],
+      "result": "四个真实子路由对应的资料、闪念、作品与收藏面板"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "share.html",
+      "label": "作品与闪念分享",
+      "actions": "先作品、后帖子；缺编号回首页，错误编号说明失效。",
+      "target": "/share/shareIndex?work_no=sea"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-work-publish.html",
+      "label": "移动端 H5 · 发布作品",
+      "actions": "直接发布空白表单；从成果进入时按生成编号预填。",
+      "target": "/works/publish?device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "content-detail-modals.html",
+      "label": "内容详情弹层调试台",
+      "actions": "使用正式作品和帖子详情承接图片、视频、文本及评论的原评审场景。",
+      "target": "/community-options/c-prototype?page=work&item=restore&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "campaign-ops.html",
+      "label": "一期活动预览入口",
+      "actions": "原运营示例在后台活动管理与活动详情查看；这里展示对应用户端结果。",
+      "target": "/community-options/c-prototype?page=activities&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "manga-handoff.html",
+      "label": "漫剧创作转场页",
+      "actions": "社区到画布的账号交接、等待、失败重试与返回。",
+      "target": "/community-options/c-prototype?page=canvas-handoff&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-home.html",
+      "label": "移动端 H5 · 首页",
+      "actions": "快捷卡和下一步随签到、活动及新手状态变化。",
+      "target": "/community-options/c-prototype?page=home&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-community.html",
+      "label": "移动端 H5 · 社区",
+      "actions": "在作品、交流与教程之间切换。",
+      "target": "/community-options/c-prototype?page=community&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-image-detail.html",
+      "label": "移动端 H5 · 图片详情",
+      "actions": "图片、作者、互动、查看原图和做同款。",
+      "target": "/community-options/c-prototype?page=work&item=restore&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-video-detail.html",
+      "label": "移动端 H5 · 视频详情",
+      "actions": "视频播放、作品信息与互动。",
+      "target": "/community-options/c-prototype?page=work&item=sea&state=video&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-create.html",
+      "label": "移动端 H5 · 创作首页",
+      "actions": "选择创作类型与模型。",
+      "target": "/community-options/c-prototype?page=create&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-create-image.html",
+      "label": "移动端 H5 · 图片生成",
+      "actions": "提示词、参考图、画幅、模型和生成。",
+      "target": "/community-options/c-prototype?page=create&state=create-image&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-create-video.html",
+      "label": "移动端 H5 · 视频生成",
+      "actions": "切换视频，设置参数，查看任务和成果。",
+      "target": "/community-options/c-prototype?page=create&state=create-video&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-generation-progress.html",
+      "label": "移动端 H5 · 生成中与恢复",
+      "actions": "任务排队、处理中、失败及已完成状态。",
+      "target": "/community-options/c-prototype?page=mine&panel=records&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-generation-result.html",
+      "label": "移动端 H5 · 生成结果",
+      "actions": "查看本人选中的成果，复用参数或发布。",
+      "target": "/community-options/c-prototype?page=create-result&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-activity.html",
+      "label": "移动端 H5 · 活动",
+      "actions": "查看进行中、即将开始及往期活动。",
+      "target": "/community-options/c-prototype?page=activities&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-activity-detail.html",
+      "label": "移动端 H5 · 通用活动详情",
+      "actions": "查看活动规则和任务，按资格继续。",
+      "target": "/community-options/c-prototype?page=activity&item=ai_image_challenge&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-campaign-detail.html",
+      "label": "移动端 H5 · AI 生图创作挑战",
+      "actions": "查看投稿条件并带入活动。",
+      "target": "/community-options/c-prototype?page=activity&item=ai_image_challenge&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-submission-detail.html",
+      "label": "移动端 H5 · 投稿详情",
+      "actions": "个人投稿中查看具体作品及资格。",
+      "target": "/community-options/c-prototype?page=mine&panel=submissions&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-my.html",
+      "label": "移动端 H5 · 我的",
+      "actions": "个人服务、关系和内容。",
+      "target": "/community-options/c-prototype?page=mine&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-profile-edit.html",
+      "label": "移动端 H5 · 编辑个人资料",
+      "actions": "修改资料，保存后返回个人页。",
+      "target": "/community-options/c-prototype?page=profile-edit&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-my-works.html",
+      "label": "移动端 H5 · 我的内容",
+      "actions": "查看公开、审核中、退回、下架等本人内容状态。",
+      "target": "/community-options/c-prototype?page=mine&panel=content&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-my-submissions.html",
+      "label": "移动端 H5 · 我的投稿",
+      "actions": "按活动查看本人稿件。",
+      "target": "/community-options/c-prototype?page=mine&panel=submissions&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-tasks.html",
+      "label": "移动端 H5 · 新手任务",
+      "actions": "每周任务、进度与创作入口。",
+      "target": "/community-options/c-prototype?page=activity&item=newbie_task&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-points.html",
+      "label": "移动端 H5 · 积分中心",
+      "actions": "查余额并进入签到。",
+      "target": "/community-options/c-prototype?page=points&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-points-records.html",
+      "label": "移动端 H5 · 积分记录",
+      "actions": "查看积分来源、增减及到期。",
+      "target": "/community-options/c-prototype?page=points&state=records&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-exchange.html",
+      "label": "移动端 H5 · AI商城",
+      "actions": "按当前资格、积分和库存办理兑换。",
+      "target": "/community-options/c-prototype?page=shop&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-exchange-records.html",
+      "label": "移动端 H5 · 兑换记录",
+      "actions": "兑换历史和结果。",
+      "target": "/community-options/c-prototype?page=shop-records&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-invite.html",
+      "label": "移动端 H5 · 邀请有礼",
+      "actions": "邀请条件与记录。",
+      "target": "/community-options/c-prototype?page=invite&device=mobile"
+    },
+    {
+      "category": "手机及独立场景",
+      "source": "mobile-messages.html",
+      "label": "移动端 H5 · 消息中心",
+      "actions": "收件、互动、公告、已读。",
+      "target": "/community-options/c-prototype?page=notifications&device=mobile"
+    },
+    {
+      "category": "后台",
+      "source": "index.html",
+      "label": "内容列表",
+      "actions": "按分类、作者、状态查找，预览或编辑，保留筛选与列表位置。",
+      "target": "/community-options/b-prototype?page=works"
+    },
+    {
+      "category": "后台",
+      "source": "content-detail.html",
+      "label": "内容详情",
+      "actions": "查看内容与素材，分类、发布状态、引用、操作记录。",
+      "target": "/community-options/b-prototype?page=work-detail&id=work-1"
+    },
+    {
+      "category": "后台",
+      "source": "review-workbench.html",
+      "label": "审核工作台",
+      "actions": "核对审核对象与版本，填写理由，通过、退回、下架与回查。",
+      "target": "/community-options/b-prototype?page=reviews"
+    },
+    {
+      "category": "后台",
+      "source": "flash-categories.html",
+      "label": "闪念分类",
+      "actions": "创建、排序、停用或合并独立帖子分类。",
+      "target": "/community-options/b-prototype?page=op-taxonomy"
+    },
+    {
+      "category": "后台",
+      "source": "flash-management.html",
+      "label": "闪念管理",
+      "actions": "查询、编辑、上下架帖子，核对作者和审核状态。",
+      "target": "/community-options/b-prototype?page=posts"
+    },
+    {
+      "category": "后台",
+      "source": "flash-detail.html",
+      "label": "闪念详情",
+      "actions": "查看正文、话题、评论、公开状态与历史。",
+      "target": "/community-options/b-prototype?page=post-detail&id=post-1"
+    },
+    {
+      "category": "后台",
+      "source": "model-series.html",
+      "label": "模型系列",
+      "actions": "系列新增、编辑、排序、启停；成员模型沿用原配置。",
+      "target": "/community-options/b-prototype?page=aigc-series"
+    },
+    {
+      "category": "后台",
+      "source": "model-mapping.html",
+      "label": "模型配置",
+      "actions": "配置输入输出、能力、可用状态、映射与调用参数。",
+      "target": "/community-options/b-prototype?page=aigc-models"
+    },
+    {
+      "category": "后台",
+      "source": "generation-records.html",
+      "label": "生成记录",
+      "actions": "按任务与结果查询，展开参数、输出、费用与失败原因。",
+      "target": "/community-options/b-prototype?page=aigc-generations"
+    },
+    {
+      "category": "后台",
+      "source": "model-runtime-detail.html",
+      "label": "模型详情",
+      "actions": "查看模型运行情况、生成记录和状态。",
+      "target": "/community-options/b-prototype?page=aigc-runtime-detail&code=image-standard"
+    },
+    {
+      "category": "后台",
+      "source": "model-protocol-config.html",
+      "label": "模型协议配置",
+      "actions": "按模型查看与维护协议信息、参数和运行配置。",
+      "target": "/community-options/b-prototype?page=aigc-model-detail&code=image-standard"
+    },
+    {
+      "category": "后台",
+      "source": "aigc-template-config.html",
+      "label": "模板配置",
+      "actions": "新增或编辑官方模板、选模型、排序、设置热门、上下架，用户端使用同一配置。",
+      "target": "/community-options/b-prototype?page=content-templates"
+    },
+    {
+      "category": "后台",
+      "source": "tutorial-management.html",
+      "label": "教程管理",
+      "actions": "编辑教程、素材与作者，保存并发布，撤回后退出发现列表。",
+      "target": "/community-options/b-prototype?page=tutorials"
+    },
+    {
+      "category": "后台",
+      "source": "tutorial-preview.html",
+      "label": "教程预览",
+      "actions": "预览内容、图片和发布版本。",
+      "target": "/community-options/b-prototype?page=tutorial-detail&id=tutorial-1"
+    },
+    {
+      "category": "后台",
+      "source": "home-slots.html",
+      "label": "展示位管理",
+      "actions": "电脑手机分别配置 Banner 和快捷入口，控制投放、排序与目标。",
+      "target": "/community-options/b-prototype?page=op-slots"
+    },
+    {
+      "category": "后台",
+      "source": "login-popup-config.html",
+      "label": "登录弹窗配置",
+      "actions": "新建、上下架、排序与配置登录后弹窗及去向。",
+      "target": "/community-options/b-prototype?page=op-login-popup"
+    },
+    {
+      "category": "后台",
+      "source": "operation-settings.html",
+      "label": "运营配置",
+      "actions": "设置内容分类、标签与供前台选择的字典。",
+      "target": "/community-options/b-prototype?page=op-taxonomy"
+    },
+    {
+      "category": "后台",
+      "source": "activity-config.html",
+      "label": "活动管理",
+      "actions": "创建活动、上传主图、配置任务、解锁、投稿和奖励、发布与停用。",
+      "target": "/community-options/b-prototype?page=op-events"
+    },
+    {
+      "category": "后台",
+      "source": "activity-detail.html",
+      "label": "活动详情",
+      "actions": "查看参与、投稿、资格与奖励；同一份主图用于列表和详情。",
+      "target": "/community-options/b-prototype?page=op-event-edit&code=ai_image_challenge"
+    },
+    {
+      "category": "后台",
+      "source": "operation-config.html",
+      "label": "公告配置",
+      "actions": "编辑、预览、发布和撤回公告。",
+      "target": "/community-options/b-prototype?page=announcements"
+    },
+    {
+      "category": "后台",
+      "source": "store-config.html",
+      "label": "商城管理",
+      "actions": "管理供应站点、商品、库存及兑换记录，展示缺货和失败处理。",
+      "target": "/community-options/b-prototype?page=op-shop"
+    },
+    {
+      "category": "后台",
+      "source": "membership-management.html",
+      "label": "会员管理",
+      "actions": "档位和顺序、首购与活动价、订单、权益异常修复、客服说明、码库存和原单补发。",
+      "target": "/community-options/b-prototype?page=paid-memberships"
+    },
+    {
+      "category": "后台",
+      "source": "user-list.html",
+      "label": "用户列表",
+      "actions": "查人、按积分排序、白名单、账号状态、调整积分、合并账号、单人和批量通知。",
+      "target": "/community-options/b-prototype?page=users"
+    },
+    {
+      "category": "后台",
+      "source": "register-sources.html",
+      "label": "注册来源",
+      "actions": "查看与维护注册来源与归属记录。",
+      "target": "/community-options/b-prototype?page=user-register-sources"
+    },
+    {
+      "category": "后台",
+      "source": "invite-records.html",
+      "label": "邀请记录",
+      "actions": "查询邀请双方、资格、有效记录和奖励状态。",
+      "target": "/community-options/b-prototype?page=op-invite"
+    },
+    {
+      "category": "后台",
+      "source": "points-records.html",
+      "label": "积分记录",
+      "actions": "按用户、原因和增减筛选，核对流水和变动前后余额。",
+      "target": "/community-options/b-prototype?page=op-points"
+    },
+    {
+      "category": "后台",
+      "source": "member-levels.html",
+      "label": "会员等级",
+      "actions": "等级依赖成长值，档位和升级条件在此维护。",
+      "target": "/community-options/b-prototype?page=user-member-levels"
+    },
+    {
+      "category": "后台",
+      "source": "analytics-overview.html",
+      "label": "数据总览",
+      "actions": "按统计区间与可用维度筛选，查看对应指标的定义、数据来源和明细。",
+      "target": "/community-options/b-prototype?page=analytics-overview"
+    },
+    {
+      "category": "后台",
+      "source": "analytics-growth.html",
+      "label": "增长分析",
+      "actions": "按统计区间与可用维度筛选，查看对应指标的定义、数据来源和明细。",
+      "target": "/community-options/b-prototype?page=analytics-growth"
+    },
+    {
+      "category": "后台",
+      "source": "analytics-users.html",
+      "label": "用户分析",
+      "actions": "按统计区间与可用维度筛选，查看对应指标的定义、数据来源和明细。",
+      "target": "/community-options/b-prototype?page=analytics-users"
+    },
+    {
+      "category": "后台",
+      "source": "analytics-content.html",
+      "label": "内容生态",
+      "actions": "按统计区间与可用维度筛选，查看对应指标的定义、数据来源和明细。",
+      "target": "/community-options/b-prototype?page=analytics-content"
+    },
+    {
+      "category": "后台",
+      "source": "analytics-creation.html",
+      "label": "创作分析",
+      "actions": "按统计区间与可用维度筛选，查看对应指标的定义、数据来源和明细。",
+      "target": "/community-options/b-prototype?page=analytics-creation"
+    },
+    {
+      "category": "后台",
+      "source": "analytics-activity.html",
+      "label": "活动与激励",
+      "actions": "按统计区间与可用维度筛选，查看对应指标的定义、数据来源和明细。",
+      "target": "/community-options/b-prototype?page=analytics-activity"
+    },
+    {
+      "category": "后台",
+      "source": "analytics-quality.html",
+      "label": "运营质量",
+      "actions": "按统计区间与可用维度筛选，查看对应指标的定义、数据来源和明细。",
+      "target": "/community-options/b-prototype?page=analytics-quality"
+    },
+    {
+      "category": "后台",
+      "source": "analytics-metrics.html",
+      "label": "指标中心",
+      "actions": "按统计区间与可用维度筛选，查看对应指标的定义、数据来源和明细。",
+      "target": "/community-options/b-prototype?page=analytics-metrics"
+    },
+    {
+      "category": "后台",
+      "source": "operation-log.html",
+      "label": "日志",
+      "actions": "按操作人、对象、时间和动作回查。",
+      "target": "/community-options/b-prototype?page=system-logs"
+    },
+    {
+      "category": "后台",
+      "source": "role-management.html",
+      "label": "角色管理",
+      "actions": "新建或编辑角色、配置授权范围。",
+      "target": "/community-options/b-prototype?page=system-roles"
+    },
+    {
+      "category": "后台",
+      "source": "permission-management.html",
+      "label": "权限管理",
+      "actions": "查看权限树及角色有效权限。",
+      "target": "/community-options/b-prototype?page=system-permissions"
+    },
+    {
+      "category": "后台",
+      "source": "admin-users.html",
+      "label": "后台用户管理",
+      "actions": "创建管理账号、启停、分配角色并记录变更。",
+      "target": "/community-options/b-prototype?page=system-admins"
+    }
+  ],
+  "productionRoutes": [
+    {
+      "side": "C",
+      "label": "首页",
+      "route": "/home/homeIndex",
+      "target": "/community-options/c-prototype?page=home&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "社区",
+      "route": "/community/communityIndex",
+      "target": "/community-options/c-prototype?page=community&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "分享",
+      "route": "/share/shareIndex",
+      "target": "/share/shareIndex?work_no=sea"
+    },
+    {
+      "side": "C",
+      "label": "作品详情",
+      "route": "/works/detail/:workNo",
+      "target": "/community-options/c-prototype?page=work&item=restore&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "模型列表",
+      "route": "/modelPlaza/modelList/modelListIndex",
+      "target": "/community-options/c-prototype?page=model-plaza&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "发现",
+      "route": "/idea/post/postIndex",
+      "target": "/community-options/c-prototype?page=community&tab=talk&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "创作",
+      "route": "/aigc/create/createIndex",
+      "target": "/community-options/c-prototype?page=create&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "直接发布",
+      "route": "/works/publish",
+      "target": "/works/publish?device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "发布作品",
+      "route": "/works/publish/:generationNo",
+      "target": "/works/publish/sample?device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "商城",
+      "route": "/official/list/listIndex",
+      "target": "/community-options/c-prototype?page=shop&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "兑换记录",
+      "route": "/official/records/recordsIndex",
+      "target": "/community-options/c-prototype?page=shop-records&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "教程",
+      "route": "/tutorial/discover/discoverIndex",
+      "target": "/community-options/c-prototype?page=tutorials&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "教程详情",
+      "route": "/tutorial/detail/:tutorialId",
+      "target": "/community-options/c-prototype?page=tutorial&item=restore&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "活动",
+      "route": "/activity/list/listIndex",
+      "target": "/community-options/c-prototype?page=activities&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "活动详情",
+      "route": "/activity/detail/:activityId",
+      "target": "/community-options/c-prototype?page=activity&item=ai_image_challenge&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "活动任务",
+      "route": "/activity/tasks/:activityId",
+      "target": "/community-options/c-prototype?page=activity&item=newbie_task&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "我的投稿",
+      "route": "/activity/submissions/mine",
+      "target": "/community-options/c-prototype?page=mine&panel=submissions&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "投稿详情",
+      "route": "/activity/submissions/:workNo",
+      "target": "/community-options/c-prototype?page=mine&panel=submissions&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "邀请有礼",
+      "route": "/invite/detail/detailIndex",
+      "target": "/community-options/c-prototype?page=invite&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "积分中心",
+      "route": "/points/detail/detailIndex",
+      "target": "/community-options/c-prototype?page=points&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "积分记录",
+      "route": "/points/records/recordsIndex",
+      "target": "/community-options/c-prototype?page=points&state=records&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "消息中心",
+      "route": "/message/detail/detailIndex",
+      "target": "/community-options/c-prototype?page=notifications&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "我的",
+      "route": "/mine",
+      "target": "/community-options/c-prototype?page=mine&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "编辑个人资料",
+      "route": "/mine/profile/edit",
+      "target": "/community-options/c-prototype?page=profile-edit&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "我的内容",
+      "route": "/mine/content",
+      "target": "/community-options/c-prototype?page=mine&panel=content&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "个人资料",
+      "route": "/personalCenter/personalProfile/personalProfileIndex",
+      "target": "/community-options/c-prototype?page=mine&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "我的闪念",
+      "route": "/personalCenter/myPost/myPostIndex",
+      "target": "/community-options/c-prototype?page=mine&panel=content&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "我的作品",
+      "route": "/personalCenter/myWork/myWorkIndex",
+      "target": "/community-options/c-prototype?page=mine&panel=content&device=mobile"
+    },
+    {
+      "side": "C",
+      "label": "我的收藏",
+      "route": "/personalCenter/myFavorite/myFavoriteIndex",
+      "target": "/community-options/c-prototype?page=mine&panel=favorites&device=mobile"
+    },
+    {
+      "side": "B",
+      "label": "数据总览",
+      "route": "/b/dataAnalysis/overview",
+      "target": "/community-options/b-prototype?page=analytics-overview"
+    },
+    {
+      "side": "B",
+      "label": "增长分析",
+      "route": "/b/dataAnalysis/growth",
+      "target": "/community-options/b-prototype?page=analytics-growth"
+    },
+    {
+      "side": "B",
+      "label": "用户分析",
+      "route": "/b/dataAnalysis/user",
+      "target": "/community-options/b-prototype?page=analytics-users"
+    },
+    {
+      "side": "B",
+      "label": "内容生态",
+      "route": "/b/dataAnalysis/content",
+      "target": "/community-options/b-prototype?page=analytics-content"
+    },
+    {
+      "side": "B",
+      "label": "创作分析",
+      "route": "/b/dataAnalysis/creation",
+      "target": "/community-options/b-prototype?page=analytics-creation"
+    },
+    {
+      "side": "B",
+      "label": "活动与激励",
+      "route": "/b/dataAnalysis/activity",
+      "target": "/community-options/b-prototype?page=analytics-activity"
+    },
+    {
+      "side": "B",
+      "label": "运营质量",
+      "route": "/b/dataAnalysis/quality",
+      "target": "/community-options/b-prototype?page=analytics-quality"
+    },
+    {
+      "side": "B",
+      "label": "指标中心",
+      "route": "/b/dataAnalysis/metrics",
+      "target": "/community-options/b-prototype?page=analytics-metrics"
+    },
+    {
+      "side": "B",
+      "label": "内容列表",
+      "route": "/b/content/list",
+      "target": "/community-options/b-prototype?page=works"
+    },
+    {
+      "side": "B",
+      "label": "内容详情",
+      "route": "/b/content/detail",
+      "target": "/community-options/b-prototype?page=work-detail&id=work-1"
+    },
+    {
+      "side": "B",
+      "label": "审核工作台",
+      "route": "/b/content/review",
+      "target": "/community-options/b-prototype?page=reviews"
+    },
+    {
+      "side": "B",
+      "label": "闪念管理",
+      "route": "/b/content/flash",
+      "target": "/community-options/b-prototype?page=posts"
+    },
+    {
+      "side": "B",
+      "label": "闪念分类",
+      "route": "/b/content/flash-categories",
+      "target": "/community-options/b-prototype?page=op-taxonomy"
+    },
+    {
+      "side": "B",
+      "label": "闪念详情",
+      "route": "/b/content/flash-detail",
+      "target": "/community-options/b-prototype?page=post-detail&id=post-1"
+    },
+    {
+      "side": "B",
+      "label": "模型详情",
+      "route": "/b/content/model-detail",
+      "target": "/community-options/b-prototype?page=aigc-runtime-detail&code=image-standard"
+    },
+    {
+      "side": "B",
+      "label": "模板配置",
+      "route": "/b/content/templates",
+      "target": "/community-options/b-prototype?page=content-templates"
+    },
+    {
+      "side": "B",
+      "label": "教程管理",
+      "route": "/b/content/tutorials",
+      "target": "/community-options/b-prototype?page=tutorials"
+    },
+    {
+      "side": "B",
+      "label": "教程预览",
+      "route": "/b/content/tutorial-preview",
+      "target": "/community-options/b-prototype?page=tutorial-detail&id=tutorial-1"
+    },
+    {
+      "side": "B",
+      "label": "模型系列",
+      "route": "/b/aigc/modelSeries/modelSeriesIndex",
+      "target": "/community-options/b-prototype?page=aigc-series"
+    },
+    {
+      "side": "B",
+      "label": "模型配置",
+      "route": "/b/aigc/modelMapping/modelMappingIndex",
+      "target": "/community-options/b-prototype?page=aigc-models"
+    },
+    {
+      "side": "B",
+      "label": "生成记录",
+      "route": "/b/aigc/generations/generationsIndex",
+      "target": "/community-options/b-prototype?page=aigc-generations"
+    },
+    {
+      "side": "B",
+      "label": "展示位管理",
+      "route": "/b/operation/display-slots",
+      "target": "/community-options/b-prototype?page=op-slots"
+    },
+    {
+      "side": "B",
+      "label": "登录弹窗配置",
+      "route": "/b/operation/login-popup",
+      "target": "/community-options/b-prototype?page=op-login-popup"
+    },
+    {
+      "side": "B",
+      "label": "运营配置",
+      "route": "/b/operation/config",
+      "target": "/community-options/b-prototype?page=op-taxonomy"
+    },
+    {
+      "side": "B",
+      "label": "活动管理",
+      "route": "/b/operation/activities",
+      "target": "/community-options/b-prototype?page=op-events"
+    },
+    {
+      "side": "B",
+      "label": "公告配置",
+      "route": "/b/operation/announcements",
+      "target": "/community-options/b-prototype?page=announcements"
+    },
+    {
+      "side": "B",
+      "label": "商城管理",
+      "route": "/b/operation/store",
+      "target": "/community-options/b-prototype?page=op-shop"
+    },
+    {
+      "side": "B",
+      "label": "用户列表",
+      "route": "/b/user/list",
+      "target": "/community-options/b-prototype?page=users"
+    },
+    {
+      "side": "B",
+      "label": "注册来源",
+      "route": "/b/user/register-sources",
+      "target": "/community-options/b-prototype?page=user-register-sources"
+    },
+    {
+      "side": "B",
+      "label": "邀请记录",
+      "route": "/b/user/invitations",
+      "target": "/community-options/b-prototype?page=op-invite"
+    },
+    {
+      "side": "B",
+      "label": "积分记录",
+      "route": "/b/user/points",
+      "target": "/community-options/b-prototype?page=op-points"
+    },
+    {
+      "side": "B",
+      "label": "会员等级",
+      "route": "/b/user/member-levels",
+      "target": "/community-options/b-prototype?page=user-member-levels"
+    },
+    {
+      "side": "B",
+      "label": "日志",
+      "route": "/b/system/logs",
+      "target": "/community-options/b-prototype?page=system-logs"
+    },
+    {
+      "side": "B",
+      "label": "角色管理",
+      "route": "/b/system/roles",
+      "target": "/community-options/b-prototype?page=system-roles"
+    },
+    {
+      "side": "B",
+      "label": "权限管理",
+      "route": "/b/system/permissions",
+      "target": "/community-options/b-prototype?page=system-permissions"
+    },
+    {
+      "side": "B",
+      "label": "后台用户管理",
+      "route": "/b/system/admin-users",
+      "target": "/community-options/b-prototype?page=system-admins"
+    },
+    {
+      "side": "C",
+      "label": "MakeNow 返回社区",
+      "route": "/landing/platform-handoff",
+      "target": "/landing/platform-handoff?state=success&device=mobile"
+    }
+  ]
+}

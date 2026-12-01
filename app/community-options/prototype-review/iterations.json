@@ -1,6 +1,6 @@
 {
   "date": "2026-10-07",
-  "note": "第一期为社区功能与UI/UX改版，设计已完成；第二期为MakeNow深度互通，设计进行中。设计状态不代表研发上线。",
+  "note": "阅读台按评审主题组织。社区页面包含一期、继承能力与后续演示。正式首期范围以一期开发清单为准。",
   "features": [
     {
       "id": "c-home",
@@ -9,7 +9,7 @@
       "title": "首页",
       "iteration": 1,
       "status": "done",
-      "scope": "已有能力的布局、操作和必要反馈改版；原有业务规则沿用。 首页承接专题、圈子/帖子和AI应用入口；已有MakeNow快捷跳转归本期。",
+      "scope": "首页展示公开作品、专题和教程。电脑可点开现有快捷创作与 MakeNow 画布示例，MakeNow 整合归第二期。",
       "requirements": "design-notes/page-requirements-c.json#home"
     },
     {
@@ -19,7 +19,7 @@
       "title": "专题",
       "iteration": 1,
       "status": "done",
-      "scope": "专题展示与内容编排：选择作品、教程、AI应用，查看详情及拖动排序；不设置负责人。",
+      "scope": "专题按公开内容编排。原型可演示 AI 应用纳入专题，自第二期随应用能力交付。",
       "requirements": "design-notes/page-requirements-c.json#topics"
     },
     {
@@ -29,7 +29,7 @@
       "title": "专题详情",
       "iteration": 1,
       "status": "done",
-      "scope": "专题展示与内容编排：选择作品、教程、AI应用，查看详情及拖动排序；不设置负责人。",
+      "scope": "专题按公开内容编排。原型可演示 AI 应用纳入专题，自第二期随应用能力交付。",
       "requirements": "design-notes/page-requirements-c.json#topic"
     },
     {
@@ -39,7 +39,7 @@
       "title": "AI应用",
       "iteration": 1,
       "status": "done",
-      "scope": "AI应用由官方维护，提供目录、详情和互动；不含附件；MakeNow深度承接归第二期。",
+      "scope": "AI 应用目录、详情、互动和后台管理归第二期。此处可走通对应页面的演示。",
       "requirements": "design-notes/page-requirements-c.json#apps"
     },
     {
@@ -49,7 +49,7 @@
       "title": "应用详情",
       "iteration": 1,
       "status": "done",
-      "scope": "AI应用由官方维护，提供目录、详情和互动；不含附件；MakeNow深度承接归第二期。",
+      "scope": "AI 应用目录、详情、互动和后台管理归第二期。此处可走通对应页面的演示。",
       "requirements": "design-notes/page-requirements-c.json#app"
     },
     {
@@ -159,7 +159,7 @@
       "title": "搜索",
       "iteration": 1,
       "status": "done",
-      "scope": "已有能力的布局、操作和必要反馈改版；原有业务规则沿用。 搜索接入帖子、圈子、专题和AI应用；按已确认命中规则，不加命中词高亮。",
+      "scope": "一期搜索作品、帖子、教程、专题、圈子和作者。完整原型另可演示第二期的应用搜索。各类按已确认的命中规则展示。",
       "requirements": "design-notes/page-requirements-c.json#search"
     },
     {
@@ -233,6 +233,16 @@
       "requirements": "design-notes/page-requirements-c.json#mine"
     },
     {
+      "id": "c-membership",
+      "section": "c",
+      "page": "membership",
+      "title": "社区会员",
+      "iteration": 1,
+      "status": "pending",
+      "scope": "白版一期首发。用户可开通、手动续费、升档并查原单。正式验收要核对真实收款、会员和永久积分到账、年卡赠码。这里用本机数据演示。",
+      "requirements": "design-notes/page-requirements-c.json#membership"
+    },
+    {
       "id": "c-my-relations",
       "section": "c",
       "page": "my-relations",
@@ -299,7 +309,7 @@
       "title": "活动中心",
       "iteration": 1,
       "status": "done",
-      "scope": "已有能力的布局、操作和必要反馈改版；原有业务规则沿用。 新增圈子浏览/发帖/互动、AI应用浏览/使用/互动、专题浏览任务。",
+      "scope": "一期包含圈子浏览、圈内发帖与互动、专题浏览等任务。AI 应用相关任务归第二期。",
       "requirements": "design-notes/page-requirements-c.json#activities"
     },
     {
@@ -469,7 +479,7 @@
       "title": "AI应用管理",
       "iteration": 1,
       "status": "done",
-      "scope": "AI应用由官方维护，提供目录、详情和互动；不含附件；MakeNow深度承接归第二期。",
+      "scope": "AI 应用目录、详情、互动和后台管理归第二期。此处可走通对应页面的演示。",
       "requirements": "design-notes/page-requirements-b.json#apps"
     },
     {
@@ -479,7 +489,7 @@
       "title": "AI应用详情",
       "iteration": 1,
       "status": "done",
-      "scope": "AI应用由官方维护，提供目录、详情和互动；不含附件；MakeNow深度承接归第二期。",
+      "scope": "AI 应用目录、详情、互动和后台管理归第二期。此处可走通对应页面的演示。",
       "requirements": "design-notes/page-requirements-b.json#app-detail"
     },
     {
@@ -489,7 +499,7 @@
       "title": "编辑AI应用",
       "iteration": 1,
       "status": "done",
-      "scope": "AI应用由官方维护，提供目录、详情和互动；不含附件；MakeNow深度承接归第二期。",
+      "scope": "AI 应用目录、详情、互动和后台管理归第二期。此处可走通对应页面的演示。",
       "requirements": "design-notes/page-requirements-b.json#app-edit"
     },
     {
@@ -539,7 +549,7 @@
       "title": "专题编排",
       "iteration": 1,
       "status": "done",
-      "scope": "专题展示与内容编排：选择作品、教程、AI应用，查看详情及拖动排序；不设置负责人。",
+      "scope": "专题按公开内容编排。原型可演示 AI 应用纳入专题，自第二期随应用能力交付。",
       "requirements": "design-notes/page-requirements-b.json#op-topics"
     },
     {
@@ -549,7 +559,7 @@
       "title": "专题配置",
       "iteration": 1,
       "status": "done",
-      "scope": "专题展示与内容编排：选择作品、教程、AI应用，查看详情及拖动排序；不设置负责人。",
+      "scope": "专题按公开内容编排。原型可演示 AI 应用纳入专题，自第二期随应用能力交付。",
       "requirements": "design-notes/page-requirements-b.json#op-topic-edit"
     },
     {
@@ -579,7 +589,7 @@
       "title": "活动管理",
       "iteration": 1,
       "status": "done",
-      "scope": "已有能力的布局、操作和必要反馈改版；原有业务规则沿用。 扩充圈子、AI应用、专题任务类型，不指定单个对象。",
+      "scope": "一期配置圈子与专题等任务。AI 应用相关任务是第二期演示。",
       "requirements": "design-notes/page-requirements-b.json#op-events"
     },
     {
@@ -679,7 +689,7 @@
       "title": "数据总览",
       "iteration": 1,
       "status": "done",
-      "scope": "已有能力的布局、操作和必要反馈改版；原有业务规则沿用。 新社区内容、圈子/帖子、AI应用及活动任务的统计补充；原统计V0.2口径归本期。",
+      "scope": "统计按独立工作安排验收。此页使用演示数据展示查询口径，社区一期验收单独记录。",
       "requirements": "design-notes/page-requirements-b.json#analytics-overview"
     },
     {
@@ -689,7 +699,7 @@
       "title": "增长分析",
       "iteration": 1,
       "status": "done",
-      "scope": "已有能力的布局、操作和必要反馈改版；原有业务规则沿用。 新社区内容、圈子/帖子、AI应用及活动任务的统计补充；原统计V0.2口径归本期。",
+      "scope": "统计按独立工作安排验收。此页使用演示数据展示查询口径，社区一期验收单独记录。",
       "requirements": "design-notes/page-requirements-b.json#analytics-growth"
     },
     {
@@ -699,7 +709,7 @@
       "title": "内容生态",
       "iteration": 1,
       "status": "done",
-      "scope": "已有能力的布局、操作和必要反馈改版；原有业务规则沿用。 新社区内容、圈子/帖子、AI应用及活动任务的统计补充；原统计V0.2口径归本期。",
+      "scope": "统计按独立工作安排验收。此页使用演示数据展示查询口径，社区一期验收单独记录。",
       "requirements": "design-notes/page-requirements-b.json#analytics-content"
     },
     {
@@ -709,7 +719,7 @@
       "title": "用户分析",
       "iteration": 1,
       "status": "done",
-      "scope": "已有能力的布局、操作和必要反馈改版；原有业务规则沿用。 新社区内容、圈子/帖子、AI应用及活动任务的统计补充；原统计V0.2口径归本期。",
+      "scope": "统计按独立工作安排验收。此页使用演示数据展示查询口径，社区一期验收单独记录。",
       "requirements": "design-notes/page-requirements-b.json#analytics-users"
     },
     {
@@ -719,7 +729,7 @@
       "title": "质量与异常",
       "iteration": 1,
       "status": "done",
-      "scope": "已有能力的布局、操作和必要反馈改版；原有业务规则沿用。 新社区内容、圈子/帖子、AI应用及活动任务的统计补充；原统计V0.2口径归本期。",
+      "scope": "统计按独立工作安排验收。此页使用演示数据展示查询口径，社区一期验收单独记录。",
       "requirements": "design-notes/page-requirements-b.json#analytics-quality"
     },
     {
@@ -729,7 +739,7 @@
       "title": "创作分析",
       "iteration": 1,
       "status": "done",
-      "scope": "已有能力的布局、操作和必要反馈改版；原有业务规则沿用。 新社区内容、圈子/帖子、AI应用及活动任务的统计补充；原统计V0.2口径归本期。",
+      "scope": "统计按独立工作安排验收。此页使用演示数据展示查询口径，社区一期验收单独记录。",
       "requirements": "design-notes/page-requirements-b.json#analytics-creation"
     },
     {
@@ -739,7 +749,7 @@
       "title": "活动与激励",
       "iteration": 1,
       "status": "done",
-      "scope": "已有能力的布局、操作和必要反馈改版；原有业务规则沿用。 新社区内容、圈子/帖子、AI应用及活动任务的统计补充；原统计V0.2口径归本期。",
+      "scope": "统计按独立工作安排验收。此页使用演示数据展示查询口径，社区一期验收单独记录。",
       "requirements": "design-notes/page-requirements-b.json#analytics-activity"
     },
     {
@@ -749,7 +759,7 @@
       "title": "指标中心",
       "iteration": 1,
       "status": "done",
-      "scope": "已有能力的布局、操作和必要反馈改版；原有业务规则沿用。 新社区内容、圈子/帖子、AI应用及活动任务的统计补充；原统计V0.2口径归本期。",
+      "scope": "统计按独立工作安排验收。此页使用演示数据展示查询口径，社区一期验收单独记录。",
       "requirements": "design-notes/page-requirements-b.json#analytics-metrics"
     },
     {
@@ -861,6 +871,16 @@
       "status": "done",
       "scope": "已有能力的布局、操作和必要反馈改版；原有业务规则沿用。",
       "requirements": "design-notes/page-requirements-b.json#user-member-levels"
+    },
+    {
+      "id": "b-paid-memberships",
+      "section": "b",
+      "page": "paid-memberships",
+      "title": "付费会员",
+      "iteration": 1,
+      "status": "pending",
+      "scope": "白版一期首发。运营维护档位、优惠和年卡码库存，客服按原单查询或补齐异常项。这里用本机数据演示。",
+      "requirements": "design-notes/page-requirements-b.json#paid-memberships"
     },
     {
       "id": "b-permission-example",

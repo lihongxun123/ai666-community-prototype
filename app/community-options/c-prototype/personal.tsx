@@ -1,4 +1,7 @@
 'use client';
+import {finishNewcomerAction} from './newcomer-actions';
+import {MembershipIdentity,membershipDestination} from '../membership/page-content';
+import {membership} from '../membership/state';
 import {hiddenPublicTarget} from './content-visibility';
 import {useB} from '../b-prototype/store';
 import {persistentSubmissionMedia,submitCContent,useCSubmissions,changeCSubmissionState} from './c-submission-adapter';
@@ -7,15 +10,20 @@ import {TransientFeedback} from './transient-feedback';
 import {AccountBindings} from './account-bindings';
 import {countCharacters} from './business-text';
 import {mobileContentCategories} from './content-categories';
-import {invitationRules, personalPointsSample, pointChange, demoInviteCode, readDemoInviter, bindDemoInviter} from './personal-benefits-data';
+import {invitationRules, personalPointsSample, pointChange, readDemoInviter, bindDemoInviter} from './personal-benefits-data';
+import {currentAccountId} from '../active-account';
+import {growthDay} from './growth-progress';
+import {inviteCodeFor,inviteDay,inviteLimits,inviteQuota,inviteStages,readInviteRelations} from '../invite-rewards';
+import {communityDate,completeSignIn,signCalendar} from '../sign-in';
 import {MessageCenter} from './messages';
 /* oxlint-disable react/react-compiler -- The login/draft upload buffers and timestamps are mutated only by user actions in this local prototype. */
-import { checkinRecords, pointBalance, taskHistory, type PrototypeTask, followedAuthor, followedAuthors, followingCount, setAuthorFollowing, subscribeAuthorFollowing } from './storage';
+import { checkinRecords, pointBalance, subscribePointsChange,taskHistory, type PrototypeTask, followedAuthor, followedAuthors, followingCount, setAuthorFollowing, subscribeAuthorFollowing } from './storage';
 /* eslint-disable next/no-img-element, jsx-a11y/media-has-caption -- Bundled images and silent local media previews are intentional in this research prototype. */
 
 import { prototypeStore as sessionStorage, getFavorites, toggleFavorite, currentTarget } from './storage';
 import { sampleCircles, samplePosts, currentContentCircles, contentCircleId, contentCircleName } from './content-data';
-import { readActivitySubmissions, saveActivitySubmissions } from '../b-prototype/operations-data';
+import { defaultActivitySubmission, readActivitySubmissions, recordDemoActivitySubmission, updateActivitySubmissionContent, type ActivitySubmission } from '../b-prototype/operations-data';
+import {readManualActivityGrants} from '../b-prototype/operations-model';
 import { readPublishedEventConfigs, type EventConfig } from '../b-prototype/retained-event-config';
 import { readCActivities } from './retained-activities';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -26,11 +34,16 @@ import './personal.css';
 
 const activityCode = () => { const code = sessionStorage.getItem('cp-activity-code'); return code === 'referral' ? 'invite_reward' : code; };
 const publishedActivity = () => readPublishedEventConfigs().find((item) => item.code === activityCode());
-const currentActivityTask = () => publishedActivity()?.tasks.find((task) => task.name === sessionStorage.getItem('cp-activity-task'));
+const currentActivityTask = (kind?:string) => {
+  const config=publishedActivity(),requested=sessionStorage.getItem('cp-activity-task');
+  return config?.tasks.find(task=>task.task_code===requested||task.name===requested)
+    ||config?.tasks.find(task=>task.event_type===(kind==='post'?'post.publish':'work.publish'));
+};
 const activityAllowsPosts = () => {
   const task = currentActivityTask();
   if (task) return task.event_filter.biz_type === 'post' || task.event_type.startsWith('post.') || task.name.includes('圈子帖子');
-  return publishedActivity()?.extra_config.publish_config.biz_type === 'post' || activityCode() === 'meizhourenwu';
+  const config=publishedActivity();
+  return config?.extra_config.publish_config.biz_type==='post'||Boolean(config?.tasks.some(task=>task.event_type==='post.publish'));
 };
 
 type Props = { page: string; state: string; go: (page: string) => void };
@@ -232,7 +245,7 @@ function Gate({
   const reviewFixture=typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('embed')==='1';
   if(requiresAccount&&!reviewFixture&&sessionStorage.getItem('cp-auth')!=='1')
     return <Empty title="登录后查看" detail="" action="去登录" onAction={()=>{
-      sessionStorage.setItem('cp-return',currentTarget());
+      sessionStorage.setItem('cp-return',currentTarget({preserveState:true}));
       go('login');
     }}/>;
   return <>{children}</>;
@@ -521,18 +534,6 @@ function PostEdit({ page, state: requestedState, go }: Props) {
     if (kind === 'work' && workType !== 'text' && !files.length) return '请添加作品素材。';
     if (kind === 'work' && workType === 'text' && !body.trim()) return '请填写文本正文。';
     if (activity && kind === 'post' && !activityAllowsPosts()) return '活动只能投稿作品。';
-    if (activity && code === 'meizhourenwu') {
-      if (activityTask.includes('纯文字') && (kind !== 'post' || files.length)) return '本次任务需提交纯文字圈子帖子。';
-      if (activityTask.includes('图片圈子') && (kind !== 'post' || !files.some(f => f.type.startsWith('image/')))) return '本次任务需提交带图片的圈子帖子。';
-      if (activityTask.includes('图片作品') && (kind !== 'work' || !files.some(f => f.type.startsWith('image/')))) return '本次任务需提交图片作品。';
-    }
-    if (activity && ['ai_image_challenge', 'prompt_co_creation'].includes(code || '')) {
-      if (kind !== 'work') return '当前活动只接受作品。';
-      if (countCharacters(title.trim()) < 4) return '活动作品标题至少 4 字。';
-      if (!scene.trim() || !model.trim()) return '请填写创作场景与使用模型。';
-      if (code === 'ai_image_challenge' && (!files.some(f => f.type.startsWith('image/')) || !(topics.includes('生图挑战') || body.includes('#生图挑战')) || (body.match(/[\u3400-\u9fff]/g) || []).length < 30)) return '生图挑战需图片、#生图挑战，正文至少 30 个汉字。';
-      if (code === 'prompt_co_creation' && (!files.length || !caseNote.trim() || ((body.match(/[\u3400-\u9fff]/g) || []).length < 30 && (body.match(/[A-Za-z]+/g) || []).length < 20))) return 'Prompt 共创需素材、案例和足量正文（中文 30 字或英文 20 词）。';
-    }
     if (activity) {
       const config = publishedActivity();
       if (!config) return '活动配置未发布，暂不能投稿。';
@@ -542,7 +543,7 @@ function PostEdit({ page, state: requestedState, go }: Props) {
       if (publish.required_model && !model.trim()) return '请填写使用模型。';
       if (publish.required_scene && !scene.trim()) return '请填写创作场景。';
       if (publish.biz_type === 'prompt' && !creationPrompt.trim()) return '请填写提示词。';
-      const task = currentActivityTask();
+      const task = currentActivityTask(kind);
       if (publish.biz_type === 'post' && kind !== 'post') return '当前活动只接受帖子。';
       if (publish.require_join_token && sessionStorage.getItem('cp-joined-' + code) !== '1') return '请先在活动详情参与，再提交内容。';
       const titleMin = Math.max(publish.title_min_len, task?.validation_rule.title_min_len || 0);
@@ -554,7 +555,7 @@ function PostEdit({ page, state: requestedState, go }: Props) {
       if ((imageCount > 0 && !publish.media_types.includes('image')) || (videoCount > 0 && !publish.media_types.includes('video'))) return '所选媒体类型不符合活动投稿要求。';
       const contentType = kind === 'post' ? files.length ? 2 : 1 : videoCount ? 3 : imageCount ? 2 : publish.biz_type === 'prompt' ? 1 : 4;
       const allowedTypes = task?.event_filter.content_types?.length ? task.event_filter.content_types : publish.content_types;
-      if (!(kind === 'post' && code === 'meizhourenwu' && !task?.event_filter.content_types?.length) && !allowedTypes.includes(contentType)) return '当前内容类型不符合活动投稿要求，请核对图片、视频或文字成果。';
+      if (!allowedTypes.includes(contentType)) return '当前内容类型不符合活动投稿要求，请核对图片、视频或文字成果。';
       if (publish.topic_codes.length && !publish.topic_codes.some((topic) => (topics.includes(topic) || body.includes('#' + topic)))) return '请选择活动指定话题。';
       if (publish.category_codes.length && !publish.category_codes.includes(category)) return '请选择活动要求的内容分类。';
       if (publish.model_codes.length && !publish.model_codes.includes(model.trim())) return '所选模型不符合活动要求。';
@@ -564,7 +565,7 @@ function PostEdit({ page, state: requestedState, go }: Props) {
       if (required.includes('model') && !model.trim()) return '请填写使用模型。';
       if (required.includes('case') && !caseNote.trim()) return '请填写案例说明。';
       const minContent = task?.validation_rule.content_min_cn_chars || 0;
-      if (minContent && code !== 'prompt_co_creation' && (body.match(/[\u3400-\u9fff]/g) || []).length < minContent) return `活动正文至少 ${minContent} 个汉字。`;
+      if (minContent && (body.match(/[\u3400-\u9fff]/g) || []).length < minContent) return `活动正文至少 ${minContent} 个汉字。`;
     }
     if (kind === 'post' && !body.trim()) return '请填写帖子正文。';
     if (kind === 'post' && circle && !joinedCircles.some(c=>c.name===circle)) return '所选圈子已不可用，请重新选择。';
@@ -647,8 +648,11 @@ function PostEdit({ page, state: requestedState, go }: Props) {
     submissionUploads = files.flatMap(file => file.source ? [file.source] : []);
     const original=editingOrigin.current;
     const contentId=original?.contentId||kind+'-'+crypto.randomUUID().slice(0,8);
+    const event=activity?publishedActivity():undefined;
+    const submissionEvent=event?.code==='meizhourenwu'?undefined:event;
+    const eventTask=submissionEvent?currentActivityTask(kind):undefined;
     let savedMedia;try{savedMedia=await persistentSubmissionMedia(files);}catch(error){setMessage(error instanceof Error?error.message:'素材保存失败，请重试');return;}
-    try{submitCContent({contentId,kind,title,category,workType,topics,body,circle,circleId:circle?contentCircleId(circle,circleId):undefined,scene,creationPrompt,model,submittedAt:Date.now(),firstPublishedAt:original?.firstPublishedAt,media:savedMedia,status:'review'},sessionStorage.getItem('cp-profile-name')||'林间');}catch{setMessage('提交失败，输入已保留，请重试');return;}
+    try{submitCContent({contentId,kind,title,category,workType,topics,body,circle,circleId:circle?contentCircleId(circle,circleId):undefined,scene,caseNote,creationPrompt,model,accountId:currentAccountId(),activityCode:submissionEvent?.code,activityPeriod:submissionEvent?contentPeriod(submissionEvent):undefined,submittedAt:Date.now(),firstPublishedAt:original?.firstPublishedAt,media:savedMedia,status:'review'},sessionStorage.getItem('cp-profile-name')||'林间');}catch{setMessage('提交失败，输入已保留，请重试');return;}
     sessionStorage.setItem(
       'cp-submission',
       JSON.stringify({ contentId, firstPublishedAt:original?.firstPublishedAt, kind, title, category, workType, topics, body, relation, circle, circleId, scene, caseNote, creationPrompt, model, activity, activityCode: activity ? sessionStorage.getItem('cp-activity-code') : null, activityName: activity ? sessionStorage.getItem('cp-activity-name') : null, activityTask: activity ? sessionStorage.getItem('cp-activity-task') : null, submittedAt: Date.now(), fileCount: files.length, media: savedMedia, status: 'review' }),
@@ -657,20 +661,19 @@ function PostEdit({ page, state: requestedState, go }: Props) {
     managed[contentId]={status:'review',modified:true};
     sessionStorage.setItem('cp-personal-content-state',JSON.stringify(managed));
     window.dispatchEvent(new Event('cp-content-change'));
-    if (activity) {
-      const activitySubmission = { id: 'submission-'+Date.now(), title, body, kind, activityCode: sessionStorage.getItem('cp-activity-code'), activityName: sessionStorage.getItem('cp-activity-name'), contentStatus: 'review', eligibility: 'pending', reward: 'pending', submittedAt: Date.now() };
-      sessionStorage.setItem(
-        'cp-activity-submission',
-        JSON.stringify(activitySubmission),
-      );
-      saveActivitySubmissions([activitySubmission, ...readActivitySubmissions()]);
+    if(submissionEvent){
+      const event=submissionEvent;
+      const period=contentPeriod(event),stamp=Date.now();
+      const row:ActivitySubmission={id:relationId(contentId,event),contentId,accountId:currentAccountId(),period,taskCode:eventTask?.task_code,title,body,kind,
+        activityCode:event.code,activityName:event.name,contentStatus:'review',eligibility:'pending',reward:'pending',submittedAt:stamp};
+      recordDemoActivitySubmission(row,eventTask?{points:membership.reward(eventTask.reward_points,'task'),scope:eventTask.quota_rule.scope,limit:eventTask.quota_rule.limit,cap:event.extra_config.publish_config.biz_type==='prompt'?event.max_points:undefined,expireDays:eventTask.expire_days,dispatch:eventTask.reward_dispatch_mode}:undefined);
     }
     sessionStorage.removeItem('cp-source');
     sessionStorage.removeItem('cp-result');
     sessionStorage.removeItem('cp-draft');
     draftUploads = [];
     setMessage('已提交。');
-    go('my-content');
+    go(event?'activity?item='+encodeURIComponent(event.code):'my-content');
   };
   if (state === 'login-expired')
     return (
@@ -770,6 +773,7 @@ function PostEdit({ page, state: requestedState, go }: Props) {
           <small className="cp-muted">{countCharacters(title)} / 60 字</small>
           {fieldError('title')}
         </label>}
+        {kind==="post"&&<details className="cw-carpool"><summary>使用拼车发帖模板</summary><p>说明工具、使用期限、人数和费用安排，方便其他人判断是否参加。</p><button type="button" onClick={()=>{const draft="工具与套餐：\n使用期限：\n需要人数：\n费用与使用约定：";setBody(old=>old.trim()?old+"\n\n"+draft:draft);setCategory("拼车");}}>填入拼车模板</button></details>}
         <label className="cp-editor-body">
           {kind === 'post' ? '正文' : workType === 'text' ? '文本正文' : '作品介绍（选填）'}
           <textarea
@@ -862,7 +866,7 @@ type SubmissionSnapshot = {
   kind?: string; title?: string; category?: string; workType?: string; topics?: string[]; body?: string; relation?: string; circle?: string; circleId?: string;
   scene?: string; model?: string; caseNote?: string; creationPrompt?: string;
   activity?: boolean; activityCode?: string; activityName?: string; activityTask?: string; activityPeriod?:string;
-  firstPublishedAt?: number; contentId?: string; submittedAt?: number; fileCount?: number; media?: {name:string;url:string;type:string;size:number}[];
+  firstPublishedAt?: number; contentId?: string; removalSource?:string; submittedAt?: number; fileCount?: number; media?: {name:string;url:string;type:string;size:number}[];
   reason?: string; status?: string;
 };
 function MineMobile({state,go,canMaintain}:{state:string;go:Props['go'];canMaintain:boolean}) {
@@ -887,6 +891,8 @@ function MineMobile({state,go,canMaintain}:{state:string;go:Props['go'];canMaint
       <div className="cp-mine-person"><span className="cp-avatar">{sessionStorage.getItem('cp-profile-avatar')?<img src={sessionStorage.getItem('cp-profile-avatar')||''} alt="头像"/>:name.slice(0,1)}</span><div><h2>{name}</h2><p>{sessionStorage.getItem('cp-profile-bio')||'记录 AI 创作中的小发现'}</p></div><button className="cp-mine-edit" aria-label="编辑资料" onClick={()=>go('profile-edit')}><img src="/home-prototype/icons/edit-line.svg" alt=""/><span className="cp-mine-pc-only">编辑资料</span></button></div>
     </header>
     <div className="cp-mine-social" aria-label="个人数据"><div><strong>128</strong><span>获赞</span></div><button onClick={()=>desktop?setPanel('following'):go('my-relations')}><strong>{followCount}</strong><span>关注</span></button><button onClick={()=>desktop?setPanel("fans"):go("my-fans")}><strong>36</strong><span>粉丝</span></button><button onClick={()=>desktop?setPanel('circles'):go('my-circles')}><strong>{sampleCircles.filter(c=>sessionStorage.getItem('cp-personal-relations-seeded')!=='1'?['image','visual'].includes(c.id):sessionStorage.getItem('cp-circle-joined:'+c.id)==='1').length}</strong><span>圈子</span></button></div>
+    <MembershipIdentity go={go} editable/>
+    <button className="member-profile-link" onClick={()=>go('author?account='+encodeURIComponent(currentAccountId()))}>查看我的公开主页 <span aria-hidden="true">↗</span></button>
     <nav className="cp-mine-service-grid" aria-label="活动与服务">{[['积分中心','points','star-line'],['活动中心','activities','gift-line'],['每日签到','checkin','time-line'],['AI 商城','shop','shopping-bag-3-line'],['邀请有礼','invite','user-add-line']].map(([label,target,file])=><button key={target} className={desktop&&target==='points'?'cp-mine-points-shortcut':undefined} onClick={()=>go(target)}><img src={`/home-prototype/icons/${desktop&&target==='points'?'coin-line':file}.svg`} alt=""/>{desktop&&target==='points'?<span>积分 <strong>{pointBalance().toLocaleString('zh-CN')}</strong><small aria-hidden="true">›</small></span>:<span>{label}</span>}</button>)}</nav>
     <section className="cp-mine-dashboard" aria-label="内容管理">
       <div className="cp-mine-panel-tabs" role="tablist" aria-label="管理类型">{[['content','我的内容'],['submissions','我的投稿'],['drafts','草稿箱'],['records','生成记录'],['favorites','收藏'],...(desktop?[['following','我的关注'],['fans','我的粉丝'],['circles','我的圈子']]:[])].map(([id,label])=><button key={id} role="tab" id={`mine-tab-${id}`} aria-selected={panel===id} aria-controls="mine-panel" onClick={()=>setPanel(id)}><img className="cp-mine-pc-only" src={"/home-prototype/icons/"+({content:"image-line",submissions:"send-plane-line",drafts:"file-text-line",records:"time-line",favorites:"star-line",following:"user-add-line",fans:"user-line",circles:"group-line"} as Record<string,string>)[id]+".svg?v=mine-nav-2"} alt=""/>{label}</button>)}</div>
@@ -973,7 +979,7 @@ function ProfileEdit({ state, go }: Props) {
     reader.onerror=()=>setAvatarError('图片读取失败，请重新选择');reader.readAsDataURL(file);
   };
   return <><Head title="编辑资料"/><Gate state={state} go={go}>
-    <div className="cp-profile-editor"><form id="cp-profile-form" className="cp-profile-fields" onSubmit={e=>{e.preventDefault();if(saving)return;if(!name.trim()){setError('请填写昵称');return;}if(countCharacters(name.trim())>20){setError('昵称最多20字');return;}if(countCharacters(bio)>80){setError('个人简介最多80字');return;}setSaving(true);try{sessionStorage.setItem('cp-profile-name',name.trim());sessionStorage.setItem('cp-profile-bio',bio.trim());sessionStorage.setItem('cp-profile-gender',gender);sessionStorage.setItem('cp-profile-avatar',avatar);setNotice('资料已保存');setError('');}catch{setError('保存失败，请重试');}finally{setSaving(false);}}}>
+    <div className="cp-profile-editor"><form id="cp-profile-form" className="cp-profile-fields" onSubmit={e=>{e.preventDefault();if(saving)return;if(!name.trim()){setError('请填写昵称');return;}if(countCharacters(name.trim())>20){setError('昵称最多20字');return;}if(countCharacters(bio)>80){setError('个人简介最多80字');return;}setSaving(true);try{sessionStorage.setItem('cp-profile-name',name.trim());sessionStorage.setItem('cp-profile-bio',bio.trim());sessionStorage.setItem('cp-profile-gender',gender);sessionStorage.setItem('cp-profile-avatar',avatar);if(name.trim()&&bio.trim()&&gender&&avatar)finishNewcomerAction('newbie_profile');setNotice('资料已保存');setError('');}catch{setError('保存失败，请重试');}finally{setSaving(false);}}}>
       <div className="cp-profile-avatar-field"><label className="cp-profile-avatar-picker" aria-label="更换头像">{avatar?<img src={avatar} alt="当前头像"/>:<span>{name.trim().slice(0,1)||'我'}</span>}<input type="file" accept="image/jpeg,image/png" aria-label="选择新头像" onChange={e=>{void uploadAvatar(e.target.files?.[0]);e.target.value='';}}/></label><strong>更换头像</strong><small>支持 JPG、PNG，不超过 5MB</small>{avatarError&&<small role="alert" className="cp-field-error">{avatarError}</small>}</div>
       <label className="cp-profile-field">昵称<input className="cp-input" value={name} placeholder="请输入昵称" aria-invalid={Boolean(error)} onChange={e=>{setName(e.target.value);setError('');setNotice('');}}/><small>{countCharacters(name)}/20</small></label>
       <fieldset className="cp-profile-gender"><legend>性别</legend>{['男','女'].map(value=><label key={value} className={gender===value?'selected':''}><input type="radio" name="profile-gender" value={value} checked={gender===value} onChange={()=>{setGender(value);setNotice('');}}/>{value}</label>)}</fieldset>
@@ -1023,19 +1029,20 @@ function appendEligibility(row:SubmissionSnapshot & {id:string}, config:EventCon
   if(rule.required_scene&&!row.scene||rule.scene_codes.length&&!rule.scene_codes.includes(row.scene||''))return '创作场景不符合活动要求';
   const topics=row.topics||[],body=row.body||'';
   if(rule.required_topic&&!topics.length&&!body.includes('#')||rule.topic_codes.length&&!rule.topic_codes.some(topic=>topics.includes(topic)||body.includes('#'+topic)))return '缺少活动指定话题';
-  if(config.code==='ai_image_challenge'&&(!(topics.includes('生图挑战')||body.includes('#生图挑战'))||(body.match(/[\u3400-\u9fff]/g)||[]).length<30))return '生图挑战需指定话题与至少30个汉字正文';
-  if(rule.biz_type==='prompt'&&(!row.creationPrompt||!row.caseNote||((body.match(/[\u3400-\u9fff]/g)||[]).length<30&&(body.match(/[A-Za-z]+/g)||[]).length<20)))return 'Prompt 共创需提示词、案例与足量正文';
-  const matchingTask=config.tasks.some(task=>{
+  const matchingTask=findAppendTask(row,config,now,contentType,images,body);
+  return matchingTask?'':'作品不符合当前可参与任务的条件';
+}
+function findAppendTask(row:SubmissionSnapshot,config:EventConfig,now=Date.now(),contentType=row.workType==='video'?3:row.workType==='text'?4:2,images=(row.media||[]).filter(item=>item.type.startsWith('image/')).length,body=row.body||''){
+  return config.tasks.find(task=>{
     if(task.event_type!=='work.publish'||task.event_filter.biz_type==='post')return false;
     if(task.event_filter.content_types?.length&&!task.event_filter.content_types.includes(contentType))return false;
     if(images<(task.event_filter.min_image_count||0)||countCharacters(row.title||'')<(task.validation_rule.title_min_len||0))return false;
     const joinedAt=Number(sessionStorage.getItem('cp-joined-at-'+config.code)),day=task.unlock_day||task.day_index;
-    if(day&&(!joinedAt||Math.floor((now-joinedAt)/86400000)+1<day))return false;
-    if(config.code!=='prompt_co_creation'&&(body.match(/[\u3400-\u9fff]/g)||[]).length<(task.validation_rule.content_min_cn_chars||0))return false;
+    if(day&&(!joinedAt||growthDay(joinedAt,now)!==day))return false;
+    if((body.match(/[\u3400-\u9fff]/g)||[]).length<(task.validation_rule.content_min_cn_chars||0))return false;
     const values:Record<string,string|undefined>={title:row.title,content:row.body,case:row.caseNote,scene:row.scene,model:row.model,prompt:row.creationPrompt,category:row.category};
     return (task.validation_rule.required_fields||[]).every(field=>Boolean(values[field]?.trim()));
   });
-  return matchingTask?'':'作品不符合当前可参与任务的条件';
 }
 function MyContent({ state, go }: Props & {embedded?:boolean}) {
   const linkedSubmissions=useCSubmissions();
@@ -1076,12 +1083,12 @@ function MyContent({ state, go }: Props & {embedded?:boolean}) {
         sessionStorage.setItem('cp-personal-deleted-targets',JSON.stringify([...new Set([...deleted,target])]));
         update(row.id,{status:'deleted'});setHidden([...hidden,row.id]);
         if(submitted&&(submitted.contentId||'current')===row.id)sessionStorage.removeItem('cp-submission');
-        saveActivitySubmissions(readActivitySubmissions().map(item=>item.id.startsWith('existing-content:'+encodeURIComponent(row.id)+':')||row.activityCode&&item.activityCode===row.activityCode&&item.title===row.title?{...item,contentStatus:'deleted'}:item));
+        updateActivitySubmissionContent(row.id,'deleted');
         setNotice('内容已删除，参与及奖励记录保留');
       }else{
         const status=changeCSubmissionState(row.id,action.kind)|| (action.kind==='remove'?'removed':overrides[row.id]?.modified?'review':'public');
         update(row.id,{status,removalSource:'author',modified:overrides[row.id]?.modified});
-        saveActivitySubmissions(readActivitySubmissions().map(item=>item.id.startsWith('existing-content:'+encodeURIComponent(row.id)+':')?{...item,contentStatus:status}:item));
+        updateActivitySubmissionContent(row.id,status);
         setNotice(status==='removed'?'已下架，原投稿记录保留':status==='review'?'已提交重新审核':'已恢复公开，首次发布时间保持');
       }
       setAction(null);
@@ -1090,19 +1097,19 @@ function MyContent({ state, go }: Props & {embedded?:boolean}) {
   return <Gate state={state} go={go}><section className="cp-personal-manager">
     <div className="cp-personal-tabs">{['全部','作品','帖子'].map(x=><button key={x} className={filter===x?'active':''} onClick={()=>setFilter(x)}>{x}</button>)}</div>
     <TransientFeedback message={notice} onClear={()=>setNotice('')}/>
-    <div className="cp-personal-records">{visible.map(row=>{const status=row.status||'review',authorRemoved=overrides[row.id]?.removalSource==='author';const label=status==='public'?'已公开':status==='rejected'?'未通过':status==='removed'?'已下架':'审核中';
-      return <article className="cp-personal-record" key={row.id}>{(status!=='removed'||authorRemoved)&&<ManagementOpen label={'查看'+(row.title||'内容详情')} onOpen={()=>openManagedContent(row,go)}/>}<ManagementCover src={status==='removed'&&!authorRemoved?undefined:row.media?.[0]?.url||(row.id==='published'?img('restore'):undefined)} label={row.kind==='post'?'帖子':'作品'}/><div><strong>{row.title||row.body?.slice(0,24)||'未命名内容'}</strong><small>{row.kind==='post'?'帖子':'作品'} · {row.submittedAt?new Date(row.submittedAt).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai'}):'提交时间待确认'}</small><ManagementStatus label={status==='withdrawn'?'已撤回':label}/></div><div className="cp-personal-record-actions">
-        {(status!=='removed'||authorRemoved)&&<ManagementEdit onEdit={()=>edit(row)}/>}
+    <div className="cp-personal-records">{visible.map(row=>{const status=row.status||'review',authorRemoved=(row.removalSource||overrides[row.id]?.removalSource)==='author';const label=status==='public'?'已公开':status==='rejected'?'未通过':status==='removed'?'已下架':status==='banned'?'已封禁':'审核中';
+      return <article className="cp-personal-record" key={row.id}>{(status!=='banned'&&(status!=='removed'||authorRemoved))&&<ManagementOpen label={'查看'+(row.title||'内容详情')} onOpen={()=>openManagedContent(row,go)}/>}<ManagementCover src={status==='banned'||status==='removed'&&!authorRemoved?undefined:row.media?.[0]?.url||(row.id==='published'?img('restore'):undefined)} label={row.kind==='post'?'帖子':'作品'}/><div><strong>{row.title||row.body?.slice(0,24)||'未命名内容'}</strong><small>{row.kind==='post'?'帖子':'作品'} · {row.submittedAt?new Date(row.submittedAt).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai'}):'提交时间待确认'}</small><ManagementStatus label={status==='withdrawn'?'已撤回':label}/></div><div className="cp-personal-record-actions">
+        {(status!=='banned'&&(status!=='removed'||authorRemoved))&&<ManagementEdit onEdit={()=>edit(row)}/>}
         <details className="cp-content-menu"><summary aria-label={'管理'+row.title}>•••</summary><div>
           {row.kind==='work'&&status==='public'&&<button onClick={()=>{setAppending(row.id);setSelectedActivity('');setAppendError('');}}>追加投稿</button>}
           {status==='public'&&<button onClick={()=>setAction({id:row.id,kind:'remove'})}>主动下架</button>}
           {status==='removed'&&authorRemoved&&<button onClick={()=>setAction({id:row.id,kind:'restore'})}>重新发布</button>}
           <button onClick={()=>setAction({id:row.id,kind:'delete'})}>删除内容</button>
-        </div></details></div>{(status==='rejected'||status==='removed'&&!authorRemoved)&&row.reason&&<p className="cp-management-reason">{row.reason}</p>}</article>;
+        </div></details></div>{(status==='rejected'||status==='banned'||status==='removed'&&!authorRemoved)&&(row.reason||status==='banned')&&<p className="cp-management-reason">{row.reason||'历史未记录'}</p>}</article>;
     })}</div>
     {!visible.length&&<Empty title="暂无内容" detail="发布作品或帖子后可在这里查看。" action="去发布" creationGo={go}/>}
     {action&&<ConfirmDelete id="content-delete-title" title={action.kind==='delete'?'删除这条内容？':action.kind==='remove'?'下架这条内容？':'重新发布这条内容？'} detail={action.kind==='delete'?'删除后无法恢复，原详情、评论与互动不再公开；生成资产和必要参与、奖励记录保留。':action.kind==='remove'?'下架后其他人无法访问，原投稿记录保留；要求公开的奖励发放前重新校验。':'保留原内容身份和首次发布时间。修改过的内容重新审核；恢复不重复投稿、发奖或补发已结束活动奖励。'} confirmLabel={action.kind==='delete'?'确认删除':action.kind==='remove'?'确认下架':'确认重新发布'} onCancel={()=>setAction(null)} onConfirm={confirmAction}/>}
-    {activeRow&&<AppendActivityDialog title={activeRow.title||'作品'} onClose={()=>setAppending(null)}><p>选择活动后再次核对资格。同一作品可参加多个活动，每个活动同一期仅投稿一次。</p><label>选择活动<select className="cp-input" value={selectedActivity} onChange={e=>{setSelectedActivity(e.target.value);setAppendError('');}}><option value="">请选择活动</option>{activities.map(config=><option key={config.code} value={config.code}>{config.name}</option>)}</select></label>{blocked&&<output>{blocked}</output>}{selected&&<button onClick={()=>go('activity?item='+selected.code)}>查看活动要求与参与入口</button>}{appendError&&<p role="alert">{appendError}</p>}<div className="cp-delete-actions"><button onClick={()=>setAppending(null)}>取消</button><button disabled={Boolean(blocked)} onClick={()=>{if(!selected)return;const reason=appendEligibility(activeRow,selected);if(reason){setAppendError(reason);return;}try{saveActivitySubmissions([{id:relationId(activeRow.id,selected),title:activeRow.title||'作品',kind:'work',activityCode:selected.code,activityName:selected.name,contentStatus:'public',eligibility:'pending',reward:'pending',submittedAt:Date.now()},...readActivitySubmissions()]);setAppending(null);setNotice('投稿已提交，资格与奖励待核对');}catch{setAppendError('投稿结果待核对，请查看原投稿记录');}}}>确认投稿</button></div></AppendActivityDialog>}
+    {activeRow&&<AppendActivityDialog title={activeRow.title||'作品'} onClose={()=>setAppending(null)}><p>选择活动后再次核对资格。同一作品可参加多个活动，每个活动同一期仅投稿一次。</p><label>选择活动<select className="cp-input" value={selectedActivity} onChange={e=>{setSelectedActivity(e.target.value);setAppendError('');}}><option value="">请选择活动</option>{activities.map(config=><option key={config.code} value={config.code}>{config.name}</option>)}</select></label>{blocked&&<output>{blocked}</output>}{selected&&<button onClick={()=>go('activity?item='+selected.code)}>查看活动要求与参与入口</button>}{appendError&&<p role="alert">{appendError}</p>}<div className="cp-delete-actions"><button onClick={()=>setAppending(null)}>取消</button><button disabled={Boolean(blocked)} onClick={()=>{if(!selected)return;const reason=appendEligibility(activeRow,selected);if(reason){setAppendError(reason);return;}try{const task=findAppendTask(activeRow,selected);recordDemoActivitySubmission({id:relationId(activeRow.id,selected),contentId:activeRow.id,accountId:currentAccountId(),period:contentPeriod(selected),taskCode:task?.task_code,title:activeRow.title||'作品',kind:'work',activityCode:selected.code,activityName:selected.name,contentStatus:'public',eligibility:'pending',reward:'pending',submittedAt:Date.now()},task?{points:membership.reward(task.reward_points,'task'),scope:task.quota_rule.scope,limit:task.quota_rule.limit,cap:selected.extra_config.publish_config.biz_type==='prompt'?selected.max_points:undefined,expireDays:task.expire_days,dispatch:task.reward_dispatch_mode}:undefined);setAppending(null);setNotice('投稿已提交，资格与奖励待核对');}catch{setAppendError('投稿结果待核对，请查看原投稿记录');}}}>确认投稿</button></div></AppendActivityDialog>}
   </section></Gate>;
 }
 function AppendActivityDialog({title,onClose,children}:{title:string;onClose:()=>void;children:React.ReactNode}){
@@ -1268,13 +1275,19 @@ function Activity({ state: requestedState, go }: Props) {
 }
 
 function Submissions({ state, go, embedded=false }: Props & {embedded?:boolean}) {
-  let records: Array<{id?:string; title: string; body?:string; kind: string; activityCode: string|null; activityName: string|null; contentStatus: string; eligibility: string; reward: string;reviewReason?:string}> = readActivitySubmissions();
+  const linked=useCSubmissions();
+  const [,refresh]=useState(0);
+  useEffect(()=>subscribePointsChange(()=>refresh(value=>value+1)),[]);
+  const accountId=currentAccountId();
+  const selectedSubmission=typeof window==='undefined'?null:new URLSearchParams(location.search).get('submission');
+  const grants=readManualActivityGrants().filter(row=>row.user===accountId&&row.rewardType==='submission');
+  let records: (Omit<ActivitySubmission,'submittedAt'> & {submittedAt?:number})[] = readActivitySubmissions().filter(row=>!row.accountId||row.accountId===accountId);
   if (!records.length) {
     try { const previous = JSON.parse(sessionStorage.getItem('cp-activity-submission') || 'null'); if (previous) records = [previous]; } catch {}
   }
   records = [...records,
     {id:'sample-review',title:'夏日海岸',kind:'work',activityCode:'ai_image_challenge',activityName:'AI 生图挑战',contentStatus:'review',eligibility:'pending',reward:'pending'},
-    ...(!records.some(record=>record.id?.startsWith('existing-content:published:ai_image_challenge:'))?[{id:'sample-reward',title:'旧照修复练习',kind:'work',activityCode:'ai_image_challenge',activityName:'AI 生图挑战',contentStatus:'approved',eligibility:'passed',reward:'ready'}]:[]),
+    ...(accountId===defaultActivitySubmission.accountId&&!records.some(record=>record.id===defaultActivitySubmission.id||record.id?.startsWith('existing-content:published:ai_image_challenge:'))?[defaultActivitySubmission]:[]),
     {id:'sample-ineligible',title:'产品图练习笔记',kind:'post',activityCode:'meizhourenwu',activityName:'每周创作任务',contentStatus:'public',eligibility:'failed',reward:'pending',reviewReason:'投稿未满足本期活动条件。'},
     {id:'sample-awarded',title:'清晨的海边',kind:'work',activityCode:'ai_image_challenge',activityName:'AI 生图挑战',contentStatus:'approved',eligibility:'passed',reward:'issued'},
   ];
@@ -1292,11 +1305,16 @@ function Submissions({ state, go, embedded=false }: Props & {embedded?:boolean})
         ) : (
           <>
             {records.map((record,index)=>{
-              const ownedId=record.id?.startsWith('existing-content:')?decodeURIComponent(record.id.split(':')[1]):record.id==='sample-reward'?'published':record.id;
+              const isDefaultSubmission=record.id===defaultActivitySubmission.id;
+              const ownedId=isDefaultSubmission?'published':record.contentId||(record.id?.startsWith('existing-content:')?decodeURIComponent(record.id.split(':')[1]):record.id);
               let override:ContentOverride|undefined;try{override=JSON.parse(sessionStorage.getItem('cp-personal-content-state')||'{}')[ownedId||''];}catch{}
-              const status=override?.status||record.contentStatus,deleted=status==='deleted',limited=status==='removed'&&override?.removalSource!=='author';
-              const open=()=>{let current:SubmissionSnapshot|null=null;try{current=JSON.parse(sessionStorage.getItem('cp-submission')||'null');}catch{};openManagedContent({...record,...((current?.contentId===ownedId)?current:{}),id:ownedId,activityCode:record.activityCode||undefined,activityName:record.activityName||undefined,status:status==='approved'?'public':status},go);};
-              return <article className="cp-personal-record cp-submission" key={record.id||index}>{!deleted&&!limited&&<ManagementOpen label={'查看'+record.title} onOpen={open}/>}<ManagementCover src={!deleted&&!limited&&record.id==='sample-reward'?img('restore'):undefined} label={record.kind==='post'?'帖子':'作品'}/><div className="cp-management-info"><strong>{record.title||'未命名内容'}</strong><small>{record.kind==='post'?'帖子':'作品'} · {record.activityName||'活动'}</small><ManagementStatus label={deleted?'原内容已删除':status==='removed'?'原内容已下架':['public','approved'].includes(status)?'已公开':status==='rejected'?'未通过':status==='withdrawn'?'已撤回':'审核中'}/></div><div className="cp-personal-record-actions">{record.activityCode&&<button onClick={()=>go('activity?item='+record.activityCode)}>查看活动</button>}</div>{record.reviewReason&&<p className="cp-management-reason">{record.reviewReason}</p>}</article>;
+              const status=record.contentId&&!isDefaultSubmission?record.contentStatus:override?.status||record.contentStatus,deleted=status==='deleted',limited=status==='banned'||status==='removed'&&override?.removalSource!=='author';
+              const grant=grants.find(award=>award.submission===record.id);
+              const reward=grant?grant.revokedAt?'revoked':'issued':record.reward;
+              const awardPoints=grant?Number(grant.points):record.awardPoints;
+              const revokedPoints=grant?Number(grant.revokedPoints||0):record.revokedPoints;
+              const open=()=>{let current:SubmissionSnapshot|null=null;try{current=JSON.parse(sessionStorage.getItem('cp-submission')||'null');}catch{};openManagedContent({...record,...((current?.contentId===ownedId)?current:{}),...linked.find(item=>item.contentId===ownedId),id:ownedId,activityCode:record.activityCode||undefined,activityName:record.activityName||undefined,status:status==='approved'?'public':status},go);};
+              return <article className="cp-personal-record cp-submission" key={record.id||index} aria-current={selectedSubmission===record.id?'true':undefined}>{!deleted&&!limited&&<ManagementOpen label={'查看'+record.title} onOpen={open}/>}<ManagementCover src={!deleted&&!limited&&isDefaultSubmission?img('restore'):undefined} label={record.kind==='post'?'帖子':'作品'}/><div className="cp-management-info"><strong>{record.title||'未命名内容'}</strong><small>{record.kind==='post'?'帖子':'作品'} · {record.activityName||'活动'}</small><ManagementStatus label={deleted?'原内容已删除':status==='removed'?'原内容已下架':status==='banned'?'原内容已封禁':['public','approved'].includes(status)?'已公开':status==='rejected'?'未通过':status==='withdrawn'?'已撤回':'审核中'}/></div><div className="cp-personal-record-actions">{record.activityCode&&<button onClick={()=>go('activity?item='+record.activityCode)}>查看活动</button>}</div><p className="cp-management-reason">投稿资格 {record.eligibility==='passed'?'已通过':record.eligibility==='failed'?'未通过':'待核对'} · 奖励 {reward==='issued'?'已到账'+(awardPoints?' '+awardPoints+' 积分':''):reward==='revoked'?(revokedPoints===0?'已结清，未扣分':'已追回'+(revokedPoints===undefined?'':' '+revokedPoints+' 分')):reward==='none'?'无奖励':'待发放'}</p>{record.reviewReason&&<p className="cp-management-reason">{record.reviewReason}</p>}</article>;
             })}
 
           </>
@@ -1308,19 +1326,23 @@ function Submissions({ state, go, embedded=false }: Props & {embedded?:boolean})
 
 function Points({state,go}:Props){
   if(state==='records'||state==='expiry')return <PointsLedger page="points" state={state} go={go}/>;
+  const [,refresh]=useState(0);
+  useEffect(()=>subscribePointsChange(()=>refresh(n=>n+1)),[]);
   const sample=personalPointsSample();
   const {todayEarned,weekEarned}=sample;
   const pending=sample.occupied;
   const nextExpiry=sample.expiries[0];
+  const signed=checkinRecords().find(record=>record.date===communityDate());
+  const breakdown=<p className="cp-muted">限时 {sample.limited.toLocaleString('zh-CN')} 分 · 永久 {sample.permanent.toLocaleString('zh-CN')} 分</p>;
   const expirySummary=<button className="cp-points-expiry" onClick={()=>go('points?state=expiry')}><span>{nextExpiry?<><strong>{nextExpiry.points} 积分</strong>将于 {nextExpiry.expiresAt} 到期</>:'暂无即将到期的积分'}</span><b>到期明细 ›</b></button>;
   if(new URLSearchParams(window.location.search).get('device')==='pc')return <Gate state={state} go={go}><section className="pc-benefits pc-points">
-    <div className="pc-points-overview"><section><small>可用积分</small><strong className="pc-points-total">{pointBalance().toLocaleString('zh-CN')}</strong><dl><div><dt>今日获得</dt><dd>+{todayEarned}</dd></div><div><dt>近 7 日获得</dt><dd>+{weekEarned}</dd></div><div><dt>待到账</dt><dd>{sample.pendingReward===null?'待确认':sample.pendingReward}</dd></div></dl></section><section className="pc-points-shop"><img src="/home-prototype/icons/gift-line.svg" alt=""/><h2>AI 商城</h2><h3>用积分兑换创作权益</h3><p>发现可兑换的 AI 体验权益</p><Button onClick={()=>go('shop')}>去兑换</Button></section></div>
+    <div className="pc-points-overview"><section><small>可用积分</small><strong className="pc-points-total">{sample.balance.toLocaleString('zh-CN')}</strong>{breakdown}<dl><div><dt>今日获得</dt><dd>+{todayEarned}</dd></div><div><dt>近 7 日获得</dt><dd>+{weekEarned}</dd></div><div><dt>待到账</dt><dd>{sample.pendingReward===null?'待确认':sample.pendingReward}</dd></div></dl></section><section className="pc-points-shop"><img src="/home-prototype/icons/gift-line.svg" alt=""/><h2>AI 商城</h2><h3>用积分兑换创作权益</h3><p>发现可兑换的 AI 体验权益</p><Button onClick={()=>go('shop')}>去兑换</Button></section></div>
     {expirySummary}
     {pending!==0&&<p className="cp-muted">生成任务占用 {pending===null?'数量待确认':pending} 积分 <button onClick={()=>go('mine?panel=records')}>查看生成记录</button></p>}
-    <div className="pc-points-columns"><section className="pc-benefit-section"><header><h2>赚积分</h2><button onClick={()=>go('activities')}>全部任务 ›</button></header>{[['每日签到',todayEarned?'今日已获得 '+todayEarned+' 积分':'查看本周签到与奖励','checkin','calendar-check',todayEarned?'已签到':'去签到'],['国庆七天乐','查看今日任务与参与进度','activity?item=guoqing_qitianle_20261001','gift','去参与'],['邀请有礼','邀请好友一起创作','invite','user-add','去邀请']].map(([title,desc,target,icon,label])=><article className="pc-earn-row" key={title}><img src={'/home-prototype/icons/'+icon+'-line.svg'} alt=""/><div><h3>{title}</h3><p>{desc}</p></div><button className={'cp-button'+(label==='已签到'?' secondary':'')} onClick={()=>go(target)}>{label}</button></article>)}</section>
+    <button className="member-text-link" onClick={()=>go(membershipDestination("points","points"))}>查看我的会员权益与永久积分 ›</button><div className="pc-points-columns"><section className="pc-benefit-section"><header><h2>赚积分</h2><button onClick={()=>go('activities')}>全部任务 ›</button></header>{[['每日签到',signed?'今日已获得 '+signed.points+' 积分':'查看本周签到与奖励','checkin','calendar-check',signed?'已签到':'去签到'],['国庆七天乐','查看今日任务与参与进度','activity?item=guoqing_qitianle_20261001','gift','去参与'],['邀请有礼','邀请好友一起创作','invite','user-add','去邀请']].map(([title,desc,target,icon,label])=><article className="pc-earn-row" key={title}><img src={'/home-prototype/icons/'+icon+'-line.svg'} alt=""/><div><h3>{title}</h3><p>{desc}</p></div><button className={'cp-button'+(label==='已签到'?' secondary':'')} onClick={()=>go(target)}>{label}</button></article>)}</section>
     <section className="pc-benefit-section"><header><h2>最近积分记录</h2><button onClick={()=>go('points?state=records')}>查看全部 ›</button></header><table><thead><tr><th>时间</th><th>动作</th><th>变化</th></tr></thead><tbody>{sample.rows.slice(0,4).map(r=><tr key={r.id}><td>{r.date==='legacy'?'时间待确认':r.date}</td><td>{r.title}<small className="cp-points-row-status">{r.status}</small></td><td className={r.points!==null&&r.points>0?'is-income':'is-expense'}>{pointChange(r.points)}</td></tr>)}</tbody></table></section></div></section></Gate>;
   return <Gate state={state} go={go}><section className="cp-points-center">
-    <section className="cp-points-balance" aria-label="积分概览"><button type="button" className="cp-desktop-only cp-points-detail-link" onClick={()=>go('points?state=records')}>积分明细 ›</button><span>可用积分</span><strong>{pointBalance().toLocaleString('zh-CN')}</strong><dl><div><dt>今日获得</dt><dd>+{todayEarned}</dd></div><div><dt>近 7 日</dt><dd>+{weekEarned}</dd></div><div><dt>待到账</dt><dd>{sample.pendingReward===null?'待确认':sample.pendingReward}</dd></div></dl>{expirySummary}</section>
+    <section className="cp-points-balance" aria-label="积分概览"><button type="button" className="cp-desktop-only cp-points-detail-link" onClick={()=>go('points?state=records')}>积分明细 ›</button><span>可用积分</span><strong>{sample.balance.toLocaleString('zh-CN')}</strong>{breakdown}<dl><div><dt>今日获得</dt><dd>+{todayEarned}</dd></div><div><dt>近 7 日</dt><dd>+{weekEarned}</dd></div><div><dt>待到账</dt><dd>{sample.pendingReward===null?'待确认':sample.pendingReward}</dd></div></dl>{expirySummary}</section>
     {pending!==0&&<p className="cp-points-pending">生成任务占用 {pending===null?'数量待确认':pending} 积分，可在生成记录查看处理结果。<button onClick={()=>go('records')}>查看记录 ›</button></p>}
     <button className="cp-points-shop" onClick={()=>go('shop')}><span><small>AI 商城</small><strong>用积分，换创作力</strong><em>发现可兑换的 AI 体验权益</em></span><b>去兑换 ›</b></button>
     <section className="cp-points-earn"><header><h3>继续赚积分</h3><button onClick={()=>go('activities')}>全部任务 ›</button></header>
@@ -1330,37 +1352,57 @@ function Points({state,go}:Props){
   </section></Gate>;
 }
 function PointsLedger({ state, go }: Props) {
+  const [,refresh]=useState(0);
+  useEffect(()=>subscribePointsChange(()=>refresh(n=>n+1)),[]);
   const sample=personalPointsSample();
-  if(state==='expiry')return <Gate state={state} go={go}><section className="cp-points-ledger"><header className="cp-points-ledger-heading"><h2>积分到期明细</h2><button onClick={()=>go('points')}>返回积分中心</button></header>{sample.expiries.length?sample.expiries.map(row=><article key={row.id}><div><strong>{row.title}</strong><small>{row.expiresAt} 到期</small></div><b>{row.points} 积分</b></article>):<Empty title="暂无待到期积分"/>}<p className="cp-muted">每笔奖励按对应有效期到期，消费优先使用最早到期的积分。</p></section></Gate>;
-  return <Gate state={state} go={go}><section className="cp-points-ledger"><header className="cp-points-ledger-heading"><h2>积分明细</h2><button onClick={()=>go('points?state=expiry')}>查看到期明细 ›</button></header>{state==='empty'?<Empty title="暂无积分记录"/>:sample.rows.map(row=><button className="cp-points-ledger-row" key={row.id} onClick={()=>go(row.target)}><span><strong>{row.title}</strong><small>{row.date==='legacy'?'时间待确认':row.date} · {row.status}</small></span><b className={row.points!==null&&row.points>0?'is-income':'is-expense'}>{pointChange(row.points)}</b></button>)}</section></Gate>;
+  const selectedReward=typeof window==='undefined'?null:new URLSearchParams(location.search).get('reward');
+  const selectedRewardRow=useRef<HTMLButtonElement>(null);
+  useEffect(()=>{if(selectedReward)selectedRewardRow.current?.focus();},[selectedReward]);
+  if(state==='expiry')return <Gate state={state} go={go}><section className="cp-points-ledger"><header className="cp-points-ledger-heading"><h2>积分到期明细</h2><button onClick={()=>go('points')}>返回积分中心</button></header>{sample.expiries.length?sample.expiries.map(row=><article key={row.id}><div><strong>{row.title}</strong><small>{row.expiresAt} 到期</small></div><b>{row.points} 积分</b></article>):<Empty title="暂无待到期积分"/>}<p className="cp-muted">先使用最早到期的限时积分，限时积分不足时再使用永久积分。</p></section></Gate>;
+  return <Gate state={state} go={go}><section className="cp-points-ledger"><header className="cp-points-ledger-heading"><h2>积分明细</h2><button onClick={()=>go('points?state=expiry')}>查看到期明细 ›</button></header>{state==='empty'?<Empty title="暂无积分记录"/>:sample.rows.map(row=><button className="cp-points-ledger-row" key={row.id} ref={selectedReward===row.id?selectedRewardRow:undefined} aria-current={selectedReward===row.id?'true':undefined} onClick={()=>go(row.target)}><span><strong>{row.title}</strong><small>{row.date==='legacy'?'时间待确认':row.date} · {row.status}</small>{row.source&&<small>{row.source}</small>}</span><b className={row.points!==null&&row.points>0?'is-income':'is-expense'}>{pointChange(row.points)}</b></button>)}</section></Gate>;
 }
-function Checkin({ state, go }: Props) {
-  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
-  const weekday=(new Date(today+'T12:00:00+08:00').getUTCDay()+6)%7;
-  const [done,setDone]=useState(state==='done'||checkinRecords().some(record=>record.date===today));
-  const [notice,setNotice]=useState('');
-  const submitting=useRef(false),dialog=useRef<HTMLDialogElement>(null);
+function Checkin({state,go}:Props){
+  const [,refresh]=useState(0),[notice,setNotice]=useState('');
+  const lock=useRef(false),dialog=useRef<HTMLDialogElement>(null);
+  const calendar=signCalendar(currentAccountId(),Date.now(),checkinRecords());
+  const signed=calendar.current.entry,done=Boolean(signed)||state==='done';
+  const reward=membership.reward(calendar.current.planned+calendar.bonus,'sign');
+  const next=calendar.plan.streaks.find(row=>row.streak_days>calendar.streak);
   const close=()=>go(sessionStorage.getItem('cp-checkin-background')||'mine');
-  useEffect(()=>{const node=dialog.current;node?.showModal();return()=>node?.close();},[]);
-  const week=Array.from({length:7},(_,i)=>{const date=new Date(today+'T12:00:00+08:00');date.setUTCDate(date.getUTCDate()-weekday+i);const key=date.toISOString().slice(0,10);return {key,day:date.getUTCDate(),checked:checkinRecords().some(r=>r.date===key)||(i===weekday&&done),points:i<5?20:50};});
-  let streak=0;for(let i=done?weekday:weekday-1;i>=0&&week[i].checked;i--)streak++;
-  const next=[3,5,7].find(n=>n>streak),bonus=({3:20,5:30,7:50} as Record<number,number>)[streak+1]||0;
-  const reward=week[weekday].points+bonus;
-  return <dialog ref={dialog} className="cp-checkin-dialog" aria-labelledby="cp-checkin-title" onCancel={e=>{e.preventDefault();close();}} onClick={e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();}}}>
+  useEffect(()=>{
+    const node=dialog.current;node?.showModal();
+    const change=()=>refresh(value=>value+1);
+    for(const event of ['storage','white-checkins','community-membership-updated'])window.addEventListener(event,change);
+    return ()=>{
+      node?.close();
+      for(const event of ['storage','white-checkins','community-membership-updated'])window.removeEventListener(event,change);
+    };
+  },[]);
+  const sign=()=>{
+    if(done||lock.current||state==='unavailable')return;
+    lock.current=true;
+    try{
+      const record=completeSignIn(amount=>membership.reward(amount,'sign'));
+      setNotice('签到成功，到账 '+record.points+' 积分');
+    }catch{
+      setNotice('签到结果未保存，请重试。');
+    }finally{lock.current=false;}
+  };
+  return <dialog ref={dialog} className="cp-checkin-dialog" aria-labelledby="cp-checkin-title" onCancel={event=>{event.preventDefault();close();}} onClick={event=>{if(event.target===event.currentTarget){const r=event.currentTarget.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)close();}}}>
     <header className="cp-checkin-header"><h2 id="cp-checkin-title">每日签到</h2><button type="button" aria-label="关闭签到弹层" onClick={close}><img src="/home-prototype/icons/close-line.svg" alt=""/></button></header>
-    <p className="cp-checkin-intro">每天签到获得积分，本周奖励一目了然。</p>
-    <div className="cp-checkin-summary"><div><span>本周签到</span><strong>{week.filter(d=>d.checked).length}<small> / 7</small></strong></div><span>本周最多 <b>+{week.reduce((sum,day)=>sum+day.points,0)+100}</b> 积分</span></div>
-    <div className="cp-checkin-calendar">{week.map((day,i)=><div key={day.key} className={i===weekday?'is-today':day.checked?'is-checked':i<weekday?'is-missed':'is-future'}><small>{['一','二','三','四','五','六','日'][i]}</small><div><b>+{day.points}</b><img src={'/home-prototype/icons/'+(day.checked?'checkbox-circle-line':'star-line')+'.svg'} alt={day.checked?'已签到':'未签到'}/><span>{i===weekday?'今天':day.day}</span></div></div>)}</div>
-    <section className="cp-checkin-streak"><h3>连签奖励</h3><p>{streak? '已连签 '+streak+' 天，':''}{next?'再连 '+(next-streak)+' 天可得 +'+({3:20,5:30,7:50} as Record<number,number>)[next]:'本周连签奖励已完成'}</p><div>{[[3,20],[5,30],[7,50]].map(([days,points])=><div key={days} className={streak>=days?'is-achieved':''}><span>连签 {days} 天{streak>=days&&<small> · 已达成</small>}</span><b>+{points}</b></div>)}</div></section>
+    <p className="cp-checkin-intro">{done?(signed?'今日已到账 '+signed.points+' 积分。下次签到可享会员加成。':'今日已签到。'):'今日签到可得 '+reward+' 积分。'}<button className="member-text-link" onClick={()=>go(membershipDestination('signin','checkin'))}>查看会员加成</button></p>
+    <div className="cp-checkin-summary"><div><span>本周签到</span><strong>{calendar.rows.filter(row=>row.entry).length}<small> / 7</small></strong></div><span>本周基础上限 <b>+{calendar.rows.reduce((total,row)=>total+row.planned,0)+calendar.plan.streaks.reduce((total,row)=>total+row.points,0)}</b> 积分</span></div>
+    <div className="cp-checkin-calendar">{calendar.rows.map((row,i)=><div key={row.date} className={i===calendar.day-1?'is-today':row.entry?'is-checked':i<calendar.day-1?'is-missed':'is-future'}><small>{['一','二','三','四','五','六','日'][i]}</small><div><b>+{row.entry?.points??row.planned}</b><img src={'/home-prototype/icons/'+(row.entry?'checkbox-circle-line':'star-line')+'.svg'} alt={row.entry?'已签到':'未签到'}/><span>{row.date===calendar.today?'今天':Number(row.date.slice(-2))}</span></div></div>)}</div>
+    {calendar.plan.streaks.length>0&&<section className="cp-checkin-streak"><h3>连签奖励</h3><p>{calendar.streak?'已连签 '+calendar.streak+' 天。':''}{next?'连签 '+next.streak_days+' 天另得基础 '+next.points+' 分，和当天基础分一起计算会员加成。':'本周连签奖励已完成。'}</p><div>{calendar.plan.streaks.map(row=><div key={row.streak_days} className={calendar.streak>=row.streak_days?'is-achieved':''}><span>连签 {row.streak_days} 天{calendar.streak>=row.streak_days&&<small> · 已达成</small>}</span><b>+{row.points}</b></div>)}</div></section>}
     {state==='unavailable'&&<Notice tone="warn">签到暂不可用，请稍后再试。</Notice>}
-    <Button disabled={done||state==='unavailable'} onClick={()=>{if(done||submitting.current)return;submitting.current=true;const records=checkinRecords();if(!records.some(record=>record.date===today))sessionStorage.setItem('cp-checkins',JSON.stringify([{date:today,points:reward},...records]));sessionStorage.setItem('cp-checkin','done');sessionStorage.setItem('cp-checkin-date',today);setDone(true);setNotice('签到成功，+'+reward+' 积分');}}>{done?'今日已签到':'签到 +'+reward+' 积分'}</Button>
+    <Button disabled={done||state==='unavailable'} onClick={sign}>{done?'今日已签到':'签到 +'+reward+' 积分'}</Button>
     <TransientFeedback message={notice} onClear={()=>setNotice('')}/>
   </dialog>;
 }
 function InviteRules({dialog,desktop=false,onClose}:{dialog:React.RefObject<HTMLDialogElement|null>;desktop?:boolean;onClose:()=>void}) {
   return <dialog ref={dialog} className={'cp-invite-rules-dialog'+(desktop?' pc-invite-rules':' cp-mobile-invite-rules')} aria-labelledby="invite-rules-title" aria-describedby="invite-rules-intro" onCancel={onClose}><header><div><h2 id="invite-rules-title">邀请规则</h2><p id="invite-rules-intro">{invitationRules.introduction}</p></div><button aria-label="关闭邀请规则" onClick={onClose}><img src="/home-prototype/icons/close-line.svg" alt=""/></button></header><div className="pc-invite-rules-body" role="region" tabIndex={0} aria-label="邀请规则正文">
     <section><h3>分阶段奖励</h3>{desktop?<table><thead><tr><th>好友行为阶段</th><th>邀请人奖励</th><th>奖励发放条件</th></tr></thead><tbody>{invitationRules.stages.map(row=><tr key={row.title}><td>{row.title}</td><td className="pc-rule-reward">+{row.points} 积分</td><td>{row.description}</td></tr>)}</tbody></table>:<ol>{invitationRules.stages.map(row=><li key={row.title}><strong>{row.title}<span>+{row.points} 积分</span></strong><p>{row.description}</p></li>)}</ol>}</section>
-    <section><h3>每日 / 每月限额</h3><div className="pc-rule-limits">{invitationRules.limits.map(row=><article key={row.title}><div><h4>{row.title}</h4><strong>{row.points.toLocaleString('zh-CN')} <small>积分</small></strong></div><p>{row.description}</p></article>)}</div></section>
+    <section><h3>月度限额</h3><div className="pc-rule-limits">{invitationRules.limits.map(row=><article key={row.title}><div><h4>{row.title}</h4><strong>{row.value.toLocaleString('zh-CN')} <small>{row.unit}</small></strong></div><p>{row.description}</p></article>)}</div></section>
     <section><h3>有效与异常处理</h3><dl className="pc-rule-conditions">{invitationRules.conditions.map(row=><div key={row.title}><dt>{row.title}</dt><dd>{row.description}</dd></div>)}</dl></section>
   </div></dialog>;
 }
@@ -1369,40 +1411,40 @@ function InviterBinding(){
   const submitting=useRef(false);
   return <form onSubmit={e=>{e.preventDefault();if(bound||submitting.current)return;submitting.current=true;try{const result=bindDemoInviter(referrer);if(result.ok){setReferrer(readDemoInviter());setBound(true);setError('');setNotice(result.message);}else setError(result.message);}finally{submitting.current=false;}}}><label htmlFor="cp-inviter">我的邀请人</label><div><input id="cp-inviter" className="cp-input" value={referrer} disabled={bound} placeholder="输入邀请码" onChange={e=>{setReferrer(e.target.value);setError('');}}/><button type="submit" className="cp-button" disabled={bound}>{bound?'已绑定':'绑定'}</button></div>{error&&<p className="cp-field-error" role="alert">{error}</p>}<TransientFeedback message={notice} onClear={()=>setNotice('')}/></form>;
 }
-function Invite({ state, go }: Props) {
-  const [notice,setNotice]=useState(''),[rules,setRules]=useState(()=>typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('reviewOverlay')==='invite-rules');
-  useEffect(()=>{if(!notice||notice.startsWith('复制失败'))return;const timer=window.setTimeout(()=>setNotice(''),2500);return()=>window.clearTimeout(timer);},[notice]);
-  const dialog=useRef<HTMLDialogElement>(null);
-  useEffect(()=>{const node=dialog.current;if(rules)node?.showModal();return()=>node?.close();},[rules]);
-  const inviteCode=demoInviteCode;
-  const inviteLink=typeof window==='undefined'?'':window.location.origin+'/community-options/c-prototype?page=login&invite='+inviteCode;
-  const copy=async(value:string,label:string)=>{try{await navigator.clipboard.writeText(value);setNotice(label+'已复制');}catch{setNotice('复制失败，请长按选中下方链接复制。');}};
-  const records=state==='empty'?[]:[{name:'拾光伙伴 A',time:'10月1日',progress:'已完成首次发布',points:300},{name:'拾光伙伴 B',time:'9月30日',progress:'已注册 · 待首次互动',points:100},{name:'拾光伙伴 C',time:'9月29日',progress:'已完成首次互动 · 待首次发布',points:200}];
-  const earned=records.reduce((sum,r)=>sum+r.points,0),ledger=state==='records';
-  if(new URLSearchParams(window.location.search).get('device')==='pc')return <Gate state={state} go={go}><section className="pc-benefits pc-invite">
-    {!ledger&&<div className="pc-invite-top"><section className="pc-invite-explainer"><div className="pc-invite-explainer-heading"><h2>邀请好友，一起创作</h2><button onClick={()=>setRules(true)}>查看完整规则 ›</button></div><p>好友完成任务，每位最高可得 300 积分。</p><div className="pc-invite-rewards">{[['user','注册','好友完成注册并绑定邀请码'],['chat-3','首次互动','好友完成首次有效点赞或评论'],['edit','首次发布','好友首次发布作品并通过审核']].map(([icon,title,desc])=><article key={title}><img src={'/home-prototype/icons/'+icon+'-line.svg'} alt=""/><div><h3>{title}</h3><p>{desc}</p></div><strong>+100 <small>积分</small></strong></article>)}</div></section>
-    <section className="pc-invite-code"><h3><img src="/home-prototype/icons/mail-open-line.svg" alt=""/>我的邀请码</h3><strong>{inviteCode}</strong><button className="pc-copy-code" onClick={()=>copy(inviteCode,'邀请码')}><img src="/home-prototype/icons/file-copy-line.svg" alt=""/>复制邀请码</button><Button onClick={()=>copy(inviteLink,'邀请链接')}>复制邀请链接</Button><InviterBinding/></section></div>}
-    <dl className="pc-invite-metrics"><div><dt>邀请好友</dt><dd>{records.length}<small> 位</small></dd></div><div><dt>累计获得</dt><dd>{earned}<small> 积分</small></dd></div><div><dt>处理中</dt><dd>0<small> 积分</small></dd></div></dl>
-    <section className="pc-invite-table"><header><h2>{ledger?'邀请记录':'好友任务进度'}</h2>{!ledger&&<button onClick={()=>go('invite?state=records')}>邀请明细 ›</button>}</header><table><thead><tr>{['好友','注册','互动','首次发布','已获积分'].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{records.map(r=><tr key={r.name}><td><span className="pc-friend-avatar">{r.name.slice(-1)}</span>{r.name}</td>{[100,200,300].map(n=><td key={n} className={r.points>=n?'is-income':'is-pending'}>{r.points>=n?'✓ 已完成':'待完成'}</td>)}<td>{r.points}</td></tr>)}</tbody></table>{!records.length&&<p className="cp-muted">暂无邀请记录</p>}</section><p className="pc-benefits-footnote">奖励在达成条件后自动发放，实际规则以活动说明为准。</p>
-    <TransientFeedback message={notice} onClear={()=>setNotice('')}/>{notice.startsWith('复制失败')&&<input className="cp-input" aria-label="邀请链接" readOnly value={inviteLink}/>}
-    {rules&&<InviteRules dialog={dialog} desktop onClose={()=>setRules(false)}/>}
-  </section></Gate>;
-  return <Gate state={state} go={go}><section className="cp-invite-v2">
-    {ledger?<header className="cp-invite-ledger-head"><span>已邀请 {records.length} 位好友</span><strong>累计获得 {earned} 积分</strong></header>:<>
-      <header className="cp-invite-hero"><h2>把这束灵感<br/>递给下一位创作者</h2><p>邀请好友，一起探索 AI 创作</p><button className="cp-invite-pc-detail" onClick={()=>go('invite?state=records')}>邀请明细 →</button></header>
-      <section className="cp-invite-pass" aria-label="创作者邀请函"><img className="cp-invite-pass-mark" src="/home-prototype/icons/mail-open-line.svg" alt=""/><span>多元拾光 · 创作者邀请函</span><strong>{inviteCode}</strong><button onClick={()=>copy(inviteCode,'邀请码')}><img src="/home-prototype/icons/file-copy-line.svg" alt=""/>复制邀请码</button><p><b>{records.length}</b> 位好友已加入</p></section>
-      <section className="cp-invite-reward" aria-label="邀请奖励进度"><span>累计获得 <strong>{earned}</strong> 积分</span><small>好友完成首次发布<br/>再得 <b>100</b> 积分</small></section>
-      <ol className="cp-invite-flow" aria-label="邀请流程">{['复制邀请链接','好友成长创作','邀请积分到账'].map((label,i)=><li key={label}><span>0{i+1}</span><strong>{label}</strong></li>)}</ol>
-    </>}
-    {!ledger&&<section className="cp-invite-pass"><InviterBinding/></section>}
-    <section className="cp-invite-progress"><header><h3>{ledger?'邀请记录':'最近进度'}</h3><span>{records.length} 位好友</span></header>{records.map(r=><article key={r.name}><span className="cp-invite-avatar">{r.name.slice(-1)}</span><div><strong>{r.name}</strong><small>{r.progress}{ledger?' · '+r.time:''}</small></div><b>+{r.points}<small>已到账</small></b></article>)}{!records.length&&<p className="cp-muted">暂无邀请进度，分享链接邀请第一位好友。</p>}</section>
-    {!ledger&&<button className="cp-invite-rules-link" onClick={()=>setRules(true)}>查看邀请规则 <span>›</span></button>}
-    {notice&&<output className="cp-invite-notice" role="status">{notice}</output>}
-    {notice.startsWith('复制失败')&&<input className="cp-input" aria-label="邀请链接" readOnly value={inviteLink}/>}
-    {!ledger&&<footer className="cp-invite-actions"><Button onClick={()=>copy(inviteLink,'邀请链接')}>复制邀请链接</Button></footer>}
-    {rules&&<InviteRules dialog={dialog} onClose={()=>setRules(false)}/>}
-  </section></Gate>;
+function Invite({state,go}:Props){
+ const [notice,setNotice]=useState(''),[rules,setRules]=useState(()=>typeof window!=='undefined'&&new URLSearchParams(location.search).get('reviewOverlay')==='invite-rules');
+ const [,refresh]=useState(0),dialog=useRef<HTMLDialogElement>(null);
+ useEffect(()=>{
+   const redraw=()=>refresh(n=>n+1);
+   window.addEventListener('white-invite-rewards',redraw);window.addEventListener('storage',redraw);
+   return ()=>{window.removeEventListener('white-invite-rewards',redraw);window.removeEventListener('storage',redraw);};
+ },[]);
+ useEffect(()=>{const node=dialog.current;if(rules)node?.showModal();return()=>node?.close();},[rules]);
+ const id=currentAccountId(),code=inviteCodeFor(id),relations=readInviteRelations();
+ const friends=state==='empty'?[]:relations.filter(row=>row.inviter===id);
+ const quota=inviteQuota(id,relations),earned=friends.flatMap(row=>row.stages).filter(row=>row.status==='paid').reduce((sum,row)=>sum+row.points,0);
+ const ledger=state==='records',desktop=typeof window!=='undefined'&&new URLSearchParams(location.search).get('device')==='pc';
+ const link=typeof window==='undefined'?'':location.origin+'/community-options/c-prototype?'+new URLSearchParams({page:'login',invite:code,reader:id==='U-DEMO-101'?'U-DEMO-102':'U-DEMO-101',device:desktop?'pc':'mobile'});
+ const copy=async(value:string,label:string)=>{try{await navigator.clipboard.writeText(value);setNotice(label+'已复制');}catch{setNotice('复制失败，请手动复制邀请链接。');}};
+ return <Gate state={state} go={go}><section className={desktop?'pc-benefits pc-invite':'cp-invite-v2'}>
+  {!ledger&&<><header className="cp-invite-hero"><h2>邀请好友，一起创作</h2><p>每位好友三项奖励合计 200 积分</p><button className="cp-invite-pc-detail" onClick={()=>go('invite?state=records')}>邀请明细 →</button></header>
+  <div className={desktop?'pc-invite-top':''}><section className="pc-invite-explainer"><div className="pc-invite-explainer-heading"><h2>邀请奖励</h2><button onClick={()=>setRules(true)}>查看规则 ›</button></div><div className="pc-invite-rewards">{inviteStages.map(row=><article key={row.id}><div><h3>{row.title}</h3><p>{row.description}</p></div><strong>+{row.points} <small>积分</small></strong></article>)}</div></section>
+  <section className={desktop?'pc-invite-code':'cp-invite-pass'}><h3>我的邀请码</h3><strong>{code}</strong><button className="pc-copy-code" onClick={()=>copy(code,'邀请码')}>复制邀请码</button><Button onClick={()=>copy(link,'邀请链接')}>复制邀请链接</Button><InviterBinding/></section></div></>}
+  <dl className="pc-invite-metrics"><div><dt>邀请好友</dt><dd>{friends.length} 位</dd></div><div><dt>累计获得</dt><dd>{earned} 积分</dd></div><div><dt>本月额度</dt><dd>{quota.points.toLocaleString('zh-CN')} / {inviteLimits.monthly.toLocaleString('zh-CN')}</dd></div></dl>
+  <section className={desktop?'pc-invite-table':'cp-invite-progress'}><header><h3>{ledger?'邀请记录':'好友任务进度'}</h3></header>
+    <p>{inviteStages.map(row=>row.title+' '+quota.counts[row.id]+'/'+inviteLimits.perStage+' 位').join(' · ')}</p>
+    {friends.map((row,index)=><article key={row.friend}><span><strong>邀请的好友 {index+1}</strong> · {inviteDay(row.since)}</span><ul>{inviteStages.map(stage=>{
+      const result=row.stages.find(item=>item.stage===stage.id);
+      return <li key={stage.id}>{stage.title} · {result?.status==='paid'?'已到账 '+result.points+' 分':result?.status==='reversed'?'发奖后因作品失效追回':result?.status==='capped'?'本月额度已满':'待完成'}</li>;
+    })}</ul></article>)}
+    {!friends.length&&<p className="cp-muted">暂无邀请记录</p>}
+  </section>
+  <TransientFeedback message={notice} onClear={()=>setNotice('')}/>
+  {notice.startsWith('复制失败')&&<input className="cp-input" aria-label="邀请链接" readOnly value={link}/>}
+  {rules&&<InviteRules dialog={dialog} desktop={desktop} onClose={()=>setRules(false)}/>}
+ </section></Gate>;
 }
+
 function Shop({ state, go }: Props) {
   const [confirm, setConfirm] = useState(state === 'confirm');
   const [done, setDone] = useState(state === 'done');

@@ -1,4 +1,9 @@
 'use client';
+import {finishNewcomerAction,recordGrowthAction} from './newcomer-actions';
+import {changeContentModel,contentTime,useContentModel} from '../b-prototype/content-model';
+import {currentAccountId} from '../active-account';
+import {commentTargetId} from './comment-identity';
+import {MemberAvatar} from '../membership/member-avatar';
 import {deletedTarget,hiddenPublicTarget} from './content-visibility';
 import {SearchHighlight,searchSnippet} from './search-highlight';
 import {countCharacters,searchRank} from './business-text';
@@ -305,6 +310,11 @@ export function Comments({
   target?: string;
 }) {
   const contentKey=target||interactionTarget()||kind;
+  const subject=commentTargetId(contentKey);
+  const moderation=useContentModel().comments.filter(row=>row.contentId===subject&&row.id.startsWith('community-comment-'));
+  const publicComments=moderation.filter(row=>row.state==='公开');
+  const waiting=moderation.filter(row=>row.state==='待审核'&&row.authorId===currentAccountId());
+  useEffect(()=>{for(const comment of publicComments){if(comment.authorId===currentAccountId()){finishNewcomerAction('newbie_interact');recordGrowthAction('interaction.like_or_comment',comment.id);}}},[publicComments.map(comment=>comment.id).join('|')]);
   const circleDemo=kind==='post';
   const demoComments=[
     {name:'温白',text:'把尝试过程也记录下来很有帮助，尤其是调整前后的对比。',likes:12},
@@ -321,7 +331,8 @@ export function Comments({
   useEffect(()=>{window.addEventListener('open-content-comments',show);if(new URLSearchParams(location.search).get('discussion')==='1')show();return()=>{window.removeEventListener('open-content-comments',show);if(modalOpen.current)document.body.style.overflow=previousOverflow.current}},[]);
   type Entry={id:string;text:string;reply:string;parentId?:string;image?:string;deleted?:boolean};
   const commentKey='reading-comments:'+contentKey;
-  const [entries,setEntries]=useState<Entry[]>(()=>{try{const saved=sessionStorage.getItem(commentKey);if(saved)return JSON.parse(saved);const text=sessionStorage.getItem('reading-comment:'+contentKey);return text&&sessionStorage.getItem('reading-comment-deleted:'+contentKey)!=='1'?[{id:'legacy',text,reply:sessionStorage.getItem('reading-reply:'+contentKey)||''}]:[];}catch{return [];}});
+  const [legacyEntries,setEntries]=useState<Entry[]>(()=>{try{const saved=sessionStorage.getItem(commentKey);if(saved)return JSON.parse(saved);const text=sessionStorage.getItem('reading-comment:'+contentKey);return text&&sessionStorage.getItem('reading-comment-deleted:'+contentKey)!=='1'?[{id:'legacy',text,reply:sessionStorage.getItem('reading-reply:'+contentKey)||''}]:[];}catch{return [];}});
+  const entries=[...legacyEntries,...moderation.filter(row=>row.state==='公开'||row.state==='本人删除').map(row=>({id:row.id,text:row.body,reply:row.replyTo||'',parentId:row.parentId||undefined,image:row.image,deleted:row.state==='本人删除'}))];
   const persist=(next:Entry[])=>{sessionStorage.setItem(commentKey,JSON.stringify(next));setEntries(next);};
   const [confirmDelete,setConfirmDelete]=useState('');
   const [text, setText] = useState(() =>
@@ -370,10 +381,10 @@ export function Comments({
       return;
     }
     if(replyId&&entries.find(e=>e.id===replyId)?.deleted){setError('该评论已删除，请取消回复后重试');return;}
-    try{persist([...entries,{id:crypto.randomUUID(),text:value,reply:replyTo,parentId:replyId,image:attachment||undefined}]);}catch{setError('暂时无法保存，请保留输入后重试');return;}
+    try{changeContentModel(db=>{db.comments.unshift({id:'community-comment-'+crypto.randomUUID(),contentId:subject,author:sessionStorage.getItem('cp-profile-name')||'林间',authorId:currentAccountId(),body:value,replyTo:replyTo||undefined,parentId:replyId||null,image:attachment||'',state:'待审核',reason:'',createdAt:contentTime(),revision:1,logs:[]});});}catch{setError('暂时无法保存，请保留输入后重试');return;}
     sessionStorage.removeItem(pendingKey);
     setReplyTo('');setReplyId('');setAttachment('');setText('');
-    setError('评论已提交');
+    setError('评论已提交，审核通过后公开');
   };
   const renderEntry=(entry:Entry):React.ReactNode=>entry.deleted?entries.filter(child=>child.parentId===entry.id).map(child=>renderEntry({...child,parentId:entry.parentId,reply:''})):<div className={entry.parentId?'reading-reply':'reading-comment'} key={entry.id}>{!entry.parentId&&<span className="reading-avatar mini">我</span>}<div><strong>我 {entry.reply&&<small>回复 {entry.reply}</small>}</strong>{<><p>{entry.text}</p>{entry.image&&<button className="reading-comment-image" aria-label="预览评论图片" onClick={()=>setImagePreview(entry.image!)}><img src={entry.image} alt="评论图片"/></button>}<button type="button" className="reading-link" onClick={()=>chooseReply('我',entry.id)}>回复</button><button type="button" className="reading-link" onClick={()=>setConfirmDelete(entry.id)}>删除</button></>}{entries.filter(child=>child.parentId===entry.id).map(renderEntry)}</div></div>;
   return (
@@ -420,7 +431,7 @@ export function Comments({
 ].map(([name,body],i)=><div className="reading-comment" key={name}><span className="reading-avatar mini">{name[0]}</span><div><strong>{name}</strong><small className="reading-comment-time">9月25日 {10+i}:20</small><p>{body}</p><button className="reading-link" onClick={()=>chooseReply(name)}>回复</button><button className="reading-link" aria-pressed={!!likes['rich-'+i]} onClick={()=>like('rich-'+i)}>{likes['rich-'+i]?'已赞':'赞'} {12+i}</button></div></div>)}
       {entries.filter(entry=>!entry.parentId||!entries.some(parent=>parent.id===entry.parentId)).map(renderEntry)}
       <div className="reading-comment"><span className="reading-avatar mini">我</span><div><strong>我</strong><p className="reading-comment-unavailable">该评论暂不可见</p><small>内容未通过审核，请调整后重新发布。</small></div></div>
-      {confirmDelete&&<div className="reading-delete-confirm" aria-label="删除评论确认"><span>删除这条评论？已有回复将保留。</span><button onClick={()=>setConfirmDelete('')}>取消</button><button onClick={()=>{try{persist(entries.map(e=>e.id===confirmDelete?{...e,text:'',image:undefined,deleted:true}:e));if(replyId===confirmDelete){setReplyId('');setReplyTo('');}setConfirmDelete('');}catch{setError('删除失败，请重试');}}}>删除</button></div>}
+      {confirmDelete&&<div className="reading-delete-confirm" aria-label="删除评论确认"><span>删除这条评论？已有回复将保留。</span><button onClick={()=>setConfirmDelete('')}>取消</button><button onClick={()=>{try{if(confirmDelete.startsWith('community-comment-'))changeContentModel(db=>{db.comments=db.comments.map(row=>row.id===confirmDelete?{...row,body:'',image:'',state:'本人删除',revision:row.revision+1}:row);});else persist(legacyEntries.map(e=>e.id===confirmDelete?{...e,text:'',image:undefined,deleted:true}:e));if(replyId===confirmDelete){setReplyId('');setReplyTo('');}setConfirmDelete('');}catch{setError('删除失败，请重试');}}}>删除</button></div>}
       </div><div className="reading-comment-editor">
       {replyTo && (
         <p className="reading-reply-target">
@@ -450,7 +461,7 @@ export function Comments({
         <Button disabled={uploading||(!text.trim()&&!attachment)||countCharacters(text.trim())>1000} onClick={send}>{uploading?'处理中':'发送'}</Button>
       </div></div>
       </div>
-      {error==='评论已提交'?<TransientFeedback message={error} onClear={()=>setError('')}/>:error&&<output className="reading-feedback" role="status">{error}</output>}
+      {waiting.length>0&&<p className="reading-muted">{waiting.length} 条本人评论等待审核</p>}{error.startsWith('评论已提交')?<TransientFeedback message={error} onClear={()=>setError('')}/>:error&&<output className="reading-feedback" role="status">{error}</output>}
     </section></dialog><MediaPreview items={imagePreview?[{src:imagePreview,name:"评论图片"}]:[]} index={imagePreview?0:null} onIndexChange={()=>{}} onClose={()=>setImagePreview(null)} title="评论图片"/></>
   );
 }
@@ -1154,10 +1165,9 @@ function Search({ state, go }: Props) {
 function Author({ state, go }: Props) {
   const db=useB();
   const desktop=useSyncExternalStore(()=>()=>{},()=>new URLSearchParams(location.search).get('device')==='pc',()=>false);
-  const name =
-    typeof window === 'undefined'
-      ? '林间'
-      : new URLSearchParams(window.location.search).get('name') || '林间';
+  const query=new URLSearchParams(typeof window==='undefined'?'':location.search);
+  const ownProfile=query.get('account')===currentAccountId();
+  const name=ownProfile?(sessionStorage.getItem('cp-profile-name')||'林间'):(query.get('name')||'林间');
   const [tab, setTab] = useState('作品');
   const [following, setFollowing] = useState(false);
   useEffect(()=>{setFollowing(followedAuthor(name))},[name]);
@@ -1180,12 +1190,12 @@ function Author({ state, go }: Props) {
     <>
       <Head title="作者主页" go={go} back="community" />
       <section className="author-public-profile"><div className="reading-author">
-        <span className="reading-avatar large">{name.slice(0, 1)}</span>
+        {ownProfile?<MemberAvatar large badge src={sessionStorage.getItem('cp-profile-avatar')||'/home-prototype/portrait.png'}/>:<span className="reading-avatar large">{name.slice(0, 1)}</span>}
         <div>
           <h2>{name}</h2>
           <p>AI 创作分享者</p>
         </div>
-          <Button
+          {ownProfile&&signedIn()?<Button onClick={()=>go('profile-edit')}>编辑资料</Button>:<Button
             onClick={() => {
               if (state === 'guest' || !signedIn()) {
                 loginFor(go);
@@ -1197,7 +1207,7 @@ function Author({ state, go }: Props) {
             }}
           >
             {following ? '已关注' : '关注'}
-          </Button>
+          </Button>}
       </div>
       <p className="author-public-bio">{name==='林间'?'记录影像与日常创作的练习，分享作品背后的提示词、参考素材与尝试过程。':'分享 AI 创作中的作品、灵感与实践记录。'}</p>
       <div className="author-public-stats" aria-label="作者公开数据"><div><strong>128</strong><span>获赞</span></div><div><strong>24</strong><span>关注</span></div><div><strong>{following?37:36}</strong><span>粉丝</span></div><div><strong>{Object.values(items).reduce((total,list)=>total+list.length,0)}</strong><span>公开内容</span></div></div>
@@ -1229,8 +1239,8 @@ function ManagedContentDetail({go}: {go:Props['go']}) {
   let record:{id?:string;title?:string;body?:string;caseNote?:string;creationPrompt?:string;status?:string;reason?:string;media?:{url:string;type:string}[]}|null=null;
   try{record=JSON.parse((typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('ownedScope')==='unscoped'?window.sessionStorage.getItem('cp-owned-detail'):sessionStorage.getItem('cp-owned-detail'))||'null');}catch{}
   if(!record||record.id!==id)return <Panel title="内容暂不可访问" action="返回我的内容" onAction={()=>go('my-content')}/>;
-  if(new URLSearchParams(location.search).get('device')==='pc'&&new URLSearchParams(location.search).get('page')==='work')return <PCWorkLayout media={<>{record.media?.some(m=>m.type.startsWith('video'))?record.media.filter(m=>m.type.startsWith('video')).map((m,i)=><video key={i} src={m.url} controls className="cp-cover"/>):!!record.media?.length&&<WorkMedia image={record.media[0].url} images={record.media.map(m=>m.url)} title={record.title||'作品'}/>}{!record.media?.length&&<article className="pc-work-text"><p>{record.body}</p></article>}</>} info={<><h2 className="reading-title">{record.title||'未命名作品'}</h2><WorkAuthor name="我" go={go}/><ActionBar kind="work" go={go} onComment={()=>document.querySelector('.pc-work-discussion')?.scrollIntoView({behavior:'smooth'})}/><p className="reading-muted">{record.status==='public'?'已公开':record.status==='rejected'?'未通过':record.status==='removed'?'已下架':'审核中'}</p>{!!record.media?.length&&record.body&&<p className="reading-prose">{record.body}</p>}<p className="reading-prose">{record.caseNote}</p><section className="wd-generation"><h3>提示词</h3><p>{record.creationPrompt||'提示词暂不可用'}</p>{record.creationPrompt&&<button onClick={()=>navigator.clipboard.writeText(record.creationPrompt!)}>复制</button>}</section>{record.reason&&record.status==='rejected'&&<p>{record.reason}</p>}</>} discussion={<Comments inline kind={'work-'+id} go={go}/>}/>;
-  return <article className="reading-page"><h2 className="reading-title">{record.title||'未命名内容'}</h2><p className="reading-muted">{record.status==='public'?'已公开':record.status==='rejected'?'未通过':record.status==='removed'?'已下架':'审核中'}</p>{record.media?.map((m,i)=>m.type.startsWith('video')?<video key={i} src={m.url} controls className="cp-cover"/>:<img key={i} src={m.url} className="cp-cover" alt=""/>)}<div className="reading-prose">{record.body&&<p>{record.body}</p>}{record.caseNote&&<p>{record.caseNote}</p>}{record.creationPrompt&&<><h3>创作提示词</h3><p>{record.creationPrompt}</p></>}{record.reason&&record.status==='rejected'&&<p>{record.reason}</p>}</div></article>;
+  if(new URLSearchParams(location.search).get('device')==='pc'&&new URLSearchParams(location.search).get('page')==='work')return <PCWorkLayout media={<>{record.media?.some(m=>m.type.startsWith('video'))?record.media.filter(m=>m.type.startsWith('video')).map((m,i)=><video key={i} src={m.url} controls className="cp-cover"/>):!!record.media?.length&&<WorkMedia image={record.media[0].url} images={record.media.map(m=>m.url)} title={record.title||'作品'}/>}{!record.media?.length&&<article className="pc-work-text"><p>{record.body}</p></article>}</>} info={<><h2 className="reading-title">{record.title||'未命名作品'}</h2><WorkAuthor name="我" go={go}/><ActionBar kind="work" go={go} onComment={()=>document.querySelector('.pc-work-discussion')?.scrollIntoView({behavior:'smooth'})}/><p className="reading-muted">{record.status==='public'?'已公开':record.status==='rejected'?'未通过':record.status==='removed'?'已下架':record.status==='banned'?'已封禁':'审核中'}</p>{!!record.media?.length&&record.body&&<p className="reading-prose">{record.body}</p>}<p className="reading-prose">{record.caseNote}</p><section className="wd-generation"><h3>提示词</h3><p>{record.creationPrompt||'提示词暂不可用'}</p>{record.creationPrompt&&<button onClick={()=>navigator.clipboard.writeText(record.creationPrompt!)}>复制</button>}</section>{record.reason&&['rejected','removed','banned'].includes(record.status||'')&&<p>{record.reason}</p>}</>} discussion={<Comments inline kind={'work-'+id} go={go}/>}/>;
+  return <article className="reading-page"><h2 className="reading-title">{record.title||'未命名内容'}</h2><p className="reading-muted">{record.status==='public'?'已公开':record.status==='rejected'?'未通过':record.status==='removed'?'已下架':record.status==='banned'?'已封禁':'审核中'}</p>{record.media?.map((m,i)=>m.type.startsWith('video')?<video key={i} src={m.url} controls className="cp-cover"/>:<img key={i} src={m.url} className="cp-cover" alt=""/>)}<div className="reading-prose">{record.body&&<p>{record.body}</p>}{record.caseNote&&<p>{record.caseNote}</p>}{record.creationPrompt&&<><h3>创作提示词</h3><p>{record.creationPrompt}</p></>}{record.reason&&['rejected','removed','banned'].includes(record.status||'')&&<p>{record.reason}</p>}</div></article>;
 }
 export function ReadingPage({ page, state, go }: Props) {
   const [,updateVisibility]=useState(0);

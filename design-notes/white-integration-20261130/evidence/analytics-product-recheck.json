@@ -1,0 +1,33 @@
+{
+  "base": "http://127.0.0.1:3181",
+  "result": {
+    "successRate": {
+      "denominator": 60,
+      "records": 60
+    },
+    "failureRate": {
+      "denominator": 58,
+      "records": 58
+    },
+    "submissionCoverage": "完整与缺失场景均可切换",
+    "stock": {
+      "total": 2442,
+      "sections": [
+        2442,
+        2442
+      ]
+    },
+    "coverage": "有效样本覆盖率 84.3%（有效 2,188 / 同日 2,597 会话）；跨日 103，旧协议 67，未闭合 36，可见时长无效或缺失 306。 前期 有效样本覆盖率 83.9%（有效 2,158 / 同日 2,571 会话）；跨日 112，旧协议 63，未闭合 28，可见时长无效或缺失 322。",
+    "downloads": {
+      "main": "period-2026-11-23_2026-11-29.png",
+      "archive": "period-2026-11-23_2026-11-29.zip",
+      "entries": [
+        "period-2026-11-23_2026-11-29.png",
+        "points-2026-11-23_2026-11-29.png"
+      ],
+      "appendix": "points-2026-11-23_2026-11-29.png",
+      "daily": "daily-2026-11-29_2026-11-29.png",
+      "frozen": true
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "origin": "http://127.0.0.1:3181",
+  "checkedAt": "2026-11-30T08:11:20.468Z",
+  "script": "scripts/verify-white-generation-shop.mjs",
+  "passed": true,
+  "observedOutput": [
+    "PC 停用、保留草稿、启用后67分、原任务10分 [[\"重开后保留的输入\",\"image-standard\",67],[\"原报价任务\",\"image-standard\",10]]",
+    "手机视频直达、10秒、参考视频名称、20分 20 10秒 sea-sample.mp4",
+    "商城两条异常状态显示正常",
+    "商城保留处理中/返还处理中且可筛选，站点编辑无卡密权限，卡密查看与写入分开"
+  ]
+}

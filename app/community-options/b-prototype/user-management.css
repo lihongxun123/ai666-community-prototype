@@ -56,3 +56,5 @@
 .um-root .ant-table-cell {
   vertical-align: middle;
 }
+
+.um-root .ant-table-cell .ant-tag{max-width:100%;white-space:normal;overflow-wrap:anywhere}.um-root .ant-table-cell .ant-btn-link{padding-inline:5px}.um-root .um-toolbar{padding-block:4px 9px}

@@ -1,26 +1,28 @@
-# 多元拾光研究室
+# 多元拾光研究室 · 社区 2.0 白色版
+
+多元拾光面向对 AI 创作感兴趣的人，帮助他们发现作品、学习方法、参与交流，也可以在社区里轻量创作并发布。
+
+**[第一次接手白版](design-notes/white-integration-20261130/README.md#第一次接手)**。从这里看一期会交付什么、如何走查电脑和手机的用户端及运营后台、逐页需求在哪，以及 1.0 的 17 项定稿如何在白版中复验。
 
 ## GitHub 双人协作与本地运行
 
-从 [双人协作说明](COLLABORATION.md) 开始：包含邀请、首次克隆、Node 本地预览、需求源文件、PR 和冲突处理。首次运行依次执行 `npm ci`、`npm run check:assets -- --tracked`、`npm run dev:node`。公司 Node 构建使用 `npm run build:node`，不需要 Sites 登录。现有工作区的 GitHub 远端名是 `github`；新克隆默认是 `origin`。
+首次运行依次执行 `npm ci`、`npm run check:assets -- --tracked`、`npm run dev:node`。启动后，从[白版接手指南](design-notes/white-integration-20261130/README.md#打开原型)打开各端页面。邀请、首次克隆、PR 和冲突处理见[双人协作说明](COLLABORATION.md)。公司 Node 构建使用 `npm run build:node`，不需要 Sites 登录。现有工作区的 GitHub 远端名是 `github`，新克隆默认是 `origin`。
 
 2026-10-23 已从 GitHub 全新克隆验证安装、开发启动、完整 Node 构建及 C/B 原型和需求展示，见 [验证记录](design-notes/collaboration-readiness-20261023.md)。本次未部署公网。
 
-## 当前 C 端原型与需求入口
-
-2026-10-05：本地 PC / 移动端评审从 [双端对齐记录](design-notes/c-requirements-20261005/alignment-review.md) 和 [设计研发需求](design-notes/c-requirements-20261005/README.md) 接手。当前 C 端 37 个注册页面标识，PC 30 个、移动端 32 个独立评审入口；B 端 31 个、跨产品 19 个注册项。最新本地稿未发布，正常入口加载检查不代表全部视觉、状态交互或生产验收。
-
 ## 历史阶段记录（按原日期使用）
 
-以下 9 月记录、页数和“本轮”“当前”描述均指当时阶段，不覆盖上方最新 C 端入口；历史设计材料保留追溯，发生冲突时先核对后续已确认决定。
+这里保留 9 月到 10 月的设计过程。当时的页数、进度及范围按记录日期阅读。现行产品范围和走查从[白版接手指南](design-notes/white-integration-20261130/README.md#第一次接手)进入。
 
-2026-09-27：[原型补全与核验范围](design-notes/prototype-completion-audit.md)。已有全站页面与主要链路覆盖初稿，当前进入共用框架修复与逐模块质量校准；会员范围已取消；活动、商城及活动配置已对照线上只读核验，真实接口和写入行为尚未接通。页面覆盖与本地交互不等于生产能力已接通。
+2026-10-05：[双端对齐记录](design-notes/c-requirements-20261005/alignment-review.md)和[设计研发需求](design-notes/c-requirements-20261005/README.md)。当时 C 端登记 37 个页面标识，PC 30 个、移动端 32 个独立评审入口，B 端 31 个、跨产品 19 个注册项。
+
+2026-09-27：[原型补全与核验范围](design-notes/prototype-completion-audit.md)。当时完成全站页面与主要链路初稿，共用框架和各模块进入校准。该轮评审未纳入会员。活动、商城及活动配置当时已对照线上只读，真实接口与写入尚未接通。
 
 2026-09-26：C 端、B 端与跨产品本地原型统一进入整体评审。[全站评审入口](http://127.0.0.1:3000/community-options/prototype-review)｜[B 端](http://127.0.0.1:3000/community-options/b-prototype)｜[MakeNow 与跨产品](http://127.0.0.1:3000/community-options/cross-prototype?page=project)。
 
-[全站交付与集中确认](design-notes/full-prototype-delivery.md)是本轮唯一汇总入口。C 端 42 个页面标识、B 端 32 个、跨产品 18 个，状态平铺与正常页面分离。PC 首页 1800px 与移动首页设计保留，五类内容的草稿、审核、公开与能力状态分开。所有业务动作仅本地演示，没有生产修改或发布。
+[全站交付与集中确认](design-notes/full-prototype-delivery.md)汇总该轮的 42 个 C 端、32 个 B 端和 18 个跨产品页面标识。状态平铺与正常页面分离，PC 首页 1800px 与移动首页设计保留，五类内容的草稿、审核、公开与能力状态分开。该轮业务动作使用本地演示数据。
 
-[原型前需求集中评审](design-notes/product-requirements-review.md) 是当前继续工作的主入口：包含 C 端消费、B 端生产维护、应用与 MakeNow 互通、旧内容承接及验收。43 项有效主决定已确认、D-B13 取消；剩余细节与实现核验在主入口单列；已补全 C/B 与跨产品原型及主要联动路径，等待统一评审；未进入生产开发，不能把模拟流程当作已经接通。
+[原型前需求集中评审](design-notes/product-requirements-review.md)保留当时的消费、生产维护、应用与 MakeNow 互通、旧内容承接及验收讨论。当时确认 43 项主决定，取消 D-B13，剩余细节和核验另列。
 
 [移动端架构与需求底稿 V0.1](design-notes/mobile-architecture.md) 汇总 2026-09-23 本轮确认的产品架构、页面职责、交互及设备边界，待定项单独列示。后续原型按该稿深化；下方历史方案记录不覆盖本轮决定。此稿不是生产已实现清单，实际同步范围以全站交付为准。
 

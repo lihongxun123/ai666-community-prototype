@@ -14,6 +14,8 @@
 .cp-login-submit { height: 44px; border: 1px solid #171717; border-radius: 4px; background: #171717; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .cp-login-more { width: 100%; display: flex; justify-content: space-between; gap: 8px; margin-top: 16px; padding: 12px 0; border: 0; border-top: 1px solid #eee; background: transparent; color: #222; font: inherit; text-align: left; cursor: pointer; }
 .cp-login-more span { color: #777; }
+.cp-login-retained-method { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 7px 10px; margin: 6px 0; border: 1px solid #dce4e2; border-radius: 5px; background: #f6f9f8; color: #234a3e; font: inherit; font-size: 13px; cursor: pointer; }
+.cp-login-retained-method span { color: #52665f; }
 .cp-login-terms { margin: 16px 0 0; color: #777; font-size: 12px; line-height: 1.6; }
 .cp-login-terms a { color: #333; }
 .cp-login-message { margin: 0; padding: 8px 10px; border: 1px solid #eadbc8; border-radius: 4px; background: #fff9f2; color: #765024; font-size: 13px; }

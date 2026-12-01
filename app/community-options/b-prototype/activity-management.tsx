@@ -1,4 +1,5 @@
 'use client';
+import {ProductRules} from '../product-rules';
 import { useEffect, useRef, useState } from 'react';
 import {
   App,
@@ -504,6 +505,7 @@ export function ActivityManagement({
     <div className="activity-management">
       {selected && page !== 'op-event-edit' ? (
         <ActivityDetail
+          key={selected.code}
           config={selected}
           onChange={(c, a) => {
             try {
@@ -742,6 +744,7 @@ export function ActivityManagement({
         }
         destroyOnHidden
       >
+        {draft&&typeof window!=="undefined"&&["review","rules"].some(k=>new URLSearchParams(location.search).get(k)==="1")&&<ProductRules page="op-event-edit"/>}
         {draft && config && (
           <Form
             form={form}
@@ -960,6 +963,16 @@ export function ActivityManagement({
                   label: '活动规则与配置',
                   children: (
                     <>
+                      <div className="activity-rule-title">精选奖励规则</div>
+                      <Form.Item label="每件精选奖积分">
+                        <InputNumber min={1} precision={0} value={draft.extra_config.featured_award?.points ?? 100} onChange={points=>extra({featured_award:{points:points??100,limit:draft.extra_config.featured_award?.limit??2}})} />
+                      </Form.Item>
+                      <Form.Item label="每人全活动最多获奖次数">
+                        <InputNumber min={1} precision={0} value={draft.extra_config.featured_award?.limit ?? 2} onChange={limit=>extra({featured_award:{points:draft.extra_config.featured_award?.points??100,limit:limit??2}})} />
+                      </Form.Item>
+                      <Form.Item label="机审判定原奖励失效后自动追回">
+                        <Switch checked={Boolean(draft.extra_config.auto_recover_on_machine_rejection)} onChange={value=>extra({auto_recover_on_machine_rejection:value})}/>
+                      </Form.Item>
                       <div className="activity-rule-title">解锁条件</div>
                       <Form.Item label="前置条件列表">
                         <Select

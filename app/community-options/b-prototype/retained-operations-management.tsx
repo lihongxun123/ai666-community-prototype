@@ -85,6 +85,7 @@ const aliases: Record<string, string> = {
   'permission-denied': 'no-permission',
 };
 export const retainedOperationsPages = [
+  { id: 'content-templates', title: '官方创作模板', module: 'AIGC管理' },
   { id: 'op-login-popup', title: '登录弹窗配置', module: '运营管理' },
 ].map((p) => ({
   ...p,
@@ -150,7 +151,7 @@ function readPopup(): PopupStore {
     throw new Error('登录弹窗配置无法读取，请重试');
   return parsed;
 }
-function readTemplates(): Template[] {
+export function readTemplates(): Template[] {
   const works = readAdminWorks();
   return works
     .map((w, i) => {

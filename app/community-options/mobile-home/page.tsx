@@ -1,6 +1,7 @@
 'use client';
 import {HomeSkeleton} from './home-skeleton';
 import {MobileHeader} from '../community-header';
+import {MobileQuickEntries} from './quick-entries';
 import {MobileNavigation} from '../mobile-navigation';
 /* oxlint-disable next/no-img-element -- Approved local homepage assets. */
 import { prototypeStore as sessionStorage } from '../c-prototype/storage';
@@ -98,16 +99,7 @@ export default function MobileHome({
             )}
           </button>
         )}
-        <nav className="mh-quick" aria-label="快捷入口">
-          {slots.filter(s=>s.type==='金刚区').map(slot=>{const label=slot.title,target=resolveSlotTarget(slot.target)?.page||'home',icon=({apps:'box-3',topics:'star',activities:'gift',checkin:'check'} as Record<string,string>)[target]||'arrow-right-s';return (
-            <button key={target} onClick={() => go(target)}>
-              <span>
-                <I name={icon} />
-              </span>
-              {label}
-            </button>
-          );})}
-        </nav>
+        <MobileQuickEntries slots={slots} state={state} go={go}/>
         {topics.length>0&&<><div className="mh-topics-heading">
           <h2>精选专题</h2>
           <button onClick={() => go('topics')}>全部<I name="arrow-right-s" /></button>

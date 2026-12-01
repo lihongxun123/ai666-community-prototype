@@ -1,0 +1,49 @@
+{
+  "checkedAt": "2026-11-30T08:09:39.071Z",
+  "origin": "http://127.0.0.1:3181",
+  "decisions": [
+    "1A",
+    "2A",
+    "3A",
+    "4A",
+    "5A",
+    "6B",
+    "7B"
+  ],
+  "sourcePages": 90,
+  "formalRouteMappings": 66,
+  "distinctTargets": 85,
+  "passedTargets": 85,
+  "structuredJourneyGroups": 35,
+  "groups": [
+    {
+      "name": "原有关键操作",
+      "groups": 15,
+      "file": "design-notes/white-integration-20261130/evidence/walkthrough.json"
+    },
+    {
+      "name": "入口与兼容回站",
+      "groups": 6,
+      "file": "design-notes/white-integration-20261130/evidence/review/integration.json"
+    },
+    {
+      "name": "账号与通知",
+      "groups": 4,
+      "file": "design-notes/white-integration-20261130/evidence/review/account.json"
+    },
+    {
+      "name": "积分会员与任务",
+      "groups": 5,
+      "file": "design-notes/white-integration-20261130/evidence/review/benefits.json"
+    },
+    {
+      "name": "内容审核与活动",
+      "groups": 5,
+      "file": "design-notes/white-integration-20261130/evidence/content-continuity-review.json"
+    }
+  ],
+  "additionalEvidence": {
+    "analytics": "design-notes/white-integration-20261130/evidence/analytics-product-recheck.json",
+    "generationAndShop": "design-notes/white-integration-20261130/evidence/review/generation-shop.json"
+  }
+}

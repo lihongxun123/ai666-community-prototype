@@ -18,7 +18,7 @@ export function ActivityDetail({code,name,period,reward,image,status,description
   const wasJoined = useRef(joined);
   useEffect(()=>{if(joined && !wasJoined.current) document.getElementById('national-tasks')?.scrollIntoView({behavior:'smooth',block:'start'});wasJoined.current=joined;},[joined]);
   const primary = () => {if(blocked)return;if(!joined){join();return;}document.getElementById(tasks.length?'national-tasks':'national-description')?.scrollIntoView({behavior:'instant',block:'start'});};
-  const primaryLabel = blocked?status:!joined?'立即参与':tasks.length?'去做任务':'查看说明';
+  const primaryLabel = blocked?status:!joined?code==='growth_7day'?'开始七日成长':'立即参与':tasks.length?'去做任务':'查看说明';
   return <article className="cp-national">
     <div className="cp-national-intro"><div className="cp-national-banner"><img className="cp-national-cover" src={image} alt={name+"活动封面"}/><span className="cp-national-badge">{status}</span></div>
     <header><h1>{name}</h1>{reward && <strong>{reward}</strong>}<small>{period}</small></header></div>

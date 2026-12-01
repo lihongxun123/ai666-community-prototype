@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-const root=process.cwd(),source=path.resolve(root,'../../community-b-end-antdesign-prototype'),out=path.join(root,'public/analytics-baseline');
+const root=process.cwd(),source=process.env.COMMUNITY_PROTOTYPE_SOURCE||path.resolve(root,'../../community-b-end-antdesign-prototype'),out=path.join(root,'public/analytics-baseline');
 fs.mkdirSync(path.join(out,'assets/runtime'),{recursive:true});
 const pages=['overview','growth','users','creation','content','activity','quality','metrics'];
 const bridge=`<script>document.addEventListener('click',function(e){const a=e.target.closest('a[href]');if(!a)return;const u=new URL(a.href,location.href);if(u.origin===location.origin&&/\\/analytics-(overview|growth|users|creation|content|activity|quality|metrics)\\.html$/.test(u.pathname)){e.preventDefault();e.stopImmediatePropagation();parent.postMessage({type:'analytics-navigate',page:u.pathname.split('/').pop().replace('.html',''),search:u.search},location.origin);}},true);for(const method of ['pushState','replaceState']){const original=history[method].bind(history);history[method]=function(...args){const result=original(...args);parent.postMessage({type:'analytics-state',page:location.pathname.split('/').pop().replace('.html',''),search:location.search},location.origin);return result;};}</script>`;
@@ -9,4 +9,5 @@ for(const p of pages){let html=fs.readFileSync(path.join(source,`analytics-${p}.
 for(const name of ['community-b-end.css','community-b-end.js'])fs.copyFileSync(path.join(source,'assets/runtime',name),path.join(out,'assets/runtime',name));
 const business={'activity-config':'op-events','register-sources':'user-register-sources','index':'works','content-list':'works','review-workbench':'reviews','flash-management':'posts','generation-records':'aigc-generations','user-management':'users','user-list':'users','register-source':'user-register-sources','registration-sources':'user-register-sources','points-records':'op-points','activity-list':'op-events','card-key-records':'op-shop','shop-records':'op-shop','operation-settings':'op-taxonomy'};
 for(const [file,page] of Object.entries(business))fs.writeFileSync(path.join(out,file+'.html'),`<!doctype html><meta charset="utf-8"><script>parent.postMessage({type:'analytics-business',page:${JSON.stringify(page)}},location.origin)</script>`);
-console.log('Synced eight existing V0.2 analytics pages and shared runtime');
+await import('./align-analytics-catalog.mjs');
+console.log('Synced eight analytics pages and aligned their metric definitions');

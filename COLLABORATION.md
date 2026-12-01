@@ -38,7 +38,7 @@
 
 ## 第一次加入
 
-仓库所有者在 GitHub 的 **Settings → Collaborators → Add people** 邀请同事；同事接受邀请后，用自己的 GitHub 账号访问和推送，不共用账号或凭据。个人仓库的 Collaborator 本身具有读写权限，不需要转移仓库所有权。
+仓库所有者在 GitHub 的 **Settings → Collaborators → Add people** 邀请同事；同事接受邀请后，用自己的 GitHub 账号访问和推送，不共用账号或凭据。个人仓库的 Collaborator 本身具有读写权限，不需要转移仓库所有权。首次接手可从[白版接手指南](design-notes/white-integration-20261130/README.md#第一次接手)查看分期摘要和评审分支。需要阅读一期开发清单原文时，由仓库所有者另在资料仓授予访问权限。
 
 安装 Git 和 Node.js。本轮验证使用 Node.js 24.14.1、npm 11.11.0；项目声明最低 Node.js 22.13.0。先在自己选定的工作目录运行：
 

@@ -5,6 +5,7 @@ import {
   stringList,
   stringValue,
   systemStamp,
+  systemStorageKey,
   type SystemRow,
   type SystemStore,
 } from './system-model';
@@ -186,6 +187,7 @@ export function normalizeAigcModel(row: SystemRow): AigcModel {
   const frontend = parseObject(safe.frontend_config);
   const ratios = stringList(safe.aspect_ratios || safe.ratios);
   const config = parseObject(safe.invoke_config);
+  const quote = Object.hasOwn(safe,'cost_points') ? safe.cost_points : safe.cost;
   return {
     ...safe,
     id: safe.id || stringValue(safe.code),
@@ -199,7 +201,7 @@ export function normalizeAigcModel(row: SystemRow): AigcModel {
       : legacyTypes[safe.kind]
         ? [legacyTypes[safe.kind]]
         : [],
-    cost_points: Number(safe.cost_points ?? safe.cost ?? 0),
+    cost_points: String(quote ?? '').trim() === '' ? Number.NaN : Number(quote),
     status: modelStatus(safe.status),
     aspect_ratios: ratios,
     resolutions: stringList(safe.resolutions),
@@ -220,11 +222,13 @@ function normalizeGeneration(row: SystemRow, models: AigcModel[]): Generation {
     失败: '2',
     已退款: '3',
   };
-  const status =
+  const recordedStatus =
     statuses[safe.status] ||
     (['0', '1', '2', '3'].includes(stringValue(safe.status))
       ? stringValue(safe.status)
       : '');
+  const elapsed = recordedStatus==='0'&&Number(safe.demoStartedAt)>0&&Date.now()-Number(safe.demoStartedAt)>=4000;
+  const status=elapsed?(safe.demoFailure?'2':'1'):recordedStatus;
   const modelCode = stringValue(safe.model_code || safe.model);
   return {
     ...safe,
@@ -243,7 +247,8 @@ function normalizeGeneration(row: SystemRow, models: AigcModel[]): Generation {
     activity_code: stringValue(safe.activity_code),
     create_time: stringValue(safe.create_time || safe.date),
     update_time: stringValue(safe.update_time || safe.date),
-    fail_reason: stringValue(safe.fail_reason || safe.reason),
+    fail_reason: stringValue(safe.fail_reason || safe.reason || (elapsed&&status==='2'?'演示任务未能生成结果。':'')),
+    settlement: elapsed?(status==='2'?'已返还':'已扣减'):safe.settlement,
     result_text: stringValue(
       safe.result_text ||
         (safe.kind === '文本' && status === '1' ? safe.result : ''),
@@ -254,6 +259,42 @@ function normalizeGeneration(row: SystemRow, models: AigcModel[]): Generation {
     raw_request: safe.raw_request ?? { prompt: safe.prompt },
     raw_response: safe.raw_response ?? {},
   };
+}
+
+type DemoGeneration = {
+  id:string;userId:string;modelCode:string;modelName:string;kind:string;points:number;prompt:string;
+  ratio?:string;resolution?:string;duration?:string;referenceVideoName?:string;activityCode?:string;
+  createdAt:number;status:string;demoFailure?:boolean;resultText?:string;
+};
+export function saveDemoGeneration(task:DemoGeneration){
+  const state=readAigcStore();
+  const previous=state.generations.find(row=>row.generation_no===task.id);
+  if(previous&&['1','2','3'].includes(previous.status))return;
+  const status=task.status==='completed'?'1':task.status==='failed'?'2':'0';
+  const createdAt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',dateStyle:'short',timeStyle:'medium',hourCycle:'h23'}).format(task.createdAt);
+  const snapshot=normalizeGeneration({
+    id:task.id,name:task.modelName,kind:task.kind,date:createdAt,summary:'',
+    generation_no:task.id,user_no:task.userId,model_code:task.modelCode,
+    series_code:previous?.series_code||state.models.find(model=>model.code===task.modelCode)?.series_code,
+    model_name_snapshot:task.modelName,
+    output_type:task.kind,cost_points:task.points,prompt:task.prompt,status,
+    create_time:createdAt,update_time:systemStamp(),
+    activity_code:task.activityCode,aspect_ratio:task.ratio,resolution:task.resolution,duration:task.duration,
+    reference_video_name:task.referenceVideoName,
+    demoStartedAt:task.createdAt,demoFailure:task.demoFailure,
+    ...(task.kind==='image'?{result_images:['/home-prototype/sea.png']}:task.kind==='video'?{result_videos:['/home-prototype/sea-sample.mp4']}:{result_text:task.resultText}),
+    fail_reason:status==='2'?'演示任务未能生成结果。':'',
+    settlement:status==='0'?'预扣处理中':status==='2'?'已返还':'已扣减',
+  },state.models);
+  localStorage.setItem(systemStorageKey,JSON.stringify({
+    ...state,generations:[snapshot,...state.generations.filter(row=>row.generation_no!==task.id)],
+  }));
+  window.dispatchEvent(new Event('white-aigc-generations'));
+}
+
+export function demoGenerationFailed(id:string){
+  const stored=readSystemStore().generations as SystemRow[]|undefined;
+  return stored?.some(row=>row.generation_no===id&&(row.status==='2'||row.status==='3'))??false;
 }
 function seedModel(): SystemRow[] {
   return [
@@ -268,7 +309,7 @@ function seedModel(): SystemRow[] {
       cost: 10,
       ratios: ['1:1', '16:9', '9:16'],
       resolutions: ['1K', '2K'],
-      form: '{"prompt":"string","image":[],"ratio":["1:1","16:9"]}',
+      form: '{"prompt":"string","image":[],"image_count":4,"ratio":["1:1","16:9","9:16"]}',
     },
     {
       id: 'video-standard',
@@ -281,7 +322,7 @@ function seedModel(): SystemRow[] {
       cost: 20,
       ratios: ['16:9', '9:16'],
       resolutions: ['720p', '1080p'],
-      form: '{"prompt":"string","duration":[5,10]}',
+      form: '{"prompt":"string","image":[],"image_count":1,"video_count":1,"video_max_size_mb":10,"duration":[5,10]}',
     },
     {
       id: 'text-standard',
@@ -292,6 +333,17 @@ function seedModel(): SystemRow[] {
       summary: '用于短文与脚本。',
       series: 'deepseek',
       cost: 5,
+      form: '{"prompt":"string"}',
+    },
+    {
+      id: 'script-standard',
+      name: '剧本创作',
+      status: '启用',
+      kind: '文本',
+      date: '2026-10-05 10:20:00',
+      summary: '用于短片剧本创作。',
+      series: 'deepseek',
+      cost: 2,
       form: '{"prompt":"string"}',
     },
   ];

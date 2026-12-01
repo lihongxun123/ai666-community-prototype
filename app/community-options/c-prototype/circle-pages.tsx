@@ -35,8 +35,7 @@ function joinedRelation(id:string){
   return id==='image'||id==='visual';
 }
 function isJoined(id:string){
-  if(typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('state')==='guest')return false;
-  return joinedRelation(id);
+  return signedIn()&&joinedRelation(id);
 }
 function setJoinedRelation(id:string,joined:boolean){
   storage.setItem(joinKey(id),joined?'1':'0');
@@ -166,7 +165,7 @@ export function DesktopCircleCommunity({state,go}:{state:string;go:Props['go']})
  const selectCircle=(id:string)=>go('circles'+(id?'?item='+id:''));
  const name=storage.getItem('cp-profile-name')||'林间';
  const avatar=storage.getItem('cp-profile-avatar');
- const guest=state==='guest';
+ const guest=state==='guest'||!signedIn();
  const feed=publicPostRows(db.records).filter(p=>(p.id!=='restore'||db.records.find(r=>r.id==='post-1')?.publicStatus==='公开')&&(selected?postCircle(p)?.id===selected.id:p.recommended)).sort((a,b)=>postDateOrder(b.date)-postDateOrder(a.date)||a.id.localeCompare(b.id));
  if(selectedId&&(!selected||['removed','forbidden'].includes(state)))return <State title="圈子暂不可访问" action="返回推荐" onAction={()=>selectCircle('')}/>;
  const publish=()=>{if(guest||!signedIn()){loginFor(go);return;}storage.setItem('cp-post-kind','post');if(selected){if(!isJoined(selected.id)){setNotice('加入圈子后即可在这里发布');return;}if((state==='closed'||closed(selected.id))){setNotice('圈子已停用，暂不可发布');return;}storage.setItem('cp-circle',selected.name);storage.setItem('cp-circle-id',selected.id);}else {storage.removeItem('cp-circle');storage.removeItem('cp-circle-id');}go('post-publish');};

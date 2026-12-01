@@ -32,3 +32,15 @@
 .hp-work,.hp-topic{border-radius:var(--community-work-radius)}
 .hp-work-info{padding:var(--community-work-caption-padding)}
 .hp-work-info>strong{font-size:var(--community-work-title-size)}
+
+.hp-root .hp-shortcuts button{border-radius:13px;border:1px solid #e1e6e3;box-shadow:0 2px 7px #334a3d06;transition:border-color .15s,background .15s}.hp-root .hp-shortcuts button:focus-visible,.hp-root .hp-banner:focus-visible{outline:3px solid #638e7d;outline-offset:3px}@media(hover:hover){.hp-root .hp-shortcuts button:hover{border-color:#a0b5a8;background:#f4f8f4}}@media(prefers-reduced-motion:reduce){.hp-root .hp-shortcuts button{transition:none}}
+
+.hp-discovery{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 16px}
+.hp-discovery h1{margin:0;font-size:clamp(24px,2vw,34px);font-weight:700;line-height:1.2;letter-spacing:-.02em}
+.hp-discovery nav{display:flex;align-items:center;gap:6px;font-size:14px}
+.hp-root .hp-discovery nav :is(a,button){padding:8px 12px;border-radius:6px;white-space:nowrap}
+.hp-root .hp-discovery nav a{background:#1b1d1b;color:#fff}
+.hp-root .hp-discovery nav button:hover{background:#f1f3f1}
+.hp-root .hp-banner{max-height:clamp(260px,21vw,340px)}
+.hp-root .hp-shortcuts button{padding-block:12px}
+.hp-root .hp-categories{margin-top:18px}

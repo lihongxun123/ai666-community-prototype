@@ -170,15 +170,23 @@ export function AigcManagement({
   }, [page, code, state]);
   useEffect(() => {
     mounted.current = true;
-    queueMicrotask(() => {
+    const refresh=()=>{
       try {
         setData(readAigcStore());
       } catch (e) {
         setReadError(e instanceof Error ? e.message : '加载失败');
       }
-    });
+    };
+    const storage=(event:StorageEvent)=>{if(event.key===systemStorageKey)refresh();};
+    queueMicrotask(refresh);
+    window.addEventListener('white-aigc-models',refresh);
+    window.addEventListener('white-aigc-generations',refresh);
+    window.addEventListener('storage',storage);
     return () => {
       mounted.current = false;
+      window.removeEventListener('white-aigc-models',refresh);
+      window.removeEventListener('white-aigc-generations',refresh);
+      window.removeEventListener('storage',storage);
     };
   }, []);
   useEffect(() => {
@@ -278,6 +286,7 @@ export function AigcManagement({
       const next = change(readAigcStore());
       localStorage.setItem(systemStorageKey, JSON.stringify(next));
       setData(next);
+      window.dispatchEvent(new Event('white-aigc-models'));
       message.success('保存成功');
       return true;
     } catch (e) {
@@ -732,7 +741,7 @@ export function AigcManagement({
       render: (_, row) => (
         <>
           {row.model_code}
-          <div className="am-muted">{row.series_code}</div>
+          <div className="am-muted">{stringValue(row.model_name_snapshot)||row.series_code}</div>
         </>
       ),
     },
@@ -1436,11 +1445,14 @@ export function AigcManagement({
                   [
                     ['series_code', '系列编码'],
                     ['model_code', '模型编码'],
+                    ['model_name_snapshot', '生成时的模型名称'],
                     ['output_type', '输出类型'],
                     ['cost_points', '消耗积分'],
                     ['aspect_ratio', '输入比例'],
                     ['mapped_ratio', '实际比例'],
                     ['resolution', '分辨率'],
+                    ['duration', '视频时长'],
+                    ['reference_video_name', '参考视频'],
                     ['work_no', '作品 ID'],
                     ['activity_code', '活动编码'],
                     ['request_id', '请求 ID'],
@@ -1486,10 +1498,10 @@ export function AigcManagement({
             {detail.input_images.length > 0 && (
               <MediaImages title="输入图片" values={detail.input_images} />
             )}
-            {detail.result_images.length > 0 && (
+            {detail.status==='1' && detail.result_images.length > 0 && (
               <MediaImages title="结果图片" values={detail.result_images} />
             )}
-            {detail.result_videos.length > 0 && (
+            {detail.status==='1' && detail.result_videos.length > 0 && (
               <>
                 <h3>结果视频</h3>
                 {detail.result_videos

@@ -1,0 +1,604 @@
+{
+  "origin": "http://127.0.0.1:3181",
+  "checkedAt": "2026-11-30T08:08:38.701Z",
+  "sourceEntries": 90,
+  "distinctTargets": 85,
+  "passed": 85,
+  "results": [
+    {
+      "target": "/community-options/b-prototype?page=aigc-generations",
+      "passed": true,
+      "sample": "生成状态 更多筛选 查 询 重 置 生成单号 模型 用户 ID 输出类型 生成状态 消耗积分 提示词 作品 ID 创建时间 操作 生成单号 模型 用户 ID 输出类型 生成状态 消",
+      "overflow": 0,
+      "landing": "aigc-generations"
+    },
+    {
+      "target": "/community-options/b-prototype?page=aigc-model-detail&code=image-standard",
+      "passed": true,
+      "sample": "返回模型列表 模型详情 调用与鉴权 用户表单与拼包 加载调用与鉴权",
+      "overflow": 0,
+      "landing": "aigc-model-detail"
+    },
+    {
+      "target": "/community-options/b-prototype?page=aigc-models",
+      "passed": true,
+      "sample": "输出类型 全部状态 查 询 重 置 新建模型 模型编码 模型名称 系列 厂商模型 输出类型 消耗积分 状态 更新时间 操作 模型编码 模型名称 系列 厂商模型 输出类型 消耗积分 ",
+      "overflow": 0,
+      "landing": "aigc-models"
+    },
+    {
+      "target": "/community-options/b-prototype?page=aigc-runtime-detail&code=image-standard",
+      "passed": true,
+      "sample": "返回模型列表 协议配置 编辑模型 模型编码 image-standard 模型名称 图片生成 所属系列 Gemini（gemini） 厂商模型 — 输出类型 图片 画面比例 1:1",
+      "overflow": 0,
+      "landing": "aigc-runtime-detail"
+    },
+    {
+      "target": "/community-options/b-prototype?page=aigc-series",
+      "passed": true,
+      "sample": "关键词 状态 全部 搜 索 重 置 新建系列 系列编码 名称 描述 状态 更新时间 操作 系列编码 名称 描述 状态 更新时间 操作 gemini Gemini Gemini 模型",
+      "overflow": 0,
+      "landing": "aigc-series"
+    },
+    {
+      "target": "/community-options/b-prototype?page=analytics-activity",
+      "passed": true,
+      "sample": "活动分析 社区任务 演示数据",
+      "overflow": 0,
+      "landing": "analytics-activity"
+    },
+    {
+      "target": "/community-options/b-prototype?page=analytics-content",
+      "passed": true,
+      "sample": "内容分析 社区内容 演示数据",
+      "overflow": 0,
+      "landing": "analytics-content"
+    },
+    {
+      "target": "/community-options/b-prototype?page=analytics-creation",
+      "passed": true,
+      "sample": "演示数据",
+      "overflow": 0,
+      "landing": "analytics-creation"
+    },
+    {
+      "target": "/community-options/b-prototype?page=analytics-growth",
+      "passed": true,
+      "sample": "演示数据",
+      "overflow": 0,
+      "landing": "analytics-growth"
+    },
+    {
+      "target": "/community-options/b-prototype?page=analytics-metrics",
+      "passed": true,
+      "sample": "原有指标 社区指标 演示数据",
+      "overflow": 0,
+      "landing": "analytics-metrics"
+    },
+    {
+      "target": "/community-options/b-prototype?page=analytics-overview",
+      "passed": true,
+      "sample": "演示数据",
+      "overflow": 0,
+      "landing": "analytics-overview"
+    },
+    {
+      "target": "/community-options/b-prototype?page=analytics-quality",
+      "passed": true,
+      "sample": "演示数据",
+      "overflow": 0,
+      "landing": "analytics-quality"
+    },
+    {
+      "target": "/community-options/b-prototype?page=analytics-users",
+      "passed": true,
+      "sample": "演示数据",
+      "overflow": 0,
+      "landing": "analytics-users"
+    },
+    {
+      "target": "/community-options/b-prototype?page=announcements",
+      "passed": true,
+      "sample": "请选择状态 搜 索 发布公告 公告ID 标题 目标人群 状态 阅读数 创建人 发布时间 更新时间 操作 公告ID 标题 目标人群 状态 阅读数 创建人 发布时间 更新时间 操作 A",
+      "overflow": 0,
+      "landing": "announcements"
+    },
+    {
+      "target": "/community-options/b-prototype?page=content-templates",
+      "passed": true,
+      "sample": "作品 ID 模板标题 内容类型 全部 搜 索 重 置 新增官方模板 作品 ID 封面 标题 分类 默认模型 单次积分 模板排序 展示状态 更新时间 操作 作品 ID 封面 标题 分",
+      "overflow": 0,
+      "landing": "content-templates"
+    },
+    {
+      "target": "/community-options/b-prototype?page=op-event-edit&code=ai_image_challenge",
+      "passed": true,
+      "sample": "新增活动 活动 ID 活动名称 活动类型 全部 活动状态 全部 搜 索 重 置 封面 活动 类型 活动时间 状态 操作 封面 活动 类型 活动时间 状态 操作 国庆七天乐 guoq",
+      "overflow": 0,
+      "landing": "op-event-edit"
+    },
+    {
+      "target": "/community-options/b-prototype?page=op-events",
+      "passed": true,
+      "sample": "新增活动 活动 ID 活动名称 活动类型 全部 活动状态 全部 搜 索 重 置 封面 活动 类型 活动时间 状态 操作 封面 活动 类型 活动时间 状态 操作 国庆七天乐 guoq",
+      "overflow": 0,
+      "landing": "op-events"
+    },
+    {
+      "target": "/community-options/b-prototype?page=op-invite",
+      "passed": true,
+      "sample": "刷 新 邀请活动配置 当前活动 邀请有礼 活动状态 进行中 活动时间 长期有效 最高奖励 10000 积分 搜 索 重 置 邀请人 累计邀请 已激活 累计奖励 最近邀请时间 操作 ",
+      "overflow": 0,
+      "landing": "op-invite"
+    },
+    {
+      "target": "/community-options/b-prototype?page=op-login-popup",
+      "passed": true,
+      "sample": "弹窗标题 是否弹出 刷 新 保存设置 子项 ID 标题关键词 状态 全部 搜 索 重 置 新建子项 子项 ID 标题 描述 活动大图 按钮文案 跳转配置 状态 排序 操作 子项 I",
+      "overflow": 0,
+      "landing": "op-login-popup"
+    },
+    {
+      "target": "/community-options/b-prototype?page=op-points",
+      "passed": true,
+      "sample": "有效期配置 全部方向 全部业务类型 搜 索 重 置 更多筛选 流水 ID 用户 方向 状态 业务类型 业务单号 来源 积分变化 余额变化 到期时间 变更原因 变更时间 流水 ID ",
+      "overflow": 0,
+      "landing": "op-points"
+    },
+    {
+      "target": "/community-options/b-prototype?page=op-shop",
+      "passed": true,
+      "sample": "站点与产品 卡密库存 兑换记录 新增站点 ID 站点名称 域名 产品数量 备注 操作 ID 站点名称 域名 产品数量 备注 操作 dy 多元探索 https://duoyuanx.",
+      "overflow": 0,
+      "landing": "op-shop"
+    },
+    {
+      "target": "/community-options/b-prototype?page=op-slots",
+      "passed": true,
+      "sample": "首页 AI应用页 搜索页 新建投放 首页 Banner 模型广场 Banner 首页金刚区 Banner ID 查 询 重 置 ID 标题 描述 跳转链接 背景素材 状态 排序 操",
+      "overflow": 0,
+      "landing": "op-slots"
+    },
+    {
+      "target": "/community-options/b-prototype?page=op-taxonomy",
+      "passed": true,
+      "sample": "作品分类 帖子分类 教程板块 应用分类 内容话题 使用场景 模板模型 教程标签 新建作品分类 全部状态 重 置 名称 状态 手机简称 历史关联数 顺序 操作 名称 状态 手机简称 ",
+      "overflow": 0,
+      "landing": "op-taxonomy"
+    },
+    {
+      "target": "/community-options/b-prototype?page=paid-memberships",
+      "passed": true,
+      "sample": "付费会员 会员档位 会员优惠 会员订单 年卡兑换码 操作记录 在售档位 新增会员档位 升档顺序 档位和时长 常规售价 开通积分 商城折扣 活动奖励 每日签到 装扮 赠礼 操作 1 ",
+      "overflow": 0,
+      "landing": "paid-memberships"
+    },
+    {
+      "target": "/community-options/b-prototype?page=post-detail&id=post-1",
+      "passed": true,
+      "sample": "← 返回帖子列表 已公开 已通过 post-1 旧照片修复时，我先做的三件事 下架 取消圈内置顶 移出圈子 内容 评论 先保存原图副本，再观察划痕和人物细节。 维护与展示信息 作者",
+      "overflow": 0,
+      "landing": "post-detail"
+    },
+    {
+      "target": "/community-options/b-prototype?page=posts",
+      "passed": true,
+      "sample": "新建帖子 关键词 状态 全部 圈子 全部 查 询 重 置 来源 全部 创建时间 内容 作者 / 来源 圈子 公开状态 审核状态 更新时间 操作 内容 作者 / 来源 圈子 公开状态",
+      "overflow": 0,
+      "landing": "posts"
+    },
+    {
+      "target": "/community-options/b-prototype?page=reviews",
+      "passed": true,
+      "sample": "关键词 查 询 重 置 更多筛选 内容提交 评论审核 提交内容 类型 作者 提交时间 公开状态 操作 提交内容 类型 作者 提交时间 公开状态 操作 旧照片修复时，我先做的三件事 ",
+      "overflow": 0,
+      "landing": "reviews"
+    },
+    {
+      "target": "/community-options/b-prototype?page=system-admins",
+      "passed": true,
+      "sample": "查 询 重 置 新建后台用户 管理员 ID 账号 / 名称 角色 账号状态 最后登录 创建时间 操作 管理员 ID 账号 / 名称 角色 账号状态 最后登录 创建时间 操作 ADM",
+      "overflow": 0,
+      "landing": "system-admins"
+    },
+    {
+      "target": "/community-options/b-prototype?page=system-logs",
+      "passed": true,
+      "sample": "全部来源模块 全部动作 更多筛选 查 询 重 置 日志 ID 动作 对象 ID 来源模块 操作人 变更说明 操作时间 操作 日志 ID 动作 对象 ID 来源模块 操作人 变更说明",
+      "overflow": 0,
+      "landing": "system-logs"
+    },
+    {
+      "target": "/community-options/b-prototype?page=system-permissions",
+      "passed": true,
+      "sample": "权限类型 全部状态 查 询 重 置 同步系统权限 新增权限 权限编码 权限名称 类型 前端标识 接口绑定 排序 状态 更新时间 操作 权限编码 权限名称 类型 前端标识 接口绑定 ",
+      "overflow": 0,
+      "landing": "system-permissions"
+    },
+    {
+      "target": "/community-options/b-prototype?page=system-roles",
+      "passed": true,
+      "sample": "全部状态 查 询 重 置 新建角色 角色 ID 角色名称 权限摘要 状态 后台用户数 更新时间 操作 角色 ID 角色名称 权限摘要 状态 后台用户数 更新时间 操作 ROLE-A",
+      "overflow": 0,
+      "landing": "system-roles"
+    },
+    {
+      "target": "/community-options/b-prototype?page=tutorial-detail&id=tutorial-1",
+      "passed": true,
+      "sample": "旧照片修复：从观察破损到复查 返回列表 编辑 下架 删除 教程编号 tutorial-1 所属板块 电商营销 浏览量 0 评论数 7 点赞数 0 发布状态 已发布 来源 官方 发布",
+      "overflow": 0,
+      "landing": "tutorial-detail"
+    },
+    {
+      "target": "/community-options/b-prototype?page=tutorials",
+      "passed": true,
+      "sample": "全部板块 重 置 已发布 草稿箱 发布教程 封面 标题 板块 浏览量 评论数 创建时间 操作 封面 标题 板块 浏览量 评论数 创建时间 操作 旧照片修复：从观察破损到复查 电商营",
+      "overflow": 0,
+      "landing": "tutorials"
+    },
+    {
+      "target": "/community-options/b-prototype?page=user-member-levels",
+      "passed": true,
+      "sample": "VIP1 启用 编辑 升级成长值 1000 签到奖励积分 10 签到奖励有效期 30 天 上移 VIP2 启用 编辑 升级成长值 2000 签到奖励积分 20 签到奖励有效期 30",
+      "overflow": 0,
+      "landing": "user-member-levels"
+    },
+    {
+      "target": "/community-options/b-prototype?page=user-register-sources",
+      "passed": true,
+      "sample": "新增注册来源 来源编码 渠道名称 排序 创建时间 更新时间 操作 来源编码 渠道名称 排序 创建时间 更新时间 操作 RS-DEMO-1 站内注册 website 10 2026-",
+      "overflow": 0,
+      "landing": "user-register-sources"
+    },
+    {
+      "target": "/community-options/b-prototype?page=users",
+      "passed": true,
+      "sample": "合并账号 批量发通知 通知发送记录 创建官方账号 用户 ID 用户昵称 账号类型 全部 注册来源 全部 等级 状态 全部 白名单 全部 注册时间 搜 索 重 置 用户 账号类型 注",
+      "overflow": 0,
+      "landing": "users"
+    },
+    {
+      "target": "/community-options/b-prototype?page=work-detail&id=work-1",
+      "passed": true,
+      "sample": "← 返回作品列表 旧照片的新故事 work-1 已发布 用户原创 作品内容 评论 2 作品简介 围绕日常场景完成的一次视觉创作，记录画面与提示词的探索。 提示词 Prompt 柔和",
+      "overflow": 0,
+      "landing": "work-detail"
+    },
+    {
+      "target": "/community-options/b-prototype?page=works",
+      "passed": true,
+      "sample": "＋ 新建作品 关键词 分类 全部分类 电商营销 IP与文创 摄影 设计 生活 状态 全部状态 草稿 审核中 已发布 未通过 已下架 爆款 全部 是 否 查询 重置 更多筛选 ↓ 作",
+      "overflow": 0,
+      "landing": "works"
+    },
+    {
+      "target": "/community-options/c-prototype?page=activities&device=mobile",
+      "passed": true,
+      "sample": "当前活动 每周任务 未开始 2026-10-20 09:00 — 2026-10-31 23:59 最高可得 350 积分 查看详情 → 生图挑战 进行中 长期活动 最高可得 5,",
+      "overflow": 0,
+      "landing": "activities"
+    },
+    {
+      "target": "/community-options/c-prototype?page=activities&device=pc",
+      "passed": true,
+      "sample": "活动中心 参与创作，收获灵感与积分。 已结束 国庆七天乐 活动时间：2026-10-01 00:00 — 2026-10-07 23:59 最高可得 1,750 积分 查看活动 更",
+      "overflow": 0,
+      "landing": "activities"
+    },
+    {
+      "target": "/community-options/c-prototype?page=activity&item=ai_image_challenge&device=mobile",
+      "passed": true,
+      "sample": "进行中 生图挑战 最高可得 5,100 积分 长期活动 我的参与状态 尚未参与 立即参与 活动说明 活动任务 投稿作品 活动任务 待完成 +50 积分 发布图片作品 发布原创 AI",
+      "overflow": 0,
+      "landing": "activity"
+    },
+    {
+      "target": "/community-options/c-prototype?page=activity&item=ai_image_challenge&device=pc",
+      "passed": true,
+      "sample": "进行中 生图挑战 最高可得 5,100 积分 长期活动 我的参与状态 尚未参与 立即参与 活动说明 活动任务 投稿作品 活动任务 待完成 +50 积分 发布图片作品 发布原创 AI",
+      "overflow": 0,
+      "landing": "activity"
+    },
+    {
+      "target": "/community-options/c-prototype?page=activity&item=growth_7day&device=pc",
+      "passed": true,
+      "sample": "尚未解锁 七日成长计划 最高可得 300 积分 长期活动 我的参与状态 尚未解锁 尚未解锁 完成前置任务后解锁本活动。 活动说明 活动任务 活动任务 +20 积分 第 1 天：浏览",
+      "overflow": 0,
+      "landing": "activity"
+    },
+    {
+      "target": "/community-options/c-prototype?page=activity&item=newbie_task&device=mobile",
+      "passed": true,
+      "sample": "进行中 新手任务 最高可得 150 积分 长期活动 我的参与状态 已参与 · 任务进度见下方 去做任务 活动说明 活动任务 活动任务 待判定 +20 积分 注册成功，获得新人积分 ",
+      "overflow": 0,
+      "landing": "activity"
+    },
+    {
+      "target": "/community-options/c-prototype?page=activity&item=newbie_task&device=pc",
+      "passed": true,
+      "sample": "进行中 新手任务 最高可得 150 积分 长期活动 我的参与状态 已参与 · 任务进度见下方 去做任务 活动说明 活动任务 活动任务 待判定 +20 积分 注册成功，获得新人积分 ",
+      "overflow": 0,
+      "landing": "activity"
+    },
+    {
+      "target": "/community-options/c-prototype?page=activity&item=prompt_co_creation&device=pc",
+      "passed": true,
+      "sample": "已结束 Prompt 共创计划 最高可得 3,000 积分 2026-09-01 09:00 — 2026-09-30 23:59 我的参与状态 已结束 已结束 活动说明 活动任务",
+      "overflow": 0,
+      "landing": "activity"
+    },
+    {
+      "target": "/community-options/c-prototype?page=canvas-handoff&device=mobile",
+      "passed": true,
+      "sample": "正在同步账号 请稍候，正在核对社区登录状态。 返回社区",
+      "overflow": 0,
+      "landing": "canvas-handoff"
+    },
+    {
+      "target": "/community-options/c-prototype?page=community&device=mobile",
+      "passed": true,
+      "sample": "全部 电商营销 设计 IP与文创 摄影 写作 游戏 科普 历史 生活 日落之前 · 海边的最后一道光 多元拾光编辑部 128 旧照片的新故事 / 2 林间 163 一瓶夏日晴光 /",
+      "overflow": 0,
+      "landing": "community"
+    },
+    {
+      "target": "/community-options/c-prototype?page=community&tab=talk&device=pc",
+      "passed": true,
+      "sample": "推荐 影像练习圈 视觉创作圈 林 林间 · 1 2026-10-05 # 影像练习圈 旧照片修复时，我先做的三件事 将创作方法与实际使用条件写清楚。 展开全文 喜欢 36 收藏 8",
+      "overflow": 0,
+      "landing": "circles"
+    },
+    {
+      "target": "/community-options/c-prototype?page=create-result&device=mobile",
+      "passed": true,
+      "sample": "浏览官方模板 › 11.30 09:00 参考素材 1 张图片 参考图 1 图片模型 · 标准模型 16:9 10 积分 生图挑战 海边日落，浪花映着暖金色的光 生成成功 查看结果",
+      "overflow": 0,
+      "landing": "create"
+    },
+    {
+      "target": "/community-options/c-prototype?page=create&device=mobile",
+      "passed": true,
+      "sample": "浏览官方模板 › AI 灵感工作台 写下灵感，开始创作 图片生成 剧本创作 视频生成 ＋ 参考图 0/4 活动投稿 暂不参加 每周任务 生图挑战 Prompt 共创计划 图片生成 ",
+      "overflow": 0,
+      "landing": "create"
+    },
+    {
+      "target": "/community-options/c-prototype?page=create&device=pc",
+      "passed": true,
+      "sample": "AIGC 生成 让灵感成为作品 11/29 10:00 图片模型 · 创意模型 · 4:3 尝试柔和光线下的海边构图 本次生成未完成 请调整提示词或稍后重试 重新编辑 11/30 ",
+      "overflow": 0,
+      "landing": "create"
+    },
+    {
+      "target": "/community-options/c-prototype?page=create&state=create-image&device=mobile",
+      "passed": true,
+      "sample": "浏览官方模板 › AI 灵感工作台 写下灵感，开始创作 图片生成 剧本创作 视频生成 ＋ 参考图 0/4 活动投稿 暂不参加 每周任务 生图挑战 Prompt 共创计划 图片生成 ",
+      "overflow": 0,
+      "landing": "create"
+    },
+    {
+      "target": "/community-options/c-prototype?page=create&state=create-video&device=mobile",
+      "passed": true,
+      "sample": "浏览官方模板 › AI 灵感工作台 写下灵感，开始创作 图片生成 剧本创作 视频生成 ＋ 参考图 0/1 添加参考视频 活动投稿 暂不参加 Prompt 共创计划 视频生成 16:",
+      "overflow": 0,
+      "landing": "create"
+    },
+    {
+      "target": "/community-options/c-prototype?page=home&device=mobile",
+      "passed": true,
+      "sample": "教程 专题 社群 每日签到 领取今天的签到积分 › 精选专题 全部 商品上新内容指南 电商营销 图像修复 写作表达 爆款作品 全部 电商营销 设计 IP与文创 摄影 写作 游戏 科",
+      "overflow": 0,
+      "landing": "home"
+    },
+    {
+      "target": "/community-options/c-prototype?page=home&device=pc",
+      "passed": true,
+      "sample": "首页 AIGC 专题 AI应用 教程 圈子 模型广场 会员 活动 商城 邀请 通知 积分 100 签到 MakeNow 无限画布 一句话生成 想法变成画面 模型直通车 找到合适模型",
+      "overflow": 0,
+      "landing": "home"
+    },
+    {
+      "target": "/community-options/c-prototype?page=invite&device=mobile",
+      "passed": true,
+      "sample": "邀请好友，一起创作 每位好友三项奖励合计 200 积分 邀请奖励 查看规则 › 完成注册 好友成功建立邀请关系。 +50 积分 首次互动 好友首次有效点赞、评论或收藏作品或闪念。 ",
+      "overflow": 0,
+      "landing": "invite"
+    },
+    {
+      "target": "/community-options/c-prototype?page=invite&device=pc",
+      "passed": true,
+      "sample": "邀请好友，一起创作 每位好友三项奖励合计 200 积分 邀请明细 → 邀请奖励 查看规则 › 完成注册 好友成功建立邀请关系。 +50 积分 首次互动 好友首次有效点赞、评论或收藏",
+      "overflow": 0,
+      "landing": "invite"
+    },
+    {
+      "target": "/community-options/c-prototype?page=login&device=pc",
+      "passed": true,
+      "sample": "首页 AIGC 专题 AI应用 教程 圈子 模型广场 会员 活动 商城 邀请 通知 积分 100 签到 MakeNow 无限画布 一句话生成 想法变成画面 模型直通车 找到合适模型",
+      "overflow": 0,
+      "landing": "login"
+    },
+    {
+      "target": "/community-options/c-prototype?page=membership&device=pc",
+      "passed": true,
+      "sample": "返回社区首页 社区会员 手动续费，开通积分永久有效 我的会员订单 ↗ 选择会员 月卡 预览装扮 ¥25 / 1 个月 ¥39 会员体验周 开通可用 · 至 2026/12/05 1",
+      "overflow": 0,
+      "landing": "membership"
+    },
+    {
+      "target": "/community-options/c-prototype?page=mine&device=mobile",
+      "passed": true,
+      "sample": "林 林间 记录 AI 创作中的小发现 128 获赞 24 关注 36 粉丝 2 圈子 社区会员 查看会员权益与装扮 查看权益 › 查看我的公开主页 ↗ 积分中心 活动中心 每日签到",
+      "overflow": 0,
+      "landing": "mine"
+    },
+    {
+      "target": "/community-options/c-prototype?page=mine&device=pc",
+      "passed": true,
+      "sample": "林 林间 记录 AI 创作中的小发现 编辑资料 128 获赞 24 关注 36 粉丝 2 圈子 社区会员 查看会员权益与装扮 查看权益 › 查看我的公开主页 ↗ 积分 100 › ",
+      "overflow": 0,
+      "landing": "mine"
+    },
+    {
+      "target": "/community-options/c-prototype?page=mine&panel=content&device=mobile",
+      "passed": true,
+      "sample": "林 林间 记录 AI 创作中的小发现 128 获赞 24 关注 36 粉丝 2 圈子 社区会员 查看会员权益与装扮 查看权益 › 查看我的公开主页 ↗ 积分中心 活动中心 每日签到",
+      "overflow": 0,
+      "landing": "mine"
+    },
+    {
+      "target": "/community-options/c-prototype?page=mine&panel=records&device=mobile",
+      "passed": true,
+      "sample": "林 林间 记录 AI 创作中的小发现 128 获赞 24 关注 36 粉丝 2 圈子 社区会员 查看会员权益与装扮 查看权益 › 查看我的公开主页 ↗ 积分中心 活动中心 每日签到",
+      "overflow": 0,
+      "landing": "mine"
+    },
+    {
+      "target": "/community-options/c-prototype?page=mine&panel=submissions&device=mobile",
+      "passed": true,
+      "sample": "林 林间 记录 AI 创作中的小发现 128 获赞 24 关注 36 粉丝 2 圈子 社区会员 查看会员权益与装扮 查看权益 › 查看我的公开主页 ↗ 积分中心 活动中心 每日签到",
+      "overflow": 0,
+      "landing": "mine"
+    },
+    {
+      "target": "/community-options/c-prototype?page=model-plaza&device=pc",
+      "passed": true,
+      "sample": "多元模型服务 查看模型能力与服务价格 ↗ 全部 9 文本 3 图片 3 音频 0 视频 3 Google 文本 gemini-3.1-pro-preview ↗ 适合需要广泛世界知",
+      "overflow": 0,
+      "landing": "model-plaza"
+    },
+    {
+      "target": "/community-options/c-prototype?page=model-plaza&model=midjourney&device=pc",
+      "passed": true,
+      "sample": "多元模型服务 查看模型能力与服务价格 ↗ 继续查看 midjourney 打开对应模型服务 ↗ 全部 9 文本 3 图片 3 音频 0 视频 3 Google 文本 gemini-",
+      "overflow": 0,
+      "landing": "model-plaza"
+    },
+    {
+      "target": "/community-options/c-prototype?page=notifications&device=mobile",
+      "passed": true,
+      "sample": "全部 互动 通知 公告 周末观察回复了你的评论 可以先整理参考素材，再确定画面效果。 今天 10:32 签到积分已到账 +20 今天 09:15 作品修改审核结果 本次修改已通过 ",
+      "overflow": 0,
+      "landing": "notifications"
+    },
+    {
+      "target": "/community-options/c-prototype?page=notifications&device=pc",
+      "passed": true,
+      "sample": "全部 互动 通知 公告 全部已读 ↻ 周末观察回复了你的评论 可以先整理参考素材，再确定画面效果。 今天 10:32 签到积分已到账 +20 今天 09:15 作品修改审核结果 本",
+      "overflow": 0,
+      "landing": "notifications"
+    },
+    {
+      "target": "/community-options/c-prototype?page=official-templates&device=pc",
+      "passed": true,
+      "sample": "全部 热门 图片 视频 文本 漫剧 话题 全部话题 光影练习 图片 · Seedream 日落之前 · 海边的最后一道光 围绕日常场景完成的一次视觉创作，记录画面与提示词的探索。 ",
+      "overflow": 0,
+      "landing": "official-templates"
+    },
+    {
+      "target": "/community-options/c-prototype?page=points&device=mobile",
+      "passed": true,
+      "sample": "可用积分 100 限时 100 分 · 永久 0 分 今日获得 +0 近 7 日 +0 待到账 0 100 积分将于 2026-12-05 10:20 到期 到期明细 › AI 商",
+      "overflow": 0,
+      "landing": "points"
+    },
+    {
+      "target": "/community-options/c-prototype?page=points&device=pc",
+      "passed": true,
+      "sample": "可用积分 100 限时 100 分 · 永久 0 分 今日获得 +0 近 7 日获得 +0 待到账 0 AI 商城 用积分兑换创作权益 发现可兑换的 AI 体验权益 去兑换 100",
+      "overflow": 0,
+      "landing": "points"
+    },
+    {
+      "target": "/community-options/c-prototype?page=points&state=records&device=mobile",
+      "passed": true,
+      "sample": "积分明细 查看到期明细 › 创作体验奖励 2026-10-05 · 已到账 +100",
+      "overflow": 0,
+      "landing": "points"
+    },
+    {
+      "target": "/community-options/c-prototype?page=post-edit&device=pc",
+      "passed": true,
+      "sample": "图片 视频 文本 图片素材 0/4 添加图片 标题 0 / 60 字 作品介绍（选填） 0 / 20,000 字 创作信息 提示词（必填） 使用模型（选填） 发布设置 投稿活动 不",
+      "overflow": 0,
+      "landing": "post-edit"
+    },
+    {
+      "target": "/community-options/c-prototype?page=profile-edit&device=mobile",
+      "passed": true,
+      "sample": "林 更换头像 支持 JPG、PNG，不超过 5MB 昵称 2/20 性别 男 女 个人简介 0/80 账号与绑定 手机号 绑定后可使用手机号登录 去绑定 › 微信 微信账号已绑定 ",
+      "overflow": 0,
+      "landing": "profile-edit"
+    },
+    {
+      "target": "/community-options/c-prototype?page=shop-records&device=mobile",
+      "passed": true,
+      "sample": "共 10 条兑换记录 十元卡密 多元探索 · 兑换失败 · 10/03 08:03 原扣除 1000 积分 兑换失败 · 已返还，恢复可用0积分。原积分已过期（北京时间10月4日0",
+      "overflow": 0,
+      "landing": "shop-records"
+    },
+    {
+      "target": "/community-options/c-prototype?page=shop&device=mobile",
+      "passed": true,
+      "sample": "多元拾光 · 积分权益 用积分兑换 AI 产品权益 我的积分 100 可兑换商品 5 件 多元探索 3 件 两元卡密 200 积分 兑换 五元卡密 500 积分 兑换 十元卡密 1",
+      "overflow": 0,
+      "landing": "shop"
+    },
+    {
+      "target": "/community-options/c-prototype?page=shop&device=pc",
+      "passed": true,
+      "sample": "AI 商城 用积分开启更多 AI 创作可能 兑换记录 用积分兑换 AI 产品权益 让优质的 AI 工具，助你创造更多可能 我的积分 100 积分明细 多元探索 释放你的 AI 创造",
+      "overflow": 0,
+      "landing": "shop"
+    },
+    {
+      "target": "/community-options/c-prototype?page=tutorial&item=restore&device=pc",
+      "passed": true,
+      "sample": "电商营销 · 多元拾光编辑部 旧照片修复：从观察破损到复查 保留原图，逐处处理损伤，最后检查真实细节。 本篇内容 开始学习 → 本篇目录 评论与交流 目标 保留真实细节，完成一次自",
+      "overflow": 0,
+      "landing": "tutorial"
+    },
+    {
+      "target": "/community-options/c-prototype?page=tutorials&device=pc",
+      "passed": true,
+      "sample": "多元拾光 · 创作课堂 跟着教程 开始你的创作 从真实案例出发，把方法用在下一次创作里。 全部 影像处理 文字创作 电商营销 视觉设计 影像处理 多元拾光官方 照片修复：如何检查肤",
+      "overflow": 0,
+      "landing": "tutorials"
+    },
+    {
+      "target": "/community-options/c-prototype?page=work&item=restore&device=mobile",
+      "passed": true,
+      "sample": "旧照片的新故事 喜欢 142 收藏 42 评论 2 分享 围绕日常场景完成的一次视觉创作，记录画面与提示词的探索。 提示词 柔和的自然光，细腻的纹理，干净的画面构图，保留真实细节。",
+      "overflow": 0,
+      "landing": "work"
+    },
+    {
+      "target": "/community-options/c-prototype?page=work&item=restore&device=pc",
+      "passed": true,
+      "sample": "评论 2 周 周末观察 9月24日 11:00 这一步如果只有手机，先准备什么最合适？ 回复赞查看 1 条回复 我 我 该评论暂不可见 内容未通过审核，请调整后重新发布。 0/10",
+      "overflow": 0,
+      "landing": "work"
+    },
+    {
+      "target": "/community-options/c-prototype?page=work&item=sea&state=video&device=mobile",
+      "passed": true,
+      "sample": "日落之前 · 海边的最后一道光 喜欢 128 收藏 36 评论 2 分享 围绕日常场景完成的一次视觉创作，记录画面与提示词的探索。 提示词 柔和的自然光，细腻的纹理，干净的画面构图",
+      "overflow": 0,
+      "landing": "work"
+    },
+    {
+      "target": "/share/shareIndex?work_no=sea",
+      "passed": true,
+      "sample": "评论 2 周 周末观察 9月24日 11:00 这一步如果只有手机，先准备什么最合适？ 回复赞查看 1 条回复 我 我 该评论暂不可见 内容未通过审核，请调整后重新发布。 0/10",
+      "overflow": 0,
+      "landing": "work"
+    },
+    {
+      "target": "/works/publish?device=mobile",
+      "passed": true,
+      "sample": "图片 视频 文本 图片素材 0/4 添加图片 标题 0 / 60 字 作品介绍（选填） 0 / 20,000 字 创作信息 提示词（必填） 使用模型（选填） 发布设置 投稿活动 不",
+      "overflow": 0,
+      "landing": "post-edit"
+    }
+  ]
+}

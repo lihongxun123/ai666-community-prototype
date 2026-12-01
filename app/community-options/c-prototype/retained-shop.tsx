@@ -1,8 +1,10 @@
 'use client';
+import {membership} from '../membership/state';
+import {membershipDestination} from '../membership/page-content';
 import {useFeedbackExpiry} from './transient-feedback';
 /* oxlint-disable next/no-img-element -- The artwork is copied from the local C-end repository. */
 import { useEffect, useRef, useState } from 'react';
-import { pointBalance, prototypeStore, shopRecords, type ShopRecord } from './storage';
+import { pointBalance, subscribePointsChange,prototypeStore, shopRecords, type ShopRecord } from './storage';
 import { readShopProducts, consumeStock, readShopSites, productAvailable, type ShopProduct } from '../b-prototype/operations-data';
 import './retained-shop.css';
 
@@ -40,7 +42,8 @@ export function RetainedShop({ page, state, go }: Props) {
   const [records, setRecords] = useState<ShopRecord[]>(displayRecords);
   const [catalog,setCatalog]=useState(readShopProducts);
   const [selectedBase, setSelected] = useState<Product>(returningProduct);
-  const selected={...selectedBase,...catalog.find(item=>item.id===selectedBase.id)};
+  const currentProduct={...selectedBase,...catalog.find(item=>item.id===selectedBase.id)};
+  const selected={...currentProduct,price:membership.storeQuote(currentProduct.price).amount};
   const displayGroups=readShopSites().map(site=>({site:site.name,siteId:site.id,items:catalog.filter(p=>p.siteId===site.id&&productAvailable(p)).sort((a,b)=>a.price-b.price)})).filter(group=>group.items.length);
   const siteUrl = (site: string, siteId?: string) => {
     const raw = readShopSites().find(item => siteId ? item.id === siteId : item.name === site)?.url;
@@ -55,13 +58,14 @@ export function RetainedShop({ page, state, go }: Props) {
   const [recordsRetried, setRecordsRetried] = useState(false);
   const submitted = useRef(false);
   const [balance, setBalance] = useState(pointBalance);
+  useEffect(()=>subscribePointsChange(()=>setBalance(pointBalance())),[]);
   const dialog = useRef<HTMLDialogElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const result = records.find((item) => item.status === 'success' && item.productId === selected.id);
   const resultUrl = siteUrl(result?.site || selected.site, result?.siteId || selected.siteId);
   const visibleRecords = records.slice(0, recordLimit);
   const hasMoreRecords = recordLimit < records.length;
-  const displayedBalance = exchangeState === 'insufficient' ? Math.max(0, selected.price - 1) : exchangePage ? Math.max(balance, selected.price + 50) : balance;
+  const displayedBalance = exchangeState === 'insufficient' ? Math.max(0, selected.price - 1) : reviewFixture&&exchangePage ? Math.max(balance, selected.price + 50) : balance;
   const available = displayedBalance >= selected.price;
   const validPrice = Number.isFinite(selected.price) && selected.price >= 0;
   const soldout = ['soldout','unavailable'].includes(exchangeState) || !productAvailable(selected) || Number(selected.stock) <= 0;
@@ -137,7 +141,7 @@ export function RetainedShop({ page, state, go }: Props) {
     const latest=readShopProducts();
     const stock=latest.find(item=>item.id===selected.id);
     if(!stock||!productAvailable(stock)||stock.stock<=0){setNotice('该商品暂不可兑换，积分未扣除。');setCatalog(latest);return}
-    if(stock.price!==selected.price){setCatalog(latest);setNotice('商品积分条件已更新，请重新核对后确认。');return;}
+    if(membership.storeQuote(stock.price).amount!==selected.price){setCatalog(latest);setNotice('商品积分条件已更新，请重新核对后确认。');return;}
     submitted.current = true;
     const next: ShopRecord = {
       id: `demo-${Date.now()}`, productId:selected.id, siteId:selected.siteId, name: selected.name, site: selected.site,
@@ -146,6 +150,7 @@ export function RetainedShop({ page, state, go }: Props) {
     if(!consumeStock(selected.id,next.id)){submitted.current = false;setNotice('商品暂缺货，积分未扣除。');return;}
     const updated = [next, ...readRecords()];
     prototypeStore.setItem('cp-shop-records', JSON.stringify(updated));
+    window.dispatchEvent(new Event('cp-task-change'));
     setCatalog(readShopProducts());
     setRecords(displayRecords());
     setBalance(pointBalance());
@@ -208,7 +213,7 @@ export function RetainedShop({ page, state, go }: Props) {
         {desktop && <div className={`rs-voucher ${item.siteId==='mirror'?'rs-voucher-mirror':''}`}><span>{item.site}</span><strong>{item.siteId==='dy'?<><small>¥</small>{item.id==='dy-two'?2:item.id==='dy-five'?5:item.id==='dy-ten'?10:item.name}</>:item.id==='mirror-day'?'1天':item.id==='mirror-week'?'7天':item.name}</strong><small>{item.siteId==='dy'?'AI 让灵感发生':'让 AI 持续陪伴'}</small>{item.siteId==='mirror'&&<img src="/home-prototype/icons/calendar-check-line.svg" alt="" />}</div>}
         <h4>{item.name}</h4>
         {desktop && <p>{item.description}</p>}
-        <div><strong>{item.price}</strong><span> 积分</span><button type="button" disabled={item.status==='已停用'||Number(item.stock)<=0} onClick={() => openProduct(item)} aria-label={`兑换 ${item.name}`}>{item.status==='已停用'?'已停用':Number(item.stock)<=0?'暂缺货':'兑换'}</button></div>
+        <div><strong>{membership.storeQuote(item.price).amount}</strong><span> 积分</span><button type="button" disabled={item.status==='已停用'||Number(item.stock)<=0} onClick={() => openProduct(item)} aria-label={`兑换 ${item.name}`}>{item.status==='已停用'?'已停用':Number(item.stock)<=0?'暂缺货':'兑换'}</button></div>
       </article>)}</div>
     </section>)}
     <dialog ref={dialog} className={`rs-dialog${panel === 'records' ? ' rs-record-dialog' : ''}`} onCancel={close} onClose={close} aria-label={panelTitle}>
@@ -216,7 +221,7 @@ export function RetainedShop({ page, state, go }: Props) {
         {panel === 'confirm' && <><div className="rs-summary"><small>{selected.site}</small><h3>{selected.name}</h3><p>{selected.description}</p></div>
           <dl className="rs-details"><div><dt>当前积分</dt><dd>{displayedBalance.toLocaleString('zh-CN')} 积分</dd></div><div><dt>兑换所需</dt><dd>{selected.price} 积分</dd></div><div><dt>兑换后余额</dt><dd>{available && state !== 'insufficient' ? `${(displayedBalance - selected.price).toLocaleString('zh-CN')} 积分` : '—'}</dd></div></dl>
           <p className="rs-help">{exchangeState==='failure'?'兑换未成功，积分未扣除。可以重新兑换。':exchangeState==='submitting'?'正在提交兑换，请勿重复操作。':exchangeState==='price-changed'?'商品积分价格已更新，请核对当前价格后重新确认。':exchangeState==='unavailable'?'该商品已停止兑换，积分未扣除。':soldout ? '该商品库存不足，无法兑换。' : !available ? '当前积分不足，暂时无法兑换。' : exchangeState === 'unknown' ? '兑换结果待确认，请先查看兑换记录，避免重复提交。' : '确认后使用积分兑换。'}</p>
-          <div className="rs-actions"><button type="button" onClick={close}>{blockedExchange?'关闭':'取消'}</button>{exchangeState==='unknown'?<button type="button" className="rs-primary" onClick={showRecords}>查看兑换记录</button>:<button type="button" className="rs-primary" disabled={!validPrice || soldout || !available || blockedExchange} onClick={confirm}>{exchangeState==='submitting'?'兑换中…':validPrice ? `${exchangeState==='failure'?'重新兑换':'确认兑换'} · ${selected.price} 积分` : '积分条件暂不可用'}</button>}</div></>}
+          <div className="rs-actions">{!available&&<button onClick={()=>go(membershipDestination("store","shop?item="+encodeURIComponent(selected.id)))}>查看会员权益</button>}<button type="button" onClick={close}>{blockedExchange?'关闭':'取消'}</button>{exchangeState==='unknown'?<button type="button" className="rs-primary" onClick={showRecords}>查看兑换记录</button>:<button type="button" className="rs-primary" disabled={!validPrice || soldout || !available || blockedExchange} onClick={confirm}>{exchangeState==='submitting'?'兑换中…':validPrice ? `${exchangeState==='failure'?'重新兑换':'确认兑换'} · ${selected.price} 积分` : '积分条件暂不可用'}</button>}</div></>}
         {panel === 'success' && <><div className="rs-success"><span aria-hidden="true">✓</span><strong>{result?.name || selected.name}</strong><p>积分兑换已完成</p></div><div className="rs-code"><span>您的卡密</span><code>{result?.code || 'DEMO-NOT-VALID'}</code><button type="button" onClick={() => copyCode(result || {id: 'sample-success', code: 'DEMO-NOT-VALID'})}>{copied === (result?.id || 'sample-success') ? '已复制' : '复制'}</button></div><small>卡密可在兑换记录中再次查看。</small><div className="rs-actions"><button type="button" onClick={close}>完成</button>{resultUrl && <a className="rs-primary" href={resultUrl} target="_blank" rel="noopener noreferrer">前往产品站点 ↗</a>}</div></>}
         {panel === 'records' && <>{recordsBody}<div className="rs-actions"><button type="button" onClick={close}>关闭</button></div></>}
         {notice && <output className="rs-notice">{notice}</output>}

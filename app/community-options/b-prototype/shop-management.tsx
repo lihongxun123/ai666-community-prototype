@@ -40,6 +40,7 @@ import {
   type OpRow,
 } from './operations-model';
 import { UserIdentity, demoUserIdentityId } from './user-identity';
+import { allowsDemoAdminAction } from './account-action-permissions';
 import './shop-management.css';
 
 type Tab = 'catalog' | 'inventory' | 'records';
@@ -138,7 +139,14 @@ export function ShopManagement({
   const bypass = useRef(false),
     failedOnce = useRef(false),
     mutation = useRef<{ bucket: Bucket; id: string } | null>(null);
-  const denied = state === 'permission-denied';
+  const denied = ['permission-denied','no-permission'].includes(state);
+  const canViewStock=allowsDemoAdminAction('store-config:card-key-view',state);
+  const legacyWrite=['store-config:create','store-config:edit'].some(permission=>allowsDemoAdminAction(permission,state));
+  const canWriteStock=canViewStock&&(legacyWrite||allowsDemoAdminAction('store-config:card-key-write',state));
+  const canEditSite=legacyWrite||allowsDemoAdminAction('store-config:site-edit',state);
+  const canEditProduct=legacyWrite||allowsDemoAdminAction('store-config:product-edit',state);
+  const canWrite=(kind:Editor['kind'])=>kind==='stock'?canWriteStock:kind==='site'?canEditSite:canEditProduct;
+  const activeTab=tab==='inventory'&&!canViewStock?'catalog':tab;
   const refresh = useCallback(() => {
     setSites(readShopSites());
     setProducts(readShopProducts());
@@ -199,6 +207,7 @@ export function ShopManagement({
     };
   }, [dirty, saving, message, modal]);
   const open = (next: Editor) => {
+    if(!canWrite(next.kind))return;
     bypass.current = false;
     failedOnce.current = false;
     form.resetFields();
@@ -254,7 +263,7 @@ export function ShopManagement({
     }
   };
   const save = async () => {
-    if (!editor) return;
+    if (!editor||!canWrite(editor.kind)) return;
     try {
       const values = await form.validateFields();
       const ok = await attempt(
@@ -348,6 +357,7 @@ export function ShopManagement({
     id: string,
     name: string,
   ) => {
+    if(!canWrite(kind))return;
     failedOnce.current = false;
     modal.confirm({
       title:
@@ -409,7 +419,7 @@ export function ShopManagement({
         text(r.redeemType) ||
         text(r.redeem_type_str) ||
         (Number(r.price) > 0 ? '积分兑换' : r.type),
-      status: r.status === '未兑换' ? '未兑换' : '已兑换',
+      status: r.status==='成功'?'已兑换':r.status,
       createdAt:
         stock.find((s) => s.recordId === r.id)?.createdAt || text(r.createdAt),
       exchangedAt: text(r.at),
@@ -490,7 +500,7 @@ export function ShopManagement({
         <Space size={0}>
           <Button
             type="link"
-            disabled={denied}
+            disabled={!canEditProduct}
             onClick={() =>
               open({ kind: 'product', id: p.id, siteId: p.siteId })
             }
@@ -500,7 +510,7 @@ export function ShopManagement({
           <Button
             danger
             type="link"
-            disabled={denied}
+            disabled={!canEditProduct}
             onClick={() => confirmDelete('product', p.id, p.name)}
           >
             删除
@@ -514,21 +524,21 @@ export function ShopManagement({
     <section className="shop-management">
       {initialTab !== 'records' && <div className="shop-tab-shell">
         <Tabs
-          activeKey={tab}
+          activeKey={activeTab}
           onChange={(t) => {
             setTab(t as Tab);
             setPage(1);
           }}
           items={[
             { key: 'catalog', label: '站点与产品' },
-            { key: 'inventory', label: '卡密库存' },
+            ...(canViewStock?[{ key: 'inventory', label: '卡密库存' }]:[]),
             { key: 'records', label: '兑换记录' },
           ]}
         />
-        {tab === 'catalog' && (
+        {activeTab === 'catalog' && (
           <Button
             type="primary"
-            disabled={denied || loadingFailed}
+            disabled={!canEditSite || loadingFailed}
             onClick={() => open({ kind: 'site' })}
           >
             新增站点
@@ -553,7 +563,7 @@ export function ShopManagement({
         />
       ) : (
         <>
-          {tab === 'catalog' && (
+          {activeTab === 'catalog' && (
             <div className="shop-panel">
               <Table
                 size="small"
@@ -594,7 +604,7 @@ export function ShopManagement({
                       <Space size={0}>
                         <Button
                           type="link"
-                          disabled={denied}
+                          disabled={!canEditSite}
                           onClick={() => open({ kind: 'site', id: s.id })}
                         >
                           编辑
@@ -602,7 +612,7 @@ export function ShopManagement({
                         <Button
                           type="link"
                           danger
-                          disabled={denied}
+                          disabled={!canEditSite}
                           onClick={() => confirmDelete('site', s.id, s.name)}
                         >
                           删除
@@ -614,7 +624,7 @@ export function ShopManagement({
               />
             </div>
           )}
-          {tab === 'inventory' && (
+          {activeTab === 'inventory' && (
             <>
               <div className="shop-panel shop-toolbar">
                 <Space wrap size={8}>
@@ -674,7 +684,7 @@ export function ShopManagement({
                 </Space>
                 <Button
                   type="primary"
-                  disabled={!productId || denied}
+                  disabled={!productId || !canWriteStock}
                   onClick={() => open({ kind: 'stock', productId })}
                 >
                   新增卡密
@@ -768,7 +778,7 @@ export function ShopManagement({
                           <Button
                             type="link"
                             danger
-                            disabled={denied}
+                            disabled={!canWriteStock}
                             onClick={() => confirmDelete('stock', s.id, s.code)}
                           >
                             删除
@@ -781,7 +791,7 @@ export function ShopManagement({
               </div>
             </>
           )}
-          {tab === 'records' && (
+          {activeTab === 'records' && (
             <>
               <div className="shop-panel shop-filter">
                 <Form layout="inline">
@@ -825,9 +835,10 @@ export function ShopManagement({
                         '未兑换',
                         '积分兑换',
                         '卡密兑换',
-                        '成功',
+                        '已兑换',
                         '兑换处理中',
                         '返还处理中',
+                        '已返还',
                         '失败',
                       ].map((s) => ({ label: s, value: s }))}
                       onChange={(s) => setFilters({ ...filters, status: s })}
@@ -919,7 +930,7 @@ export function ShopManagement({
         <div className="shop-drawer-toolbar">
           <Button
             type="primary"
-            disabled={denied}
+            disabled={!canEditProduct}
             onClick={() => open({ kind: 'product', siteId: drawerSite! })}
           >
             新增产品
@@ -1129,11 +1140,11 @@ export function ShopManagement({
       </Modal>
       <Modal
         title="卡密详情"
-        open={!!detail}
+        open={!!detail&&canViewStock}
         footer={null}
         onCancel={() => setDetail(null)}
       >
-        {detail && (
+        {detail&&canViewStock&&(
           <Descriptions
             bordered
             size="small"

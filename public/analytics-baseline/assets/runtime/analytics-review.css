@@ -1,0 +1,20 @@
+.analytics-extra{margin:12px 0 18px;padding:16px;border:1px solid #dfe6ee;border-radius:10px;background:#f7faff;color:#223b54}
+.analytics-extra h3,.analytics-extra h4{margin:0 0 8px}.analytics-extra p{margin:4px 0 10px;color:#51667b}
+.analytics-stock-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.analytics-stock-grid dl{display:grid;grid-template-columns:1fr auto;margin:0;gap:4px 12px}
+.analytics-stock-grid dd{margin:0;font-variant-numeric:tabular-nums}
+[data-overview-duration-samples]{margin:10px 0 0}
+[data-submission-coverage][hidden],.analytics-report-dialog [hidden]{display:none!important}
+.analytics-report-dialog{position:fixed;width:min(1024px,calc(100% - 28px));max-height:calc(100% - 28px);box-sizing:border-box;margin:auto;padding:18px 22px;border:1px solid #dce6f0;border-radius:12px;box-shadow:0 22px 64px #17273955;background:#fff;color:#172d45}
+.analytics-report-dialog::backdrop{background:#16253666}
+.analytics-report-dialog header,.analytics-report-toolbar,.analytics-report-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.analytics-report-dialog header,.analytics-report-toolbar{justify-content:space-between;gap:15px}
+.analytics-report-dialog h2{margin:0;font-size:22px;line-height:1.4}
+.analytics-report-toolbar{margin:12px 0}.analytics-report-toolbar fieldset{display:flex;gap:12px;padding:4px 10px 7px;border:1px solid #dce6f0;border-radius:7px}
+.analytics-report-toolbar legend{margin:0;width:auto;padding:0 5px;color:#526b82;font-size:12px}
+.analytics-report-toolbar label{white-space:nowrap}
+.analytics-report-note{padding:8px 12px;background:#eaf4ff;border-radius:5px;color:#344f69}
+.analytics-report-operator-note{display:grid;gap:5px}.analytics-report-operator-note textarea{padding:7px 9px;border:1px solid #c8d7e7;border-radius:5px;resize:vertical;font:inherit}
+.analytics-report-dialog figure{margin:8px 0 14px}.analytics-report-dialog canvas{display:block;width:100%;height:auto;border-radius:7px}
+.analytics-report-dialog summary{cursor:pointer}.analytics-report-exact{width:100%;border-collapse:collapse}.analytics-report-exact td{padding:5px;border-top:1px solid #e6edf5}.analytics-report-dialog .btn:focus-visible{outline:2px solid #1677ff;outline-offset:2px}
+@media(max-width:620px){.analytics-stock-grid{grid-template-columns:1fr}.analytics-report-dialog{padding:12px}}

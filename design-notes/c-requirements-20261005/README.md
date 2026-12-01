@@ -1,33 +1,22 @@
-# C 端需求细化交付
+# 白版 C 端需求入口
 
-2026-10-05：当前覆盖 37 个 C 端注册页面标识，PC 30 个、移动端 32 个独立评审入口；入口数不含同页标签、弹层样本与通用反馈。8 组公共规则、B/C 联动清单及待明确条件共同作为设计研发输入。未修改真实 B/C 系统或执行生产写入。
+打开[完整 C 端需求](AI666_C端产品需求_设计研发版.md)，按页面名定位字段、动作、异常和验收。涉及跨页的通用口径看[公共规则](common-rules.md)，涉及运营配置和用户端结果看 [B/C 联动](b-c-linkage.md)，涉及一期范围和研发交接看[白版合并入口](../white-integration-20261130/README.md)及[产品决定](decisions.md)。
 
-- 当前一致性核对与完整改动页清单：[consistency-final-review.md](consistency-final-review.md)。
-- 产品交接主表：`alignment-review.md`，按模块列规则、双端承载、待验收项、阻塞范围与验收条件，并补同页标签和弹层。
-- 页面注册对照：`device-coverage.md`，仅证明正文存在与默认路由；构建、加载检查及旧资料修正归档在 `alignment-evidence-20261005.md`。
-- 决策执行拆分：`decisions.md`，保留父编号并细化问题、推荐、责任与通过条件；业务规则以各组已确认决定为准，余项为研发映射与验收核对。
+## 评审时先认清范围
 
-- 完整交接正文：`AI666_C端产品需求_设计研发版.md`。
-- 阅读台维护源：上级 `page-requirements-c.json`；公共源 `common-rules.md`；待明确源 `decisions.md`。
-- B 端设计输入：`b-c-linkage.md`。这是配置、状态和用户结果的依赖表，不代表 31 个 B 端页面已完成逐页设计。
-- 依据索引：`content-evidence.md`、`action-evidence.md`；独立复核：`independent-review.md`。
-- 验证：`verification.json`；PC 和手机所选页面排版分别见 `requirements-pc.png`、`requirements-mobile.png`。
-
-页面正文用字段表、动作或状态表和逐条验收表达。待明确条件保留具体问题与影响，不以旧代码默认值或模拟数据代替产品决定。原型仍可用代表样本演示，未接入生产不是原型缺陷。
+在白版阅读台可打开每页对应需求。一期交付范围以一期清单及最新产品决定为准。付费会员是白版一期首发项，8 项最终规则见[白版一期会员产品定稿](decisions.md#白版一期会员产品定稿)。搜索一期验收作品、帖子、教程、专题、圈子、作者六类，白版评审还可体验 AI 应用。真实账号、支付、账务和模型调用使用对应环境的验收记录。
 
 ## 维护
 
-修改阅读台页面 JSON、公共规则或待明确项后，在 Site 根目录运行：
+阅读台的 C 端逐页维护源为上级 `page-requirements-c.json`，共享源为 `common-rules.md`、`b-c-linkage.md` 和 `decisions.md`。改动后在原型仓根目录运行以下两条命令。
 
 ```text
 node design-notes/c-requirements-20261005/sync-delivery.mjs
 node scripts/validate-page-requirements.mjs
 ```
 
-同步脚本默认以当前阅读台 JSON 为源，生成完整交付文档及公共展示 JSON。`--merge` 仅用于本次分工稿首次整合，后续不要使用，否则会覆盖更新后的页面正文。`content-pages.json`、`action-pages.json` 是分工快照，后续不作为日常维护源。`sync-plans.mjs` 是本次已执行的旧方案纠偏脚本，不应例行重跑。
+同步脚本从当前阅读台 JSON 和共享源生成完整交付文档及公共展示 JSON。`content-pages.json`、`action-pages.json`、`--merge` 和 `sync-plans.mjs` 用于 10 月首次分工整合。
 
-## 验证范围
+## 2026-10-05 历史检查
 
-初次细化时的 36 页、86 个全阅读台注册项和浏览器样本证据保留在 `verification.json`，属于历史快照。新增独立查看结果页后，当前是 37 个 C 端标识、全阅读台 87 个注册项；本轮重新生成的覆盖结果见 `device-coverage.json`，本轮检查范围见 `alignment-review.md`。历史截图不作为当前全量页面验收证明。
-
-生产接口、真实结算和全部业务运行不在原型验收结论中。上线前仍需完成研发映射与真实服务验收，并据本稿另行完成设计和研发验收。
+10 月初次检查的浏览器样本见 [verification.json](verification.json)，当时的设备覆盖和模块边界见 [device-coverage.md](device-coverage.md) 与 [alignment-review.md](alignment-review.md)。当时的依据与复核分别保存在 [content-evidence.md](content-evidence.md)、[action-evidence.md](action-evidence.md) 和 [independent-review.md](independent-review.md)。
