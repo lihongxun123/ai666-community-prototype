@@ -1,4 +1,4 @@
-import {currentAccountId} from './active-account';
+import {currentAccountId,isAccountSessionActive} from './active-account';
 
 export const DAY_MS=86400000;
 const shanghai=8*3600000;
@@ -51,6 +51,7 @@ export function signCalendar(account=currentAccountId(),now=Date.now(),records:{
   return {today,day,week,rows,current,streak,plan,bonus};
 }
 export function completeSignIn(addMultiplier:(base:number)=>number,account=currentAccountId(),now=Date.now()){
+  if(new URLSearchParams(location.search).get('embed')!=='1'&&!isAccountSessionActive())throw new Error('请先登录再签到');
   const data=allSignIns(),calendar=signCalendar(account,now,data.filter(row=>row.accountId===account));
   if(calendar.current.entry)return calendar.current.entry;
   const base=calendar.current.planned,bonus=calendar.bonus;

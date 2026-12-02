@@ -6,16 +6,17 @@ import {currentAccountId} from '../active-account';
 import {writeTask,type PrototypeTask} from './storage';
 
 export const generationModes={image:{title:'图片生成'},text:{title:'剧本创作'},video:{title:'视频生成'}};
+export const generationDemoNotice='本地演示会保存提示词和参数，自定义内容不会生成文件。';
 export type GenerationMode=keyof typeof generationModes;
 export type GenerationTaskParameters={modelCode?:string;resolution?:string;duration?:string;referenceVideoName?:string};
-export function writeGenerationTask(task:PrototypeTask & GenerationTaskParameters,resultText?:string){
+export function writeGenerationTask(task:PrototypeTask & GenerationTaskParameters){
   const {id,modelCode,createdAt,points}=task;
   if(id&&modelCode&&createdAt&&points!==undefined){
     if(demoGenerationFailed(id))task={...task,status:'failed'};
     saveDemoGeneration({
       ...task,id,userId:currentAccountId(),modelCode,createdAt,points,
       kind:generationMode(task.item?.replace('light-','')),modelName:task.model||modelCode,
-      prompt:task.input||'',resultText,
+      prompt:task.input||'',output:task.output,
     });
   }
   const completed=['completed','success'].includes(task.status);

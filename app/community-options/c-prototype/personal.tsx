@@ -4,6 +4,8 @@ import {MembershipIdentity,membershipDestination} from '../membership/page-conte
 import {membership} from '../membership/state';
 import {hiddenPublicTarget} from './content-visibility';
 import {useB} from '../b-prototype/store';
+import {useContentModel} from '../b-prototype/content-model';
+import {visibleAuthorContent,useReceivedLikes,receivedLikesDescription} from './author-stats';
 import {persistentSubmissionMedia,submitCContent,useCSubmissions,changeCSubmissionState} from './c-submission-adapter';
 import {MediaPreview} from './media-preview';
 import {TransientFeedback} from './transient-feedback';
@@ -11,23 +13,27 @@ import {AccountBindings} from './account-bindings';
 import {countCharacters} from './business-text';
 import {mobileContentCategories} from './content-categories';
 import {invitationRules, personalPointsSample, pointChange, readDemoInviter, bindDemoInviter} from './personal-benefits-data';
-import {currentAccountId} from '../active-account';
+import {currentAccountId,defaultAccountId,readActiveAccount,subscribeAccount} from '../active-account';
 import {growthDay} from './growth-progress';
 import {inviteCodeFor,inviteDay,inviteLimits,inviteQuota,inviteStages,readInviteRelations} from '../invite-rewards';
 import {communityDate,completeSignIn,signCalendar} from '../sign-in';
 import {MessageCenter} from './messages';
 /* oxlint-disable react/react-compiler -- The login/draft upload buffers and timestamps are mutated only by user actions in this local prototype. */
-import { checkinRecords, pointBalance, subscribePointsChange,taskHistory, type PrototypeTask, followedAuthor, followedAuthors, followingCount, setAuthorFollowing, subscribeAuthorFollowing } from './storage';
+import { checkinRecords, pointBalance, subscribePointsChange, type PrototypeTask, followedAuthor, followedAuthors, followingCount, setAuthorFollowing, subscribeAuthorFollowing, profileName, profileAvatar, profileFanCount } from './storage';
 /* eslint-disable next/no-img-element, jsx-a11y/media-has-caption -- Bundled images and silent local media previews are intentional in this research prototype. */
 
 import { prototypeStore as sessionStorage, getFavorites, toggleFavorite, currentTarget } from './storage';
-import { sampleCircles, samplePosts, currentContentCircles, contentCircleId, contentCircleName } from './content-data';
+import { sampleCircles, samplePosts, currentContentCircles, contentCircleId, contentCircleName, contentMediaSrc, publicPostRows } from './content-data';
 import { defaultActivitySubmission, readActivitySubmissions, recordDemoActivitySubmission, updateActivitySubmissionContent, type ActivitySubmission } from '../b-prototype/operations-data';
+import {readUserSupport} from '../b-prototype/user-support-model';
 import {readManualActivityGrants} from '../b-prototype/operations-model';
 import { readPublishedEventConfigs, type EventConfig } from '../b-prototype/retained-event-config';
 import { readCActivities } from './retained-activities';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { LightWorkbench, GenerationResult } from './light-workbench';
+import { LightWorkbench, GenerationResult, readGenerationHistory } from './light-workbench';
+import type { GenerationTaskParameters } from './generation-model';
+import {generationDraft,taskOutput} from './generation-output';
+import {taskImages} from './member-return-media';
 import { CreationEntry } from './creation-entry';
 import { LoginOverlay } from './login-overlay';
 import './personal.css';
@@ -142,8 +148,20 @@ export const personalPages: Page[] = [
 
 const ASSET = '/home-prototype/';
 const img = (name: string) => `${ASSET}${name}.png`;
+const sampleAccount = () => currentAccountId()===defaultAccountId;
+function usePersonalFilter(key:string) {
+  const [filter,setFilter]=useState(()=>sessionStorage.getItem(key)||'全部');
+  return [filter,(value:string)=>{setFilter(value);sessionStorage.setItem(key,value);}] as const;
+}
+function joinedPersonalCircle(id:string) {
+  const stored=sessionStorage.getItem('cp-circle-joined:'+id);
+  if(stored!==null)return stored==='1';
+  if(id==='image'&&sessionStorage.getItem('cp-circle-joined')!==null)return sessionStorage.getItem('cp-circle-joined')==='1';
+  return sampleAccount()&&['image','visual'].includes(id);
+}
 let pendingUploads: File[] = [];
-let draftUploads: File[] = [];
+const draftUploads = new Map<string, File[]>();
+const draftUploadKey = (id:string) => currentAccountId()+':'+(new URLSearchParams(location.search).get('reviewScope')||'')+':'+id;
 let submissionUploads: File[] = [];
 
 function Button({
@@ -201,7 +219,7 @@ function Empty({
   return (
     <div className="cp-card cp-personal-empty">
       <h2>{title}</h2>
-      <p className="cp-muted">{detail}</p>
+      {detail&&<p className="cp-muted">{detail}</p>}
       {creationGo ? <CreationEntry go={creationGo} label={action || "去创作"} /> : action && onAction && <Button onClick={onAction}>{action}</Button>}
     </div>
   );
@@ -234,17 +252,19 @@ function Gate({
   go,
   children,
   requiresAccount = true,
+  loginDetail,
 }: {
   state: string;
   go: (page: string) => void;
   children: React.ReactNode;
   requiresAccount?: boolean;
+  loginDetail?: string;
 }) {
   if (state === 'failure') return <Failure go={go} />;
   if (state === 'login-expired') return <NeedLogin go={go} />;
   const reviewFixture=typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('embed')==='1';
   if(requiresAccount&&!reviewFixture&&sessionStorage.getItem('cp-auth')!=='1')
-    return <Empty title="登录后查看" detail="" action="去登录" onAction={()=>{
+    return <Empty title="登录后查看" detail={loginDetail} action="去登录" onAction={()=>{
       sessionStorage.setItem('cp-return',currentTarget({preserveState:true}));
       go('login');
     }}/>;
@@ -265,6 +285,7 @@ function PostEdit({ page, state: requestedState, go }: Props) {
   const [imagePreview, setImagePreview] = useState<{url:string;name:string}|null>(null);
   const editorRoot=useRef<HTMLDivElement>(null);
   const editingOrigin=useRef<SubmissionSnapshot|null>(null);
+  const editingDraftId=useRef<string|null>(null);
   const [invalidField,setInvalidField]=useState('');
   const fieldError=(name:string)=>invalidField===name?<small role="alert" className="cp-field-error">{message}</small>:null;
   const [referenceOpen, setReferenceOpen] = useState(false);
@@ -285,6 +306,7 @@ function PostEdit({ page, state: requestedState, go }: Props) {
   const [model, setModel] = useState('');
   const [caseNote, setCaseNote] = useState('');
   const [creationPrompt, setCreationPrompt] = useState('');
+  const [sourceTaskId,setSourceTaskId]=useState<string>();
   const [circleId,setCircleId]=useState(()=>sessionStorage.getItem('cp-circle')?(sessionStorage.getItem('cp-circle-id')||''):'');
   const [circle, setCircle] = useState(
     () => contentCircleName(sessionStorage.getItem('cp-circle') || '',sessionStorage.getItem('cp-circle')?sessionStorage.getItem('cp-circle-id')||undefined:undefined),
@@ -300,7 +322,14 @@ function PostEdit({ page, state: requestedState, go }: Props) {
         ? '提交失败，输入仍在。请重试。'
         : '',
   );
-  useEffect(()=>{if(invalidField){const input=editorRoot.current?.querySelector<HTMLElement>('[data-field="'+invalidField+'"]');input?.focus();input?.scrollIntoView({block:'center',behavior:'smooth'});}},[invalidField,message]);
+  useEffect(()=>{
+    if(!invalidField)return;
+    const input=editorRoot.current?.querySelector<HTMLElement>('[data-field="'+invalidField+'"]');
+    const section=input?.closest<HTMLElement>('[data-editor-section]');
+    const target=input?.getClientRects().length?input:section;
+    target?.focus({preventScroll:true});
+    (section||target)?.scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  },[invalidField,message]);
   const [activity, setActivity] = useState(
     state === 'activity' || state === 'activity-ended',
   );
@@ -315,9 +344,9 @@ function PostEdit({ page, state: requestedState, go }: Props) {
         state === 'activity-ended' ||
         sessionStorage.getItem('cp-activity') === '1';
       setActivity(activityLinked);
-      const source = sessionStorage.getItem('cp-pending-edit') || sessionStorage.getItem('cp-open-draft') === '1' ? null : sessionStorage.getItem('cp-source');
+      const source = sessionStorage.getItem('cp-pending-edit') || sessionStorage.getItem('cp-open-draft') ? null : sessionStorage.getItem('cp-source');
       if (source) {
-        const result = JSON.parse(
+        let result = JSON.parse(
           sessionStorage.getItem('cp-result') || 'null',
         ) as {
           prompt?: string;
@@ -332,12 +361,19 @@ function PostEdit({ page, state: requestedState, go }: Props) {
           version?: string;
           origin?: string;
           attempt?: string;
+          taskId?: string;
         } | null;
         if(result?.project&&result?.version)setRelation(result.project+' · 版本 '+result.version);
-        const task = JSON.parse(
-          sessionStorage.getItem('cp-task') || 'null',
-        ) as { item?: string; input?: string; activityCode?:string; activityName?:string; activityTask?:string } | null;
+        let task = JSON.parse(sessionStorage.getItem('cp-task') || 'null') as PrototypeTask | null;
         if(source==='light-result'){
+          if(result?.taskId && task?.id!==result.taskId){
+            task=readGenerationHistory(true).find(row=>row.id===result?.taskId)||null;
+          }
+          // Old handoffs wrote the same beach media for all prompts. Rebuild only the
+          // transient handoff from the selected task; already-saved drafts own their files.
+          result=task?.item?.startsWith('light-')?generationDraft(task):null;
+          setSourceTaskId(result?.taskId);
+          setTitle(result?.title||'');
           setCreationPrompt(result?.prompt || task?.input || '');
           setModel(result?.model || '');
           if(task?.activityTask) sessionStorage.setItem('cp-activity-task',task.activityTask); else sessionStorage.removeItem('cp-activity-task');
@@ -368,7 +404,7 @@ function PostEdit({ page, state: requestedState, go }: Props) {
         } else if (result?.kind === 'video' && result.video) {
           setTitle(result.title || '视频创作结果');
           setFiles([{ name: '已选择的成果', url: result.video, type: 'video/mp4', size: 0 }]);
-        } else {
+        } else if (source !== 'light-result') {
           const file =
             source === 'MakeNow'
               ? 'perfume'
@@ -395,13 +431,15 @@ function PostEdit({ page, state: requestedState, go }: Props) {
             },
           ]);
         }
-        setMessage('');
+        if(source==='light-result'&&!taskOutput(task))setMessage('已带入原提示词。可以先存草稿，再补上自己的作品。');
+        else setMessage('');
       }
       const pending = sessionStorage.getItem('cp-pending-edit');
       if (pending && new URLSearchParams(window.location.search).get('page') !== 'login') {
         try {
           const value = JSON.parse(pending);
           editingOrigin.current=value.contentId?value:null;
+          editingDraftId.current=value.draftId||null;
           setTitle(value.title || '');
           setCategory(value.category || '');
           setWorkType(value.workType || (value.media?.[0]?.type?.startsWith('video/') ? 'video' : 'image'));
@@ -412,6 +450,7 @@ function PostEdit({ page, state: requestedState, go }: Props) {
           setScene(value.scene || '');
           setModel(value.model || '');
           setCaseNote(value.caseNote || '');
+          setSourceTaskId(value.sourceTaskId);
           setCreationPrompt(value.creationPrompt || '');
           setCircleId(value.circleId||contentCircleId(value.circle||'')||'');setCircle(contentCircleName(value.circle||'',value.circleId));
           setFiles(value.media || []);
@@ -434,51 +473,45 @@ function PostEdit({ page, state: requestedState, go }: Props) {
           pendingUploads = [];
         }
       }
-      if (sessionStorage.getItem('cp-open-draft') === '1') {
+      const openDraft = sessionStorage.getItem('cp-open-draft');
+      if (openDraft) {
         sessionStorage.removeItem('cp-open-draft');
-        try {
-          const draft = JSON.parse(
-            sessionStorage.getItem('cp-draft') || 'null',
-          );
-          if (draft && draft.expiresAt > Date.now()) {
-            editingOrigin.current=draft.contentId?draft:null;
-            if (draft.activityCode) {
-              sessionStorage.setItem('cp-activity', '1');
-              sessionStorage.setItem('cp-activity-code', draft.activityCode);
-              sessionStorage.setItem('cp-activity-name', draft.activityName || '');
-              sessionStorage.setItem('cp-activity-task', draft.activityTask || '');
-              setActivity(true);
-            }
-            setTitle(draft.title || '');
-            setCategory(draft.category || '');
-          setWorkType(draft.workType || (draft.media?.[0]?.type?.startsWith('video/') ? 'video' : 'image'));
+        const drafts = allPersonalDrafts();
+        const draft = openDraft==='1' ? savedPersonalDrafts()[0] : drafts.find(row=>row.id===openDraft);
+        if (draft && draft.expiresAt > Date.now()) {
+          editingDraftId.current=draft.id;
+          editingOrigin.current=draft.contentId?draft:null;
+          setActivity(Boolean(draft.activityCode));
+          if (draft.activityCode) {
+            sessionStorage.setItem('cp-activity', '1');
+            sessionStorage.setItem('cp-activity-code', draft.activityCode);
+            sessionStorage.setItem('cp-activity-name', draft.activityName || '');
+            sessionStorage.setItem('cp-activity-task', draft.activityTask || '');
+          } else {
+            ['cp-activity','cp-activity-code','cp-activity-name','cp-activity-task'].forEach(key=>sessionStorage.removeItem(key));
+          }
+          setTitle(draft.title || '');
+          setCategory(draft.category || '');
+          setWorkType(draft.workType==='video'||draft.workType==='text'?draft.workType:draft.media?.[0]?.type.startsWith('video/')?'video':'image');
           setTopics(draft.topics || []);
           setTitleOpen(true);
-            setBody(draft.body || '');
-            setRelation(draft.relation || '');
-            setScene(draft.scene || '');
-            setModel(draft.model || '');
-            setCaseNote(draft.caseNote || '');
-            setCreationPrompt(draft.creationPrompt || '');
-            setCircleId(draft.circleId||contentCircleId(draft.circle||'')||'');setCircle(contentCircleName(draft.circle||'',draft.circleId));
-            setFiles(draft.media || []);
-            if (draft.fileCount > (draft.media?.length || 0) && !draftUploads.length) setMessage('本地文件无法跨浏览器刷新保留，请重新选择素材。');
-            if (draftUploads.length)
-              setFiles(previous => [...previous,
-                ...draftUploads.map((file) => {
-                  const url = URL.createObjectURL(file);
-                  urls.current.push(url);
-                  return {
-                    name: file.name,
-                    url,
-                    type: file.type,
-                    size: file.size,
-                    source: file,
-                  };
-                }),
-              ]);
-          }
-        } catch {}
+          setBody(draft.body || '');
+          setRelation(draft.relation || '');
+          setScene(draft.scene || '');
+          setModel(draft.model || '');
+          setCaseNote(draft.caseNote || '');
+          setSourceTaskId(draft.sourceTaskId);
+          setCreationPrompt(draft.creationPrompt || '');
+          setCircleId(draft.circleId||contentCircleId(draft.circle||'')||'');
+          setCircle(contentCircleName(draft.circle||'',draft.circleId));
+          const uploads=draftUploads.get(draftUploadKey(draft.id))||[];
+          if ((draft.fileCount||0)>(draft.media?.length||0)+uploads.length) setMessage('本地文件无法跨浏览器刷新保留，请重新选择素材。');
+          setFiles([...(draft.media||[]),...uploads.map(file=>{
+            const url=URL.createObjectURL(file);
+            urls.current.push(url);
+            return {name:file.name,url,type:file.type,size:file.size,source:file};
+          })]);
+        }
       }
     }, 0);
     return () => window.clearTimeout(timer);
@@ -522,17 +555,17 @@ function PostEdit({ page, state: requestedState, go }: Props) {
   };
   const validate = () => {
     if(relation&&(!references.some(r=>r.id===relation)||!referenceAvailable(relation)))return '引用内容已失效，请移除或重新选择。';
-    if (kind === 'work' && !creationPrompt.trim()) return '请填写提示词。';
     if (files.length > 4) return '图片最多 4 张，请移除多余素材。';
     const code = activityCode();
     const activityTask = sessionStorage.getItem('cp-activity-task') || '';
     const event = activity ? readCActivities().find((item) => item.code === code) : undefined;
     if (activity && (!event || event.status !== '进行中' || event.locked)) return '当前活动暂不能新投稿，请查看活动详情。';
-    if (kind === 'work' && !title.trim()) return '请填写作品标题。';
-    if (countCharacters(title) > 60) return '标题最多 60 字。';
     if (kind === 'work' && (workType === 'text' ? files.length > 0 : files.some(f=>!f.type.startsWith(workType + '/')))) return '素材与作品类型不一致，请重新选择。';
     if (kind === 'work' && workType !== 'text' && !files.length) return '请添加作品素材。';
+    if (kind === 'work' && !title.trim()) return '请填写作品标题。';
+    if (countCharacters(title) > 60) return '标题最多 60 字。';
     if (kind === 'work' && workType === 'text' && !body.trim()) return '请填写文本正文。';
+    if (kind === 'work' && !creationPrompt.trim()) return '请填写提示词。';
     if (activity && kind === 'post' && !activityAllowsPosts()) return '活动只能投稿作品。';
     if (activity) {
       const config = publishedActivity();
@@ -579,7 +612,7 @@ function PostEdit({ page, state: requestedState, go }: Props) {
       sessionStorage.setItem('cp-return', kind === 'post' ? 'post-publish' : 'post-edit');
       sessionStorage.setItem(
         'cp-pending-edit',
-        JSON.stringify({ contentId:editingOrigin.current?.contentId, firstPublishedAt:editingOrigin.current?.firstPublishedAt, kind, title, category, workType, topics, body, relation, circle, circleId, scene, model, caseNote, creationPrompt, fileCount: files.length, media: files.filter(file => !file.url.startsWith('blob:')).map(({name,url,type,size}) => ({name,url,type,size})) }),
+        JSON.stringify({ draftId:editingDraftId.current, contentId:editingOrigin.current?.contentId, firstPublishedAt:editingOrigin.current?.firstPublishedAt, kind, title, category, workType, topics, body, relation, circle, circleId, scene, model, caseNote, creationPrompt, sourceTaskId, fileCount: files.length, media: files.filter(file => !file.url.startsWith('blob:')).map(({name,url,type,size}) => ({name,url,type,size})) }),
       );
       pendingUploads = files.flatMap((file) =>
         file.source ? [file.source] : [],
@@ -592,33 +625,39 @@ function PostEdit({ page, state: requestedState, go }: Props) {
       return false;
     }
     const savedAt = Date.now();
-    draftUploads = files.flatMap((file) => (file.source ? [file.source] : []));
-    sessionStorage.setItem(
-      'cp-draft',
-      JSON.stringify({
-        contentId:editingOrigin.current?.contentId,
-        firstPublishedAt:editingOrigin.current?.firstPublishedAt,
-        kind,
-        title,
-        category,
-        workType,
-        topics,
-        body,
-        relation,
-        circle, circleId:circle?contentCircleId(circle,circleId):undefined,
-        scene,
-        model,
-        caseNote,
-        creationPrompt,
-        activityCode: activity ? sessionStorage.getItem('cp-activity-code') : null,
-        activityName: activity ? sessionStorage.getItem('cp-activity-name') : null,
-        activityTask: activity ? sessionStorage.getItem('cp-activity-task') : null,
-        fileCount: files.length,
-        media: files.filter(f=>!f.url.startsWith('blob:')).map(({name,url,type,size})=>({name,url,type,size})),
-        savedAt,
-        expiresAt: savedAt + 30 * 86400000,
-      }),
-    );
+    const id=editingDraftId.current||crypto.randomUUID();
+    const draft:PersonalDraft={
+      id,
+      contentId:editingOrigin.current?.contentId,
+      firstPublishedAt:editingOrigin.current?.firstPublishedAt,
+      kind,
+      title,
+      category,
+      workType,
+      topics,
+      body,
+      relation,
+      circle, circleId:circle?contentCircleId(circle,circleId):undefined,
+      scene,
+      model,
+      caseNote,
+      creationPrompt,sourceTaskId,
+      activityCode: activity ? sessionStorage.getItem('cp-activity-code')||undefined : undefined,
+      activityName: activity ? sessionStorage.getItem('cp-activity-name')||undefined : undefined,
+      activityTask: activity ? sessionStorage.getItem('cp-activity-task')||undefined : undefined,
+      fileCount: files.length,
+      media: files.filter(f=>!f.url.startsWith('blob:')).map(({name,url,type,size})=>({name,url,type,size})),
+      savedAt,
+      expiresAt: savedAt + 30 * 86400000,
+    };
+    try {
+      storePersonalDrafts([draft,...savedPersonalDrafts().filter(row=>row.id!==id)]);
+    } catch {
+      setMessage('保存失败，当前输入和已选素材仍在。可重试。');
+      return false;
+    }
+    editingDraftId.current=id;
+    draftUploads.set(draftUploadKey(id),files.flatMap(file=>file.source?[file.source]:[]));
     setMessage('草稿已保存');
     return true;
   };
@@ -626,14 +665,14 @@ function PostEdit({ page, state: requestedState, go }: Props) {
     const error = validate();
     if (error) {
       setMessage(error);
-      setInvalidField(error.includes('提示词')?'prompt':error.includes('标题')?'title':error.includes('分类')?'category':error.includes('素材')||error.includes('图片数量')||error.includes('视频数量')||error.includes('媒体类型')?'media':error.includes('模型')?'model':error.includes('场景')?'scene':error.includes('话题')?'topic':error.includes('圈子')?'circle':error.includes('活动')?'activity':'body');
+      setInvalidField(error.includes('引用')?'reference':error.includes('案例说明')?'case':error.includes('提示词')?'prompt':error.includes('标题')?'title':error.includes('分类')?'category':error.includes('素材')||error.includes('图片数量')||error.includes('视频数量')||error.includes('媒体类型')?'media':error.includes('模型')?'model':error.includes('场景')?'scene':error.includes('话题')?'topic':error.includes('圈子')?'circle':error.includes('活动')?'activity':'body');
       return;
     }
     if (sessionStorage.getItem('cp-auth') !== '1') {
       sessionStorage.setItem('cp-return', kind === 'post' ? 'post-publish' : 'post-edit');
       sessionStorage.setItem(
         'cp-pending-edit',
-        JSON.stringify({ kind, title, category, workType, topics, body, relation, circle, circleId, scene, model, caseNote, creationPrompt, fileCount: files.length, media: files.filter(file => !file.url.startsWith('blob:')).map(({name,url,type,size}) => ({name,url,type,size})) }),
+        JSON.stringify({ draftId:editingDraftId.current, contentId:editingOrigin.current?.contentId, firstPublishedAt:editingOrigin.current?.firstPublishedAt, kind, title, category, workType, topics, body, relation, circle, circleId, scene, model, caseNote, creationPrompt, sourceTaskId, fileCount: files.length, media: files.filter(file => !file.url.startsWith('blob:')).map(({name,url,type,size}) => ({name,url,type,size})) }),
       );
       pendingUploads = files.flatMap((file) =>
         file.source ? [file.source] : [],
@@ -652,10 +691,10 @@ function PostEdit({ page, state: requestedState, go }: Props) {
     const submissionEvent=event?.code==='meizhourenwu'?undefined:event;
     const eventTask=submissionEvent?currentActivityTask(kind):undefined;
     let savedMedia;try{savedMedia=await persistentSubmissionMedia(files);}catch(error){setMessage(error instanceof Error?error.message:'素材保存失败，请重试');return;}
-    try{submitCContent({contentId,kind,title,category,workType,topics,body,circle,circleId:circle?contentCircleId(circle,circleId):undefined,scene,caseNote,creationPrompt,model,accountId:currentAccountId(),activityCode:submissionEvent?.code,activityPeriod:submissionEvent?contentPeriod(submissionEvent):undefined,submittedAt:Date.now(),firstPublishedAt:original?.firstPublishedAt,media:savedMedia,status:'review'},sessionStorage.getItem('cp-profile-name')||'林间');}catch{setMessage('提交失败，输入已保留，请重试');return;}
+    try{submitCContent({contentId,kind,title,category,workType,topics,body,circle,circleId:circle?contentCircleId(circle,circleId):undefined,scene,caseNote,creationPrompt,sourceTaskId,model,accountId:currentAccountId(),activityCode:submissionEvent?.code,activityPeriod:submissionEvent?contentPeriod(submissionEvent):undefined,submittedAt:Date.now(),firstPublishedAt:original?.firstPublishedAt,media:savedMedia,status:'review'},profileName());}catch{setMessage('提交失败，输入已保留，请重试');return;}
     sessionStorage.setItem(
       'cp-submission',
-      JSON.stringify({ contentId, firstPublishedAt:original?.firstPublishedAt, kind, title, category, workType, topics, body, relation, circle, circleId, scene, caseNote, creationPrompt, model, activity, activityCode: activity ? sessionStorage.getItem('cp-activity-code') : null, activityName: activity ? sessionStorage.getItem('cp-activity-name') : null, activityTask: activity ? sessionStorage.getItem('cp-activity-task') : null, submittedAt: Date.now(), fileCount: files.length, media: savedMedia, status: 'review' }),
+      JSON.stringify({ contentId, firstPublishedAt:original?.firstPublishedAt, kind, title, category, workType, topics, body, relation, circle, circleId, scene, caseNote, creationPrompt, sourceTaskId, model, activity, activityCode: activity ? sessionStorage.getItem('cp-activity-code') : null, activityName: activity ? sessionStorage.getItem('cp-activity-name') : null, activityTask: activity ? sessionStorage.getItem('cp-activity-task') : null, submittedAt: Date.now(), fileCount: files.length, media: savedMedia, status: 'review' }),
     );
     const managed=JSON.parse(sessionStorage.getItem('cp-personal-content-state')||'{}');
     managed[contentId]={status:'review',modified:true};
@@ -666,12 +705,11 @@ function PostEdit({ page, state: requestedState, go }: Props) {
       const period=contentPeriod(event),stamp=Date.now();
       const row:ActivitySubmission={id:relationId(contentId,event),contentId,accountId:currentAccountId(),period,taskCode:eventTask?.task_code,title,body,kind,
         activityCode:event.code,activityName:event.name,contentStatus:'review',eligibility:'pending',reward:'pending',submittedAt:stamp};
-      recordDemoActivitySubmission(row,eventTask?{points:membership.reward(eventTask.reward_points,'task'),scope:eventTask.quota_rule.scope,limit:eventTask.quota_rule.limit,cap:event.extra_config.publish_config.biz_type==='prompt'?event.max_points:undefined,expireDays:eventTask.expire_days,dispatch:eventTask.reward_dispatch_mode}:undefined);
+      recordDemoActivitySubmission(row,eventTask?{points:eventTask.reward_points,scope:eventTask.quota_rule.scope,limit:eventTask.quota_rule.limit,cap:event.extra_config.publish_config.biz_type==='prompt'?event.max_points:undefined,expireDays:eventTask.expire_days,dispatch:eventTask.reward_dispatch_mode}:undefined);
     }
     sessionStorage.removeItem('cp-source');
     sessionStorage.removeItem('cp-result');
-    sessionStorage.removeItem('cp-draft');
-    draftUploads = [];
+    if(editingDraftId.current) removePersonalDraft(editingDraftId.current);
     setMessage('已提交。');
     go(event?'activity?item='+encodeURIComponent(event.code):'my-content');
   };
@@ -682,6 +720,25 @@ function PostEdit({ page, state: requestedState, go }: Props) {
         <NeedLogin go={go} />
       </>
     );
+  const missingFields=kind==='work'
+    ? [workType!=='text'&&!files.length&&'作品素材',!title.trim()&&'标题',workType==='text'&&!body.trim()&&'文本正文',!creationPrompt.trim()&&'提示词'].filter(Boolean)
+    : !body.trim()?['正文']:[];
+  const mediaEditor=(
+    <div className="cp-editor-media-section" data-editor-section="" tabIndex={-1}>
+        <div className="cp-editor-section-heading"><strong>{kind === 'post' ? '添加图片 / 视频（选填）' : workType === 'video' ? '视频素材' : '图片素材'}</strong><small>{files.length}/{kind === 'work' && workType === 'video' || files.some(f=>f.type.startsWith('video/')) ? 1 : 4}</small></div>
+        {fieldError('media')}<div className="cp-editor-media-grid">
+          {files.map((f, i) => <div className="cp-editor-media-tile" key={f.url}>
+            {f.type.startsWith('image/') ? <button type="button" className="cp-editor-image-open" aria-label={'预览图片 ' + (i + 1)} onClick={()=>setImagePreview({url:f.url,name:f.name})}><img src={f.url} alt={f.name} /></button> : <video src={f.url} controls />}
+            {i === 0 && f.type.startsWith('image/') && <span className="cp-editor-cover">封面</span>}
+            <button type="button" className="cp-editor-remove" aria-label={'移除素材 ' + (i + 1)} onClick={() => setFiles(v => v.filter((_, n) => n !== i))}>×</button>
+          </div>)}
+          {!files.some(f => f.type.startsWith('video/')) && files.length < 4 && <label className="cp-personal-upload cp-editor-upload">
+            <img src="/home-prototype/icons/add-line.svg" alt="" /><strong>{kind === 'work' ? workType === 'video' ? '添加视频' : '添加图片' : files.length ? '添加图片' : '添加图片 / 视频'}</strong>
+            <input data-field="media" aria-invalid={invalidField==='media'} aria-label="选择图片或视频" type="file" accept={kind === 'work' ? workType === 'video' ? 'video/*' : 'image/*' : files.length ? 'image/*' : 'image/*,video/*'} multiple onChange={chooseFiles} />
+          </label>}
+        </div>
+    </div>
+  );
   return (
     <>
       <Head title={kind === 'post' ? '发布帖子' : '发布作品'} />
@@ -743,22 +800,9 @@ function PostEdit({ page, state: requestedState, go }: Props) {
       <MediaPreview title="素材预览" items={imagePreview?[{src:imagePreview.url,name:imagePreview.name}]:[]} index={imagePreview?0:null} onIndexChange={()=>{}} onClose={()=>setImagePreview(null)}/>
       {kind === 'work' && <nav className="cp-work-type-tabs" aria-label="作品类型">{(['image','video','text'] as const).map(type => <button key={type} type="button" aria-pressed={workType === type} onClick={()=>{if(files.length && type !== workType){setMessage('请先移除当前素材，再切换作品类型；已填写的文字会保留。');return;}setWorkType(type);setMessage('');}}>{{image:'图片',video:'视频',text:'文本'}[type]}</button>)}</nav>}
       <div ref={editorRoot} onChange={e=>{const field=e.target as HTMLInputElement;if(field.type!=='file'&&field.dataset.field===invalidField){setInvalidField('');setMessage('')}}} className={'cp-card cp-personal-form cp-publish-editor is-' + kind}>
-        <section className="cp-editor-content" aria-label="编辑正文">
-        {(kind === 'post' || workType !== 'text') && <div className="cp-editor-media-section">
-        <div className="cp-editor-section-heading"><strong>{kind === 'post' ? '添加图片 / 视频（选填）' : workType === 'video' ? '视频素材' : '图片素材'}</strong><small>{files.length}/{kind === 'work' && workType === 'video' || files.some(f=>f.type.startsWith('video/')) ? 1 : 4}</small></div>
-        {fieldError('media')}<div className="cp-editor-media-grid">
-          {files.map((f, i) => <div className="cp-editor-media-tile" key={f.url}>
-            {f.type.startsWith('image/') ? <button type="button" className="cp-editor-image-open" aria-label={'预览图片 ' + (i + 1)} onClick={()=>setImagePreview({url:f.url,name:f.name})}><img src={f.url} alt={f.name} /></button> : <video src={f.url} controls />}
-            {i === 0 && f.type.startsWith('image/') && <span className="cp-editor-cover">封面</span>}
-            <button type="button" className="cp-editor-remove" aria-label={'移除素材 ' + (i + 1)} onClick={() => setFiles(v => v.filter((_, n) => n !== i))}>×</button>
-          </div>)}
-          {!files.some(f => f.type.startsWith('video/')) && files.length < 4 && <label className="cp-personal-upload cp-editor-upload">
-            <img src="/home-prototype/icons/add-line.svg" alt="" /><strong>{kind === 'work' ? workType === 'video' ? '添加视频' : '添加图片' : files.length ? '添加图片' : '添加图片 / 视频'}</strong>
-            <input data-field="media" aria-invalid={invalidField==='media'} aria-label="选择图片或视频" type="file" accept={kind === 'work' ? workType === 'video' ? 'video/*' : 'image/*' : files.length ? 'image/*' : 'image/*,video/*'} multiple onChange={chooseFiles} />
-          </label>}
-        </div>
-
-        </div>}
+        <div className="cp-editor-primary">
+        <section className="cp-editor-content" aria-label={kind==='work'?'成果内容':'编辑正文'}>
+        {kind==='work'&&workType!=='text'&&mediaEditor}
         {kind === 'post' && !titleOpen && !title && <button type="button" className="cp-add-title" onClick={()=>setTitleOpen(true)}>＋ 添加标题（选填）</button>}
         {(kind === 'work' || titleOpen || Boolean(title)) && <label className="cp-editor-title">
           <span>标题 {kind === 'post' && <small className="cp-muted">选填</small>}</span>
@@ -773,7 +817,6 @@ function PostEdit({ page, state: requestedState, go }: Props) {
           <small className="cp-muted">{countCharacters(title)} / 60 字</small>
           {fieldError('title')}
         </label>}
-        {kind==="post"&&<details className="cw-carpool"><summary>使用拼车发帖模板</summary><p>说明工具、使用期限、人数和费用安排，方便其他人判断是否参加。</p><button type="button" onClick={()=>{const draft="工具与套餐：\n使用期限：\n需要人数：\n费用与使用约定：";setBody(old=>old.trim()?old+"\n\n"+draft:draft);setCategory("拼车");}}>填入拼车模板</button></details>}
         <label className="cp-editor-body">
           {kind === 'post' ? '正文' : workType === 'text' ? '文本正文' : '作品介绍（选填）'}
           <textarea
@@ -788,33 +831,17 @@ function PostEdit({ page, state: requestedState, go }: Props) {
             rows={6}
           /><small className="cp-muted">{countCharacters(body)} / 20,000 字</small>{fieldError('body')}
         </label>
-        {kind === 'work' && <section className="cp-creation-info"><h2>创作信息</h2><label>提示词（必填）<textarea required aria-required="true" className="cp-input" data-field="prompt" aria-invalid={invalidField==='prompt'} value={creationPrompt} onChange={e=>setCreationPrompt(e.target.value)} rows={3} placeholder="分享创作时使用的提示词" />{fieldError('prompt')}</label><label>使用模型（选填）<input className="cp-input" data-field="model" aria-invalid={invalidField==='model'} value={model} onChange={e=>setModel(e.target.value)} placeholder="填写实际使用的模型" />{fieldError('model')}</label></section>}
+        {kind==='post'&&<details className="cp-editor-carpool">
+          <summary>使用拼车模板</summary>
+          <p>可在正文补充工具、使用期限、人数和费用安排。</p>
+          <button type="button" onClick={()=>{const draft="工具与套餐：\n使用期限：\n需要人数：\n费用与使用约定：";setBody(old=>old.trim()?old+"\n\n"+draft:draft);setCategory('拼车');}}>填入拼车模板</button>
+        </details>}
+        {kind==='post'&&mediaEditor}
         </section>
+        {kind === 'work' && <section className="cp-creation-info"><h2>创作信息</h2><label>提示词（必填）<textarea required aria-required="true" className="cp-input" data-field="prompt" aria-invalid={invalidField==='prompt'} value={creationPrompt} onChange={e=>setCreationPrompt(e.target.value)} rows={3} placeholder="分享创作时使用的提示词" />{fieldError('prompt')}</label><label>使用模型（选填）<input className="cp-input" data-field="model" aria-invalid={invalidField==='model'} value={model} onChange={e=>setModel(e.target.value)} placeholder="填写实际使用的模型" />{fieldError('model')}</label></section>}
+        </div>
         <section className="cp-editor-details" aria-label="发布设置">
         <h2>发布设置</h2>
-        <label className="cp-setting-activity">投稿活动<select data-field="activity" aria-invalid={invalidField==='activity'} className="cp-input" value={activity ? activityCode() || '' : ''} onChange={e => {
-          const selected = readCActivities().find(item => item.code === e.target.value);
-          setActivitySelection(e.target.value);
-          ['cp-activity','cp-activity-code','cp-activity-name','cp-activity-task'].forEach(key => sessionStorage.removeItem(key));
-          if (selected) { sessionStorage.setItem('cp-activity','1'); sessionStorage.setItem('cp-activity-code',selected.code); sessionStorage.setItem('cp-activity-name',selected.name); }
-          setActivity(Boolean(selected)); setMessage('');
-        }}><option value="">不参与活动</option>{readCActivities().filter(item => (kind !== 'work' || item.status === '进行中') && item.tasks.some(task => task.action?.includes('发布') || task.action === '去创作')).map(item => <option key={item.code} value={item.code} disabled={activityUnavailable(item)}>{item.name}{item.status !== '进行中' ? ' · ' + item.status : item.locked ? ' · 暂不可参与' : activityUnavailable(item) ? ' · 类型不符' : ''}</option>)}</select>{fieldError('activity')}</label>
-        <label className="cp-setting-category">内容分类<select className="cp-input" data-field="category" aria-invalid={invalidField==='category'} value={category} onChange={e => setCategory(e.target.value)}><option value="">请选择内容分类</option>{[...new Set([...mobileContentCategories.filter(x=>x!=='全部'),...(category ? [category] : []),...(activity ? publishedActivity()?.extra_config.publish_config.category_codes || [] : [])])].map(item => <option key={item} value={item}>{item}</option>)}</select>{fieldError('category')}</label>
-        <div className="cp-topic-field"><span id="publish-topics-label">话题（选填）</span><details ref={topicDropdown} className="cp-topic-dropdown" onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus();}}}>
-          <summary data-field="topic" aria-invalid={invalidField==='topic'} aria-label="选择话题，可多选"><span>{topics.length ? topics.join('、') : '请选择话题，可多选'}</span></summary>
-          <div className="cp-topic-menu" role="group" aria-labelledby="publish-topics-label">
-          {[...new Set(['创作交流','经验分享','生图挑战',...topics,...(activity ? publishedActivity()?.extra_config.publish_config.topic_codes || [] : [])])].map(topic=><label key={topic}><input type="checkbox" checked={topics.includes(topic)} onChange={e=>setTopics(v=>e.target.checked?[...v,topic]:v.filter(t=>t!==topic))} />{topic}</label>)}
-          <button type="button" onClick={()=>{if(topicDropdown.current)topicDropdown.current.open=false;}}>完成</button></div>
-        </details>{fieldError('topic')}</div>
-        <div className="cp-reference-field"><button type="button" className="cp-add-title" onClick={()=>setReferenceOpen(!referenceOpen)}>＋ {relation ? '更换引用' : '添加引用内容'}</button>
-          {referenceOpen && <label>选择引用<select className="cp-input" value={relation} onChange={e=>{setRelation(e.target.value);setReferenceOpen(false);}}><option value="">不引用内容</option>{references.filter(r=>referenceAvailable(r.id)).map(r=><option key={r.id} value={r.id}>{r.type} · {r.title}</option>)}</select></label>}
-          {relation && <div className="cp-reference-card"><button type="button" disabled={!references.some(r=>r.id===relation)||!referenceAvailable(relation)} onClick={()=>{if(references.some(r=>r.id===relation)) go(relation);}}>{referenceAvailable(relation)?references.find(r=>r.id===relation)?.title||'引用内容已失效':'引用内容已失效，请移除或重选'}</button><button type="button" onClick={()=>setRelation('')}>移除引用</button></div>}
-        </div>
-        {activity && (['ai_image_challenge', 'prompt_co_creation'].includes(sessionStorage.getItem('cp-activity-code') || '') || publishedActivity()?.extra_config.publish_config.required_scene) && <>
-          <label>创作场景<input className="cp-input" data-field="scene" aria-invalid={invalidField==='scene'} value={scene} onChange={e => setScene(e.target.value)} placeholder="作品用于什么场景" />{fieldError('scene')}</label>
-
-          {sessionStorage.getItem('cp-activity-code') === 'prompt_co_creation' && <label>案例说明<textarea className="cp-input" value={caseNote} onChange={e => setCaseNote(e.target.value)} rows={3} placeholder="说明 Prompt 的使用结果" /></label>}
-        </>}
         {kind === 'post' && (
           <label className="cp-setting-circle">
             圈子{' '}
@@ -826,6 +853,29 @@ function PostEdit({ page, state: requestedState, go }: Props) {
             {fieldError('circle')}{!joinedCircles.length&&<Button secondary onClick={()=>go('circles')}>发现圈子</Button>}
           </label>
         )}
+        <label className="cp-setting-category">内容分类<select className="cp-input" data-field="category" aria-invalid={invalidField==='category'} value={category} onChange={e => setCategory(e.target.value)}><option value="">请选择内容分类</option>{[...new Set([...mobileContentCategories.filter(x=>x!=='全部'),...(category ? [category] : []),...(activity ? publishedActivity()?.extra_config.publish_config.category_codes || [] : [])])].map(item => <option key={item} value={item}>{item}</option>)}</select>{fieldError('category')}</label>
+        <div className="cp-topic-field"><span id="publish-topics-label">话题（选填）</span><details ref={topicDropdown} className="cp-topic-dropdown" onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus();}}}>
+          <summary data-field="topic" aria-invalid={invalidField==='topic'} aria-label="选择话题，可多选"><span>{topics.length ? topics.join('、') : '请选择话题，可多选'}</span></summary>
+          <div className="cp-topic-menu" role="group" aria-labelledby="publish-topics-label">
+          {[...new Set(['创作交流','经验分享','生图挑战',...topics,...(activity ? publishedActivity()?.extra_config.publish_config.topic_codes || [] : [])])].map(topic=><label key={topic}><input type="checkbox" checked={topics.includes(topic)} onChange={e=>setTopics(v=>e.target.checked?[...v,topic]:v.filter(t=>t!==topic))} />{topic}</label>)}
+          <button type="button" onClick={()=>{if(topicDropdown.current)topicDropdown.current.open=false;}}>完成</button></div>
+        </details>{fieldError('topic')}</div>
+        <div className="cp-reference-field"><button type="button" className="cp-add-title" data-field="reference" aria-invalid={invalidField==='reference'} onClick={()=>setReferenceOpen(!referenceOpen)}>＋ {relation ? '更换引用' : '添加引用内容'}</button>{fieldError('reference')}
+          {referenceOpen && <label>选择引用<select className="cp-input" value={relation} onChange={e=>{setRelation(e.target.value);setReferenceOpen(false);}}><option value="">不引用内容</option>{references.filter(r=>referenceAvailable(r.id)).map(r=><option key={r.id} value={r.id}>{r.type} · {r.title}</option>)}</select></label>}
+          {relation && <div className="cp-reference-card"><button type="button" disabled={!references.some(r=>r.id===relation)||!referenceAvailable(relation)} onClick={()=>{if(references.some(r=>r.id===relation)) go(relation);}}>{referenceAvailable(relation)?references.find(r=>r.id===relation)?.title||'引用内容已失效':'引用内容已失效，请移除或重选'}</button><button type="button" onClick={()=>setRelation('')}>移除引用</button></div>}
+        </div>
+        <label className="cp-setting-activity">投稿活动<select data-field="activity" aria-invalid={invalidField==='activity'} className="cp-input" value={activity ? activityCode() || '' : ''} onChange={e => {
+          const selected = readCActivities().find(item => item.code === e.target.value);
+          setActivitySelection(e.target.value);
+          ['cp-activity','cp-activity-code','cp-activity-name','cp-activity-task'].forEach(key => sessionStorage.removeItem(key));
+          if (selected) { sessionStorage.setItem('cp-activity','1'); sessionStorage.setItem('cp-activity-code',selected.code); sessionStorage.setItem('cp-activity-name',selected.name); }
+          setActivity(Boolean(selected)); setMessage('');
+        }}><option value="">不参与活动</option>{readCActivities().filter(item => (kind !== 'work' || item.status === '进行中') && item.tasks.some(task => task.action?.includes('发布') || task.action === '去创作')).map(item => <option key={item.code} value={item.code} disabled={activityUnavailable(item)}>{item.name}{item.status !== '进行中' ? ' · ' + item.status : item.locked ? ' · 暂不可参与' : activityUnavailable(item) ? ' · 类型不符' : ''}</option>)}</select>{fieldError('activity')}</label>
+        {activity && (['ai_image_challenge', 'prompt_co_creation'].includes(sessionStorage.getItem('cp-activity-code') || '') || publishedActivity()?.extra_config.publish_config.required_scene) && <>
+          <label>创作场景<input className="cp-input" data-field="scene" aria-invalid={invalidField==='scene'} value={scene} onChange={e => setScene(e.target.value)} placeholder="作品用于什么场景" />{fieldError('scene')}</label>
+
+          {sessionStorage.getItem('cp-activity-code') === 'prompt_co_creation' && <label>案例说明<textarea className="cp-input" data-field="case" aria-invalid={invalidField==='case'} value={caseNote} onChange={e => setCaseNote(e.target.value)} rows={3} placeholder="说明 Prompt 的使用结果" />{fieldError('case')}</label>}
+        </>}
         </section>
         <TransientFeedback message={message==='草稿已保存'?message:''} onClear={()=>setMessage('')}/><div className="cp-editor-feedback">
         {message && !invalidField && message!=='草稿已保存' && (
@@ -841,6 +891,7 @@ function PostEdit({ page, state: requestedState, go }: Props) {
         )}
         </div>
         <div className="cp-actions cp-editor-actions">
+          {missingFields.length>0&&<p className="cp-editor-submit-hint">发布前请补全：{missingFields.join('、')}</p>}
           <Button secondary onClick={save}>
             保存草稿
           </Button>
@@ -864,19 +915,57 @@ function PostEdit({ page, state: requestedState, go }: Props) {
 
 type SubmissionSnapshot = {
   kind?: string; title?: string; category?: string; workType?: string; topics?: string[]; body?: string; relation?: string; circle?: string; circleId?: string;
-  scene?: string; model?: string; caseNote?: string; creationPrompt?: string;
+  scene?: string; model?: string; caseNote?: string; creationPrompt?: string; sourceTaskId?:string;
   activity?: boolean; activityCode?: string; activityName?: string; activityTask?: string; activityPeriod?:string;
   firstPublishedAt?: number; contentId?: string; removalSource?:string; submittedAt?: number; fileCount?: number; media?: {name:string;url:string;type:string;size:number}[];
   reason?: string; status?: string;
 };
+const assetPanels = [['content','我的内容'],['submissions','我的投稿'],['drafts','草稿箱'],['records','生成记录'],['favorites','收藏']];
+const relationPanels = [['following','我的关注'],['fans','我的粉丝'],['circles','我的圈子']];
+const personalPanelIcons:Record<string,string>={content:'image-line',submissions:'send-plane-line',drafts:'file-text-line',records:'time-line',favorites:'star-line',following:'user-add-line',fans:'user-line',circles:'group-line'};
+function currentGrowthLevel() {
+  const account=readActiveAccount() as ({level?:number}|undefined);
+  if(!account?.level)return '';
+  return readUserSupport().levels.find(level=>level.id==='VIP-DEMO-'+account.level)?.name||'';
+}
 function MineMobile({state,go,canMaintain}:{state:string;go:Props['go'];canMaintain:boolean}) {
   const followCount=useSyncExternalStore(subscribeAuthorFollowing,followingCount,()=>24);
-  const name=sessionStorage.getItem('cp-profile-name')||'林间';
+  const balance=useSyncExternalStore(subscribePointsChange,pointBalance,()=>0);
+  const name=profileName();
+  const records=useB().records,managed=useContentModel().records;
+  const identity={account:currentAccountId(),name};
+  const visible=visibleAuthorContent(identity,records,managed);
+  const receivedLikes=useReceivedLikes(identity,visible,managed);
+  const avatar=profileAvatar();
+  const growthLevel=useSyncExternalStore(subscribeAccount,currentGrowthLevel,()=>'');
+  const bio=sessionStorage.getItem('cp-profile-bio')??(sampleAccount()?'记录 AI 创作中的小发现':'');
   const query=typeof window==='undefined'?'':window.location.search;
   const selected=new URLSearchParams(query).get('panel')||'content';
   const desktop=new URLSearchParams(query).get('device')==='pc'||Boolean(document.querySelector('.cp-desktop'));
   const panel=['content','submissions','drafts','records','favorites','following','fans','circles'].includes(selected)?selected:'content';
-  const setPanel=(id:string)=>go('mine?panel='+id);
+  const panelTabs=desktop?[...assetPanels,...relationPanels]:assetPanels;
+  const tabs=useRef<HTMLDivElement>(null);
+  const setPanel=(id:string)=>{if(id!==panel)go('mine?panel='+id);};
+  const activateTab=(id:string)=>{
+    if(id===panel)return;
+    const scroll=tabs.current?.closest('.cp-desktop-workspace')?.scrollTop||0;
+    sessionStorage.setItem('cp-mine-next-tab',id+':'+scroll);
+    setPanel(id);
+  };
+  useEffect(()=>{
+    const requested=sessionStorage.getItem('cp-mine-next-tab');
+    if(!requested)return;
+    sessionStorage.removeItem('cp-mine-next-tab');
+    const [target,top]=requested.split(':');
+    if(target!==panel)return;
+    const frame=requestAnimationFrame(()=>{
+      const button=tabs.current?.querySelector<HTMLButtonElement>('[aria-selected=true]');
+      const scroller=button?.closest('.cp-desktop-workspace');
+      if(scroller&&!desktop)scroller.scrollTop=Number(top)||0;
+      button?.focus({preventScroll:true});
+    });
+    return()=>cancelAnimationFrame(frame);
+  },[desktop,panel]);
   useEffect(()=>{
     const scroller=document.querySelector<HTMLElement>('.cp-desktop-workspace');
     if(!scroller)return;
@@ -886,16 +975,40 @@ function MineMobile({state,go,canMaintain}:{state:string;go:Props['go'];canMaint
     scroller.addEventListener('scroll',save,{passive:true});
     return()=>scroller.removeEventListener('scroll',save);
   },[panel]);
-  return <Gate state={state} go={go}><div className="cp-mine-mobile">
+  useEffect(()=>{
+    if(desktop||panel!=='favorites'||new URLSearchParams(query).get('from')!=='home')return;
+    const frame=requestAnimationFrame(()=>document.querySelector('.cp-mine-dashboard')?.scrollIntoView({block:'start'}));
+    return()=>cancelAnimationFrame(frame);
+  },[desktop,panel,query]);
+  return <Gate state={state} go={go} loginDetail="登录后可以找回自己的作品、草稿和生成记录。"><div className="cp-mine-mobile">
     <header className="cp-mine-identity">
-      <div className="cp-mine-person"><span className="cp-avatar">{sessionStorage.getItem('cp-profile-avatar')?<img src={sessionStorage.getItem('cp-profile-avatar')||''} alt="头像"/>:name.slice(0,1)}</span><div><h2>{name}</h2><p>{sessionStorage.getItem('cp-profile-bio')||'记录 AI 创作中的小发现'}</p></div><button className="cp-mine-edit" aria-label="编辑资料" onClick={()=>go('profile-edit')}><img src="/home-prototype/icons/edit-line.svg" alt=""/><span className="cp-mine-pc-only">编辑资料</span></button></div>
+      <div className="cp-mine-person"><span className="cp-avatar">{avatar?<img src={avatar} alt=""/>:name.slice(0,1)}</span><div><h2>{name}</h2>{bio&&<p>{bio}</p>}</div><button className="cp-mine-edit" aria-label="编辑资料" onClick={()=>go('profile-edit')}><img src="/home-prototype/icons/edit-line.svg" alt=""/><span className="cp-mine-pc-only">编辑资料</span></button></div>
     </header>
-    <div className="cp-mine-social" aria-label="个人数据"><div><strong>128</strong><span>获赞</span></div><button onClick={()=>desktop?setPanel('following'):go('my-relations')}><strong>{followCount}</strong><span>关注</span></button><button onClick={()=>desktop?setPanel("fans"):go("my-fans")}><strong>36</strong><span>粉丝</span></button><button onClick={()=>desktop?setPanel('circles'):go('my-circles')}><strong>{sampleCircles.filter(c=>sessionStorage.getItem('cp-personal-relations-seeded')!=='1'?['image','visual'].includes(c.id):sessionStorage.getItem('cp-circle-joined:'+c.id)==='1').length}</strong><span>圈子</span></button></div>
-    <MembershipIdentity go={go} editable/>
-    <button className="member-profile-link" onClick={()=>go('author?account='+encodeURIComponent(currentAccountId()))}>查看我的公开主页 <span aria-hidden="true">↗</span></button>
-    <nav className="cp-mine-service-grid" aria-label="活动与服务">{[['积分中心','points','star-line'],['活动中心','activities','gift-line'],['每日签到','checkin','time-line'],['AI 商城','shop','shopping-bag-3-line'],['邀请有礼','invite','user-add-line']].map(([label,target,file])=><button key={target} className={desktop&&target==='points'?'cp-mine-points-shortcut':undefined} onClick={()=>go(target)}><img src={`/home-prototype/icons/${desktop&&target==='points'?'coin-line':file}.svg`} alt=""/>{desktop&&target==='points'?<span>积分 <strong>{pointBalance().toLocaleString('zh-CN')}</strong><small aria-hidden="true">›</small></span>:<span>{label}</span>}</button>)}</nav>
+    <div className="cp-mine-social" aria-label="个人数据"><div><strong title={receivedLikesDescription(receivedLikes)}>{receivedLikes}</strong><span>获赞</span></div><button onClick={()=>desktop?setPanel('following'):go('my-relations')}><strong>{followCount}</strong><span>关注</span></button><button onClick={()=>desktop?setPanel("fans"):go("my-fans")}><strong>{profileFanCount()}</strong><span>粉丝</span></button><button onClick={()=>desktop?setPanel('circles'):go('my-circles')}><strong>{currentContentCircles().filter(c=>joinedPersonalCircle(c.id)).length}</strong><span>圈子</span></button></div>
+    <div className="cp-mine-profile-services">
+      <MembershipIdentity go={go} avatarSrc={avatar} avatarInitial={name.slice(0,1)} growthLevel={growthLevel} editable/>
+      <button className="member-profile-link" onClick={()=>go('author?account='+encodeURIComponent(currentAccountId()))}>查看我的公开主页 <span aria-hidden="true">↗</span></button>
+    </div>
+    <nav className="cp-mine-service-grid" aria-label="活动与服务">
+      {[['积分中心','points',desktop?'coin-line':'star-line'],['活动中心','activities','gift-line'],['每日签到','checkin','time-line'],['AI 商城','shop','shopping-bag-3-line'],['邀请有礼','invite','user-add-line']].map(([label,target,file])=><button key={target} className={desktop&&target==='points'?'cp-mine-points-shortcut':undefined} onClick={()=>go(target)}><img src={`/home-prototype/icons/${file}.svg`} alt=""/>{desktop&&target==='points'?<span>积分 <strong>{balance.toLocaleString('zh-CN')}</strong><small aria-hidden="true">›</small></span>:<span>{label}</span>}</button>)}
+    </nav>
     <section className="cp-mine-dashboard" aria-label="内容管理">
-      <div className="cp-mine-panel-tabs" role="tablist" aria-label="管理类型">{[['content','我的内容'],['submissions','我的投稿'],['drafts','草稿箱'],['records','生成记录'],['favorites','收藏'],...(desktop?[['following','我的关注'],['fans','我的粉丝'],['circles','我的圈子']]:[])].map(([id,label])=><button key={id} role="tab" id={`mine-tab-${id}`} aria-selected={panel===id} aria-controls="mine-panel" onClick={()=>setPanel(id)}><img className="cp-mine-pc-only" src={"/home-prototype/icons/"+({content:"image-line",submissions:"send-plane-line",drafts:"file-text-line",records:"time-line",favorites:"star-line",following:"user-add-line",fans:"user-line",circles:"group-line"} as Record<string,string>)[id]+".svg?v=mine-nav-2"} alt=""/>{label}</button>)}</div>
+      <div className="cp-mine-panel-tabs" role="tablist" ref={tabs} aria-label="管理类型" aria-orientation={desktop?'vertical':'horizontal'} onKeyDown={event=>{
+        const current=panelTabs.findIndex(([id])=>id===panel);
+        const last=panelTabs.length-1;
+        const forward=desktop?'ArrowDown':'ArrowRight';
+        const backward=desktop?'ArrowUp':'ArrowLeft';
+        let next=-1;
+        if(event.key==='Home')next=0;
+        if(event.key==='End')next=last;
+        if(event.key===forward)next=(current+1)%panelTabs.length;
+        if(event.key===backward)next=current<=0?last:current-1;
+        if(next<0)return;
+        event.preventDefault();
+        activateTab(panelTabs[next][0]);
+      }}>
+        {panelTabs.map(([id,label],index)=><button key={id} role="tab" id={`mine-tab-${id}`} tabIndex={panel===id||index===0&&!panelTabs.some(([target])=>target===panel)?0:-1} aria-selected={panel===id} aria-controls="mine-panel" onClick={()=>activateTab(id)}><img className="cp-mine-pc-only" src={'/home-prototype/icons/'+personalPanelIcons[id]+'.svg?v=mine-nav-2'} alt=""/>{label}</button>)}
+      </div>
       <div id="mine-panel" role="tabpanel" aria-labelledby={`mine-tab-${panel}`}><h2 className="cp-mine-pc-only cp-mine-panel-title">{({content:"我的内容",submissions:"我的投稿",drafts:"草稿箱",records:"生成记录",favorites:"收藏",following:"我的关注",fans:"我的粉丝",circles:"我的圈子"} as Record<string,string>)[panel]}</h2>
         {panel==='fans'?<MyFans page="my-fans" state={state} go={go}/>:panel==='following'||panel==='circles'?<MyRelations key={panel} page={panel==='circles'?'my-circles':'my-relations'} state={state} go={go}/>:panel==='content'?<MyContent page="my-content" state={state} go={go} embedded/>:panel==='submissions'?<Submissions page="submissions" state={state} go={go} embedded/>:panel==='drafts'?<Drafts page="drafts" state={state} go={go}/>:panel==='records'?<Records page="records" state={state} go={go}/>:<Favorites page="favorites" state={state} go={go}/>}
       </div>
@@ -946,26 +1059,49 @@ function ConfirmDelete({id,title,detail,onCancel,onConfirm,confirmLabel='删除'
 
 function MyFans({state,go}:Props) {
   useSyncExternalStore(subscribeAuthorFollowing,followingCount,()=>24);
-  const fans=[['温白','把日常变成创作灵感'],['周末观察','用影像记录生活'],['青禾','探索 AI 与设计的更多可能'],['陈屿','分享摄影与创作心得']];
-  return <Gate state={state} go={go}><section className="cp-personal-manager cp-relations cp-fans-list">{fans.map(([name,bio])=><article className="cp-personal-record" key={name}><span className="cp-record-type">{name.slice(0,1)}</span><div><strong>{name}</strong><small>{bio}</small></div><div className="cp-personal-record-actions"><button onClick={()=>go('author?name='+encodeURIComponent(name))}>查看</button><button aria-pressed={followedAuthor(name)} onClick={()=>{setAuthorFollowing(name,!followedAuthor(name));}}>{followedAuthor(name)?'互相关注':'回关'}</button></div></article>)}</section></Gate>;
+  const fans=sampleAccount()?[['温白','把日常变成创作灵感'],['周末观察','用影像记录生活'],['青禾','探索 AI 与设计的更多可能'],['陈屿','分享摄影与创作心得']]:[];
+  return <Gate state={state} go={go}><section className="cp-personal-manager cp-relations cp-fans-list">{!fans.length&&<Empty title="还没有粉丝"/>}{fans.map(([name,bio])=>{
+    const following=followedAuthor(name);
+    return <article className="cp-personal-record" key={name}>
+      <button className="cp-relation-link" onClick={()=>go('author?name='+encodeURIComponent(name))}>
+        <span className="cp-record-type" aria-hidden="true">{name.slice(0,1)}</span>
+        <span><strong>{name}</strong><small>{bio}</small></span>
+      </button>
+      <div className="cp-personal-record-actions">{following&&<small className="cp-relation-status">互相关注</small>}
+        <button type="button" aria-label={(following?'取消关注 ':'回关 ')+name} onClick={()=>setAuthorFollowing(name,!following)}>{following?'取消关注':'回关'}</button>
+      </div>
+    </article>;
+  })}</section></Gate>;
 }
 
 function MyRelations({ page, state, go }: Props) {
   useSyncExternalStore(subscribeAuthorFollowing,followingCount,()=>24);
   const [hidden,setHidden]=useHiddenSamples('cp-personal-hidden-relations'),[notice,setNotice]=useState('');
-  const [,setRelationReady]=useState(false);
-  useEffect(()=>{const timer=window.setTimeout(()=>{if(sessionStorage.getItem('cp-personal-relations-seeded')!=='1'){for(const id of ['image','visual'])if(!sessionStorage.getItem('cp-circle-joined:'+id))sessionStorage.setItem('cp-circle-joined:'+id,'1');sessionStorage.setItem('cp-personal-relations-seeded','1');}setRelationReady(true);},0);return()=>window.clearTimeout(timer);},[]);
-  const circles=sampleCircles.filter(c=>sessionStorage.getItem('cp-circle-joined:'+c.id)==='1'||(['image','visual'].includes(c.id)&&sessionStorage.getItem('cp-circle-joined:'+c.id)===null&&sessionStorage.getItem('cp-personal-relations-seeded')!=='1'&&!hidden.includes(c.id)));
-  return <Gate state={state} go={go}><section className="cp-personal-manager cp-relations">{page==='my-circles'?<><div className="cp-personal-records">{circles.map(c=><article key={c.id} className="cp-personal-record"><span className="cp-record-type">圈子</span><div><strong>{c.name}</strong><small>浏览圈内公开帖子</small></div><div className="cp-personal-record-actions"><button onClick={()=>go('circle?item='+c.id)}>查看</button><button onClick={()=>{sessionStorage.setItem('cp-circle-joined:'+c.id,'0');if(c.id==='image')sessionStorage.setItem('cp-circle-joined','0');setHidden([...hidden,c.id]);setNotice('已退出圈子。已有帖子保留。');}}>退出圈子</button></div></article>)}</div>{!circles.length&&<Empty title="还没有加入圈子" action="发现圈子" onAction={()=>go('circles')}/>}
-    </>:<>{followedAuthors().length?followedAuthors().map(name=><article className="cp-personal-record" key={name}><span className="cp-record-type">{name.slice(0,1)}</span><div><strong>{name}</strong><small>查看作者公开主页</small></div><div className="cp-personal-record-actions"><button onClick={()=>go('author?name='+encodeURIComponent(name))}>查看</button><button onClick={()=>{setAuthorFollowing(name,false);setNotice('已取消关注。');}}>取消关注</button></div></article>):<Empty title="还没有关注作者" action="浏览社区" onAction={()=>go('community')}/>}</>} <TransientFeedback message={notice} onClear={()=>setNotice('')}/>
+  const [leaveCircle,setLeaveCircle]=useState<{id:string;name:string}|null>(null);
+  const circles=currentContentCircles().filter(c=>joinedPersonalCircle(c.id));
+  return <Gate state={state} go={go}><section className="cp-personal-manager cp-relations">{page==='my-circles'?<><div className="cp-personal-records">{circles.map(c=><article key={c.id} className="cp-personal-record">
+      <button className="cp-relation-link" onClick={()=>go('circle?item='+c.id)}><span className="cp-record-type" aria-hidden="true">圈</span><span><strong>{c.name}</strong><small>{c.description}</small></span></button>
+      <div className="cp-personal-record-actions"><button onClick={()=>setLeaveCircle(c)}>退出圈子</button></div>
+    </article>)}</div>{!circles.length&&<Empty title="还没有加入圈子" action="发现圈子" onAction={()=>go('circles')}/>}
+    {leaveCircle&&<ConfirmDelete id="leave-circle-confirm" title={'退出'+leaveCircle.name+'？'} detail="退出后，已经发布的帖子和评论仍会保留。" confirmLabel="确认退出" onCancel={()=>setLeaveCircle(null)} onConfirm={()=>{
+      sessionStorage.setItem('cp-circle-joined:'+leaveCircle.id,'0');
+      if(leaveCircle.id==='image')sessionStorage.setItem('cp-circle-joined','0');
+      setHidden([...hidden,leaveCircle.id]);
+      setLeaveCircle(null);
+      setNotice('已退出圈子。已有帖子保留。');
+    }}/>}
+    </>:<>{followedAuthors().length?followedAuthors().map(name=><article className="cp-personal-record" key={name}>
+      <button className="cp-relation-link" onClick={()=>go('author?name='+encodeURIComponent(name))}><span className="cp-record-type" aria-hidden="true">{name.slice(0,1)}</span><span><strong>{name}</strong><small>作者主页</small></span></button>
+      <div className="cp-personal-record-actions"><button onClick={()=>{setAuthorFollowing(name,false);setNotice('已取消关注。');}}>取消关注</button></div>
+    </article>):<Empty title="还没有关注作者" action="浏览社区" onAction={()=>go('community')}/>}</>} <TransientFeedback message={notice} onClear={()=>setNotice('')}/>
   </section></Gate>;
 }
 
 function ProfileEdit({ state, go }: Props) {
-  const [name,setName]=useState(()=>sessionStorage.getItem('cp-profile-name')||'林间');
-  const [bio,setBio]=useState(()=>sessionStorage.getItem('cp-profile-bio')||'');
+  const [name,setName]=useState(profileName);
+  const [bio,setBio]=useState(()=>sessionStorage.getItem('cp-profile-bio')??(sampleAccount()?'记录 AI 创作中的小发现':''));
   const [gender,setGender]=useState(()=>sessionStorage.getItem('cp-profile-gender')||'');
-  const [avatar,setAvatar]=useState(()=>sessionStorage.getItem('cp-profile-avatar')||'');
+  const [avatar,setAvatar]=useState(profileAvatar);
   const [error,setError]=useState('');
   const [avatarError,setAvatarError]=useState('');
   const [saving,setSaving]=useState(false);
@@ -984,25 +1120,41 @@ function ProfileEdit({ state, go }: Props) {
       <label className="cp-profile-field">昵称<input className="cp-input" value={name} placeholder="请输入昵称" aria-invalid={Boolean(error)} onChange={e=>{setName(e.target.value);setError('');setNotice('');}}/><small>{countCharacters(name)}/20</small></label>
       <fieldset className="cp-profile-gender"><legend>性别</legend>{['男','女'].map(value=><label key={value} className={gender===value?'selected':''}><input type="radio" name="profile-gender" value={value} checked={gender===value} onChange={()=>{setGender(value);setNotice('');}}/>{value}</label>)}</fieldset>
       <label className="cp-profile-field">个人简介<textarea className="cp-input" rows={4} value={bio} placeholder="介绍一下自己吧" onChange={e=>{setBio(e.target.value);setNotice('');}}/><small>{countCharacters(bio)}/80</small></label>
+      <div className="cp-profile-actions">
+        {error&&<p role="alert" className="cp-field-error">{error}</p>}
+        <button type="submit" className="cp-button cp-profile-save" disabled={saving}>{saving?'保存中…':'保存资料'}</button>
+      </div>
     </form>
     <AccountBindings/>
-      {error&&<p role="alert" className="cp-field-error">{error}</p>}<TransientFeedback message={notice} onClear={()=>setNotice('')}/>
-      <button type="submit" form="cp-profile-form" className="cp-button cp-profile-save" disabled={saving}>{saving?'保存中…':'保存资料'}</button>
+    <TransientFeedback message={notice} onClear={()=>setNotice('')}/>
     </div>
   </Gate></>;
 }
 function ManagementOpen({label,onOpen}:{label:string;onOpen:()=>void}) { return <button className="cp-management-open" aria-label={label} onClick={onOpen}/>; }
-function ManagementEdit({onEdit}:{onEdit:()=>void}) {return <button className="cp-management-delete" aria-label="编辑" title="编辑" onClick={onEdit}><img src="/home-prototype/icons/edit-line.svg" alt=""/></button>;}
+function ManagementEdit({onEdit,label,title}:{onEdit:()=>void;label?:string;title?:string}) {
+  const name=label||'编辑';
+  return <button className={'cp-management-delete'+(label?' cp-management-resume':'')} aria-label={title?name+'：'+title:name} title={name} onClick={onEdit}><img src="/home-prototype/icons/edit-line.svg" alt=""/>{label&&<span>{label}</span>}</button>;
+}
 function openManagedContent(row:SubmissionSnapshot & {id?:string},go:Props['go']) {
   if((row.id==='published'||row.id==='sample-reward')&&row.status==='public'){go('work?item=restore');return;}
-  const id=row.id||'current';sessionStorage.setItem('cp-owned-detail',JSON.stringify({...row,id}));go((row.kind==='post'?'post':'work')+'?owned='+encodeURIComponent(id)+(new URLSearchParams(window.location.search).get('embed')==='1'?'':'&ownedScope=unscoped'));
+  const id=row.id||'current';
+  sessionStorage.setItem('cp-owned-detail:'+id,JSON.stringify({...row,id}));
+  go((row.kind==='post'?'post':'work')+'?owned='+encodeURIComponent(id));
 }
 function ManagementStatus({label}:{label:string}) {
   const tone=['已公开','已完成','已通过','已发放'].includes(label)?'success':['未通过','失败','未受理'].includes(label)?'danger':['审核中','生成中','即将到期','待补正','待发放','待核实','待评审','待确认'].includes(label)?'pending':'neutral';
   return <span className={'cp-management-status is-'+tone}>{label}</span>;
 }
+const assetTypeIcons:Record<string,string>={图片:'image-line',视频:'video-line',剧本:'file-text-line',文本:'file-text-line',作品:'image-line',帖子:'chat-3-line',教程:'file-text-line','AI 应用':'sparkling-line'};
 function ManagementCover({src,label}:{src?:string;label:string}) {
-  return src?<img className="cp-management-cover" src={src} alt=""/>:<span className="cp-management-cover cp-management-placeholder">{label}</span>;
+  const icon=assetTypeIcons[label];
+  const [failed,setFailed]=useState('');
+  return src&&src!==failed?<img className="cp-management-cover" src={src} alt="" onError={()=>setFailed(src)}/>:<span className="cp-management-cover cp-management-placeholder" aria-hidden="true">{icon&&<img src={'/home-prototype/icons/'+icon+'.svg'} alt=""/>}{label}</span>;
+}
+function assetImage(url?:string) {
+  const first=url?.split('|')[0];
+  if(!first||first.startsWith('data:video/')||/\.(mp4|webm|mov)(?:[?#]|$)/i.test(first))return undefined;
+  return contentMediaSrc(first);
 }
 type ContentOverride = {status:string;removalSource?:'author'|'governance';modified?:boolean};
 const contentPeriod = (config:EventConfig) => config.unlock_rule.period_code || config.start_time || 'continuous';
@@ -1045,10 +1197,20 @@ function findAppendTask(row:SubmissionSnapshot,config:EventConfig,now=Date.now()
   });
 }
 function MyContent({ state, go }: Props & {embedded?:boolean}) {
-  const linkedSubmissions=useCSubmissions();
+  const linkedSubmissions=useCSubmissions().filter(row=>row.accountId===currentAccountId()||!row.accountId&&sampleAccount());
   let submitted:SubmissionSnapshot|null=null;
   try{submitted=JSON.parse(sessionStorage.getItem('cp-submission')||'null');}catch{}
-  const [notice,setNotice]=useState(''),[filter,setFilter]=useState('全部');
+  const [notice,setNotice]=useState('');
+  const [filter,setFilter]=usePersonalFilter('cp-personal-content-filter');
+  const [menuId,setMenuId]=useState('');
+  useEffect(()=>{
+    if(!menuId)return;
+    const outside=(event:PointerEvent)=>{if(!(event.target instanceof Element)||!event.target.closest('.cp-content-menu'))setMenuId('');};
+    const escape=(event:KeyboardEvent)=>{if(event.key==='Escape')setMenuId('');};
+    document.addEventListener('pointerdown',outside);
+    document.addEventListener('keydown',escape);
+    return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);};
+  },[menuId]);
   const [hidden,setHidden]=useHiddenSamples('cp-personal-hidden-content');
   const [overrides,setOverrides]=useState<Record<string,ContentOverride>>(()=>{try{return JSON.parse(sessionStorage.getItem('cp-personal-content-state')||'{}');}catch{return {};}});
   const [action,setAction]=useState<{id:string;kind:'delete'|'remove'|'restore'}|null>(()=>typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('reviewOverlay')==='content-delete'?{id:'published',kind:'delete'}:null);
@@ -1057,10 +1219,10 @@ function MyContent({ state, go }: Props & {embedded?:boolean}) {
   const rows:(SubmissionSnapshot & {id:string;target?:string})[]=[
     ...linkedSubmissions.map(row=>({...row,id:row.contentId})),
     ...(submitted?[{...submitted,id:submitted.contentId||'current'}]:[]),
-    {id:'published',kind:'work',title:'旧照修复练习',status:'public',target:'work?item=restore',submittedAt:demoPublishedAt,firstPublishedAt:demoPublishedAt,workType:'image',media:[{name:'旧照修复',url:img('restore'),type:'image/png',size:0}],category:'创作交流',model:'标准模型',scene:'旧照修复',topics:['生图挑战'],body:'用柔和的光线修复旧照片，保留人物面部细节与原有色彩，分享这次图像修复的经验和创作思路。',creationPrompt:'修复旧照片，保留真实细节',caseNote:'旧照修复前后对比'},
+    ...(sampleAccount()?[{id:'published',kind:'work',title:'旧照修复练习',status:'public',target:'work?item=restore',submittedAt:demoPublishedAt,firstPublishedAt:demoPublishedAt,workType:'image',media:[{name:'旧照修复',url:img('restore'),type:'image/png',size:0}],category:'创作交流',model:'标准模型',scene:'旧照修复',topics:['生图挑战'],body:'用柔和的光线修复旧照片，保留人物面部细节与原有色彩，分享这次图像修复的经验和创作思路。',creationPrompt:'修复旧照片，保留真实细节',caseNote:'旧照修复前后对比'},
     {id:'review',kind:'post',title:'第一次尝试柔和光线的产品图',body:'记录这次产品图的制作过程。',status:'review',submittedAt:Date.now()-172800000},
     {id:'rejected',kind:'work',title:'夏日海岸',body:'海边日落，浪花映着暖金色的光。',status:'rejected',submittedAt:Date.now()-259200000,reason:'请补充创作信息后重新提交。',workType:'image',media:[{name:'夏日海岸',url:img('sea'),type:'image/png',size:0}]},
-    {id:'removed',kind:'post',title:'一段海岸练习笔记',status:'removed',submittedAt:Date.now()-345600000,reason:'内容已被治理下架，请按处理说明核对。'},
+    {id:'removed',kind:'post',title:'一段海岸练习笔记',status:'removed',submittedAt:Date.now()-345600000,reason:'内容已被治理下架，请按处理说明核对。'}]:[]),
   ].filter((row,index,list)=>!hidden.includes(row.id)&&list.findIndex(item=>item.id===row.id)===index).map(row=>({...row,...overrides[row.id],...linkedSubmissions.find(item=>item.contentId===row.id)}));
   const visible=state==='empty'?[]:rows.filter(row=>filter==='全部'||filter===(row.kind==='post'?'帖子':'作品'));
   const update=(id:string,value:ContentOverride)=>{const next={...overrides,[id]:value};sessionStorage.setItem('cp-personal-content-state',JSON.stringify(next));setOverrides(next);window.dispatchEvent(new Event('cp-content-change'));};
@@ -1095,21 +1257,21 @@ function MyContent({ state, go }: Props & {embedded?:boolean}) {
     }catch(error){setNotice(error instanceof Error?error.message:'操作失败，请重试');}
   };
   return <Gate state={state} go={go}><section className="cp-personal-manager">
-    <div className="cp-personal-tabs">{['全部','作品','帖子'].map(x=><button key={x} className={filter===x?'active':''} onClick={()=>setFilter(x)}>{x}</button>)}</div>
+    <div className="cp-personal-tabs">{['全部','作品','帖子'].map(x=><button key={x} className={filter===x?'active':''} aria-pressed={filter===x} onClick={()=>{setFilter(x);setMenuId('');}}>{x}</button>)}</div>
     <TransientFeedback message={notice} onClear={()=>setNotice('')}/>
     <div className="cp-personal-records">{visible.map(row=>{const status=row.status||'review',authorRemoved=(row.removalSource||overrides[row.id]?.removalSource)==='author';const label=status==='public'?'已公开':status==='rejected'?'未通过':status==='removed'?'已下架':status==='banned'?'已封禁':'审核中';
-      return <article className="cp-personal-record" key={row.id}>{(status!=='banned'&&(status!=='removed'||authorRemoved))&&<ManagementOpen label={'查看'+(row.title||'内容详情')} onOpen={()=>openManagedContent(row,go)}/>}<ManagementCover src={status==='banned'||status==='removed'&&!authorRemoved?undefined:row.media?.[0]?.url||(row.id==='published'?img('restore'):undefined)} label={row.kind==='post'?'帖子':'作品'}/><div><strong>{row.title||row.body?.slice(0,24)||'未命名内容'}</strong><small>{row.kind==='post'?'帖子':'作品'} · {row.submittedAt?new Date(row.submittedAt).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai'}):'提交时间待确认'}</small><ManagementStatus label={status==='withdrawn'?'已撤回':label}/></div><div className="cp-personal-record-actions">
+      return <article className="cp-personal-record" key={row.id}>{(status!=='banned'&&(status!=='removed'||authorRemoved))&&<ManagementOpen label={'查看'+(row.title||'内容详情')} onOpen={()=>openManagedContent(row,go)}/>}<ManagementCover src={status==='banned'||status==='removed'&&!authorRemoved?undefined:row.media?.find(item=>item.type.startsWith('image/'))?.url||(row.id==='published'?img('restore'):undefined)} label={row.kind==='post'?'帖子':row.workType==='video'?'视频':row.workType==='text'?'文本':'作品'}/><div><strong>{row.title||row.body?.slice(0,24)||'未命名内容'}</strong><small>{row.kind==='post'?'帖子':'作品'} · {row.submittedAt?new Date(row.submittedAt).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai'}):'提交时间待确认'}</small><ManagementStatus label={status==='withdrawn'?'已撤回':label}/></div><div className="cp-personal-record-actions">
         {(status!=='banned'&&(status!=='removed'||authorRemoved))&&<ManagementEdit onEdit={()=>edit(row)}/>}
-        <details className="cp-content-menu"><summary aria-label={'管理'+row.title}>•••</summary><div>
-          {row.kind==='work'&&status==='public'&&<button onClick={()=>{setAppending(row.id);setSelectedActivity('');setAppendError('');}}>追加投稿</button>}
-          {status==='public'&&<button onClick={()=>setAction({id:row.id,kind:'remove'})}>主动下架</button>}
-          {status==='removed'&&authorRemoved&&<button onClick={()=>setAction({id:row.id,kind:'restore'})}>重新发布</button>}
-          <button onClick={()=>setAction({id:row.id,kind:'delete'})}>删除内容</button>
+        <details className="cp-content-menu" open={menuId===row.id}><summary aria-label={'管理'+(row.title||row.body?.slice(0,24)||'内容')} onClick={event=>{event.preventDefault();setMenuId(menuId===row.id?'':row.id);}}>•••</summary><div>
+          {row.kind==='work'&&status==='public'&&<button onClick={()=>{setMenuId('');setAppending(row.id);setSelectedActivity('');setAppendError('');}}>追加投稿</button>}
+          {status==='public'&&<button onClick={()=>{setMenuId('');setAction({id:row.id,kind:'remove'});}}>主动下架</button>}
+          {status==='removed'&&authorRemoved&&<button onClick={()=>{setMenuId('');setAction({id:row.id,kind:'restore'});}}>重新发布</button>}
+          <button onClick={()=>{setMenuId('');setAction({id:row.id,kind:'delete'});}}>删除内容</button>
         </div></details></div>{(status==='rejected'||status==='banned'||status==='removed'&&!authorRemoved)&&(row.reason||status==='banned')&&<p className="cp-management-reason">{row.reason||'历史未记录'}</p>}</article>;
     })}</div>
     {!visible.length&&<Empty title="暂无内容" detail="发布作品或帖子后可在这里查看。" action="去发布" creationGo={go}/>}
     {action&&<ConfirmDelete id="content-delete-title" title={action.kind==='delete'?'删除这条内容？':action.kind==='remove'?'下架这条内容？':'重新发布这条内容？'} detail={action.kind==='delete'?'删除后无法恢复，原详情、评论与互动不再公开；生成资产和必要参与、奖励记录保留。':action.kind==='remove'?'下架后其他人无法访问，原投稿记录保留；要求公开的奖励发放前重新校验。':'保留原内容身份和首次发布时间。修改过的内容重新审核；恢复不重复投稿、发奖或补发已结束活动奖励。'} confirmLabel={action.kind==='delete'?'确认删除':action.kind==='remove'?'确认下架':'确认重新发布'} onCancel={()=>setAction(null)} onConfirm={confirmAction}/>}
-    {activeRow&&<AppendActivityDialog title={activeRow.title||'作品'} onClose={()=>setAppending(null)}><p>选择活动后再次核对资格。同一作品可参加多个活动，每个活动同一期仅投稿一次。</p><label>选择活动<select className="cp-input" value={selectedActivity} onChange={e=>{setSelectedActivity(e.target.value);setAppendError('');}}><option value="">请选择活动</option>{activities.map(config=><option key={config.code} value={config.code}>{config.name}</option>)}</select></label>{blocked&&<output>{blocked}</output>}{selected&&<button onClick={()=>go('activity?item='+selected.code)}>查看活动要求与参与入口</button>}{appendError&&<p role="alert">{appendError}</p>}<div className="cp-delete-actions"><button onClick={()=>setAppending(null)}>取消</button><button disabled={Boolean(blocked)} onClick={()=>{if(!selected)return;const reason=appendEligibility(activeRow,selected);if(reason){setAppendError(reason);return;}try{const task=findAppendTask(activeRow,selected);recordDemoActivitySubmission({id:relationId(activeRow.id,selected),contentId:activeRow.id,accountId:currentAccountId(),period:contentPeriod(selected),taskCode:task?.task_code,title:activeRow.title||'作品',kind:'work',activityCode:selected.code,activityName:selected.name,contentStatus:'public',eligibility:'pending',reward:'pending',submittedAt:Date.now()},task?{points:membership.reward(task.reward_points,'task'),scope:task.quota_rule.scope,limit:task.quota_rule.limit,cap:selected.extra_config.publish_config.biz_type==='prompt'?selected.max_points:undefined,expireDays:task.expire_days,dispatch:task.reward_dispatch_mode}:undefined);setAppending(null);setNotice('投稿已提交，资格与奖励待核对');}catch{setAppendError('投稿结果待核对，请查看原投稿记录');}}}>确认投稿</button></div></AppendActivityDialog>}
+    {activeRow&&<AppendActivityDialog title={activeRow.title||'作品'} onClose={()=>setAppending(null)}><p>选择活动后再次核对资格。同一作品可参加多个活动，每个活动同一期仅投稿一次。</p><label>选择活动<select className="cp-input" value={selectedActivity} onChange={e=>{setSelectedActivity(e.target.value);setAppendError('');}}><option value="">请选择活动</option>{activities.map(config=><option key={config.code} value={config.code}>{config.name}</option>)}</select></label>{blocked&&<output>{blocked}</output>}{selected&&<button onClick={()=>go('activity?item='+selected.code)}>查看活动要求与参与入口</button>}{appendError&&<p role="alert">{appendError}</p>}<div className="cp-delete-actions"><button onClick={()=>setAppending(null)}>取消</button><button disabled={Boolean(blocked)} onClick={()=>{if(!selected)return;const reason=appendEligibility(activeRow,selected);if(reason){setAppendError(reason);return;}try{const task=findAppendTask(activeRow,selected);recordDemoActivitySubmission({id:relationId(activeRow.id,selected),contentId:activeRow.id,accountId:currentAccountId(),period:contentPeriod(selected),taskCode:task?.task_code,title:activeRow.title||'作品',kind:'work',activityCode:selected.code,activityName:selected.name,contentStatus:'public',eligibility:'pending',reward:'pending',submittedAt:Date.now()},task?{points:task.reward_points,scope:task.quota_rule.scope,limit:task.quota_rule.limit,cap:selected.extra_config.publish_config.biz_type==='prompt'?selected.max_points:undefined,expireDays:task.expire_days,dispatch:task.reward_dispatch_mode}:undefined);setAppending(null);setNotice('投稿已提交，资格与奖励待核对');}catch{setAppendError('投稿结果待核对，请查看原投稿记录');}}}>确认投稿</button></div></AppendActivityDialog>}
   </section></Gate>;
 }
 function AppendActivityDialog({title,onClose,children}:{title:string;onClose:()=>void;children:React.ReactNode}){
@@ -1117,42 +1279,211 @@ function AppendActivityDialog({title,onClose,children}:{title:string;onClose:()=
   return <dialog ref={dialog} className="cp-personal-modal cp-append-activity-dialog" aria-labelledby="append-activity-title" onCancel={onClose}><button className="cp-personal-modal-close" aria-label="关闭追加投稿" onClick={onClose}>×</button><h2 id="append-activity-title">追加投稿</h2><strong>{title}</strong>{children}</dialog>;
 }
 
+type PersonalDraft = SubmissionSnapshot & {id:string;kind:string;title:string;savedAt:number;expiresAt:number};
+const draftDay=86400000;
+function savedPersonalDrafts():PersonalDraft[] {
+  try {
+    const saved=sessionStorage.getItem('cp-personal-drafts');
+    if(saved)return JSON.parse(saved);
+    const legacy=JSON.parse(sessionStorage.getItem('cp-draft')||'null');
+    return legacy?[{...legacy,id:legacy.id||'legacy-draft'}]:[];
+  } catch {return [];}
+}
+function examplePersonalDrafts(now:number):PersonalDraft[] {
+  if(!sampleAccount())return [];
+  return [
+    {id:'work',kind:'work',title:'海边日落练习',body:'海边日落，暖金色的光。',workType:'image',savedAt:now-draftDay,expiresAt:now+24*draftDay},
+    {id:'post',kind:'post',title:'产品图制作笔记',body:'整理参考素材与制作步骤。',savedAt:now-26*draftDay,expiresAt:now+4*draftDay},
+    {id:'expired',kind:'post',title:'旧照修复心得',body:'',savedAt:now-31*draftDay,expiresAt:now-draftDay},
+  ];
+}
+function allPersonalDrafts(now=Date.now()) {
+  const saved=savedPersonalDrafts();
+  const hidden:string[]=JSON.parse(sessionStorage.getItem('cp-personal-hidden-drafts')||'[]');
+  return [...saved,...examplePersonalDrafts(now).filter(row=>!hidden.includes(row.id)&&!saved.some(draft=>draft.id===row.id))];
+}
+function storePersonalDrafts(rows:PersonalDraft[]) {
+  sessionStorage.setItem('cp-personal-drafts',JSON.stringify(rows));
+  sessionStorage.removeItem('cp-draft');
+}
+function removePersonalDraft(id:string) {
+  if(examplePersonalDrafts(Date.now()).some(row=>row.id===id)){
+    const key='cp-personal-hidden-drafts';
+    const hidden:string[]=JSON.parse(sessionStorage.getItem(key)||'[]');
+    if(!hidden.includes(id))sessionStorage.setItem(key,JSON.stringify([...hidden,id]));
+  }
+  storePersonalDrafts(savedPersonalDrafts().filter(row=>row.id!==id));
+  draftUploads.delete(draftUploadKey(id));
+}
+function DraftCover({id,src,label,expired}:{id:string;src?:string;label:string;expired:boolean}) {
+  const [preview,setPreview]=useState('');
+  useEffect(()=>{
+    if(src||expired)return;
+    const file=draftUploads.get(draftUploadKey(id))?.find(item=>item.type.startsWith('image/'));
+    if(!file)return;
+    const url=URL.createObjectURL(file);
+    setPreview(url);
+    return()=>URL.revokeObjectURL(url);
+  },[id,src,expired]);
+  return <ManagementCover src={expired?undefined:src||preview} label={label}/>;
+}
 function Drafts({ state, go }: Props) {
-  const [filter,setFilter]=useState('全部'), [hidden,setHidden]=useHiddenSamples('cp-personal-hidden-drafts'), [removing,setRemoving]=useState<string|null>(null);
-  const [draft,setDraft]=useState<(SubmissionSnapshot & {kind:string;title:string;body:string;savedAt:number;expiresAt:number})|null>(null);
-  useEffect(()=>{const timer=window.setTimeout(()=>{try{setDraft(JSON.parse(sessionStorage.getItem('cp-draft')||'null'));}catch{}},0);return()=>window.clearTimeout(timer);},[]);
-  const now=Date.now(),day=86400000;
-  const rows=[...(draft?[{...draft,id:'current'}]:[]),
-    {id:'work',kind:'work',title:'海边日落练习',body:'海边日落，暖金色的光。',workType:'image',savedAt:now-day,expiresAt:now+24*day},
-    {id:'post',kind:'post',title:'产品图制作笔记',body:'整理参考素材与制作步骤。',savedAt:now-26*day,expiresAt:now+4*day},
-    {id:'expired',kind:'post',title:'旧照修复心得',body:'',savedAt:now-31*day,expiresAt:now-day},
-  ].filter(row=>!hidden.includes(row.id)&&(filter==='全部'||filter===(row.kind==='post'?'帖子':'作品'))).sort((a,b)=>b.savedAt-a.savedAt||a.id.localeCompare(b.id));
+  const [filter,setFilter]=usePersonalFilter('cp-personal-drafts-filter');
+  const [removing,setRemoving]=useState<string|null>(null);
+  const now=Date.now();
+  const rows=allPersonalDrafts(now).filter(row=>filter==='全部'||filter===(row.kind==='post'?'帖子':'作品')).sort((a,b)=>b.savedAt-a.savedAt||a.id.localeCompare(b.id));
+  function resume(row:PersonalDraft) {
+    ['cp-pending-edit','cp-source','cp-result'].forEach(key=>sessionStorage.removeItem(key));
+    sessionStorage.setItem('cp-open-draft',row.id);
+    go(row.kind==='post'?'post-publish':'post-edit');
+  }
   return <Gate state={state} go={go}><section className="cp-personal-manager">
-    <div className="cp-personal-list-toolbar"><div className="cp-personal-tabs">{['全部','作品','帖子'].map(x=><button key={x} className={filter===x?'active':''} onClick={()=>setFilter(x)}>{x}</button>)}</div></div>
-    <div className="cp-personal-records">{rows.map(row=>{const expired=row.expiresAt<=now,soon=row.expiresAt-now<7*day;const resume=()=>{if(row.id!=='current')sessionStorage.setItem('cp-draft',JSON.stringify(row));sessionStorage.setItem('cp-open-draft','1');go(row.kind==='post'?'post-publish':'post-edit');};return <article key={row.id} className="cp-personal-record">{!expired&&<ManagementOpen label={'继续编辑'+row.title} onOpen={resume}/>}<ManagementCover label={row.kind==='post'?'帖子':'作品'}/><div><strong>{row.title||'未命名草稿'}</strong><small>{row.kind==='post'?'帖子':'作品'} · 保存于 {new Date(row.savedAt).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai'})}</small><ManagementStatus label={expired?'已到期':soon?'即将到期':'私人草稿'}/></div><div className="cp-personal-record-actions">{!expired&&<ManagementEdit onEdit={resume}/>}<button className="cp-management-delete" aria-label="删除" title="删除" onClick={()=>setRemoving(row.id)}><img src="/home-prototype/icons/delete-bin-line.svg" alt=""/></button></div></article>;})}</div>
+    <div className="cp-personal-list-toolbar"><div className="cp-personal-tabs">{['全部','作品','帖子'].map(label=><button key={label} className={filter===label?'active':''} aria-pressed={filter===label} onClick={()=>setFilter(label)}>{label}</button>)}</div></div>
+    <div className="cp-personal-records">{rows.map(row=>{
+      const expired=row.expiresAt<=now;
+      const soon=row.expiresAt-now<7*draftDay;
+      const title=row.title||row.body?.trim().split('\n')[0]||'未命名草稿';
+      const kind=row.kind==='post'?'帖子':'作品';
+      const savedTime=new Date(row.savedAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+      return <article key={row.id} className="cp-personal-record cp-draft-record">
+        {!expired&&<ManagementOpen label={'继续编辑'+title} onOpen={()=>resume(row)}/>}
+        <DraftCover id={row.id} src={row.media?.find(item=>item.type.startsWith('image/'))?.url} label={kind} expired={expired}/>
+        <div><strong>{title}</strong><small>{kind} · 保存于 {savedTime}</small><ManagementStatus label={expired?'已到期':soon?'即将到期':'私人草稿'}/></div>
+        <div className="cp-personal-record-actions">{!expired&&<ManagementEdit label="继续编辑" title={title} onEdit={()=>resume(row)}/>}<button className="cp-management-delete" aria-label="删除" title="删除" onClick={()=>setRemoving(row.id)}><img src="/home-prototype/icons/delete-bin-line.svg" alt=""/></button></div>
+      </article>;
+    })}</div>
     {!rows.length&&<Empty title="没有符合条件的草稿" action="去创作" creationGo={go}/>}
     <p className="cp-muted cp-personal-footnote">草稿每次保存后保留 30 天，到期后不能继续编辑。</p>
-    {removing&&<ConfirmDelete id="draft-delete-title" title="删除这份草稿？" detail="删除后无法恢复。" onCancel={()=>setRemoving(null)} onConfirm={()=>{setHidden([...hidden,removing]);if(removing==='current'){sessionStorage.removeItem('cp-draft');setDraft(null);}setRemoving(null);}}/>}
+    {removing&&<ConfirmDelete id="draft-delete-title" title="删除这份草稿？" detail="删除后无法恢复。" onCancel={()=>setRemoving(null)} onConfirm={()=>{removePersonalDraft(removing);setRemoving(null);}}/>}
   </section></Gate>;
 }
 
 function Records({ state, go }: Props) {
-  const [tasks,setTasks]=useState<PrototypeTask[]>([]),[filter,setFilter]=useState('全部');
-  useEffect(()=>{const refresh=()=>{const now=new Date();const date=(days:number,hour:number)=>{const value=new Date(now);value.setDate(value.getDate()-days);value.setHours(hour,0,0,0);return value.getTime();};setTasks([...taskHistory().filter(t=>t.item?.startsWith('light-')&&!t.id?.startsWith('sample-light-')),
-    {id:'sample-light-image-complete',item:'light-image',input:'海边日落，浪花映着暖金色的光',status:'completed',createdAt:date(0,9)},
-    {id:'sample-light-video-running',item:'light-video',input:'镜头沿海岸缓缓推进',status:'running',createdAt:date(0,8)},
-    {id:'sample-light-text-complete',item:'light-text',input:'寻找晨光的海边短片剧本',status:'completed',createdAt:date(1,16)},
-    {id:'sample-light-image-failed',item:'light-image',input:'柔和光线下的海边构图',status:'failed',createdAt:date(1,10)},
-  ].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)));};const timer=window.setTimeout(refresh,0);window.addEventListener('cp-task-change',refresh);return()=>{window.clearTimeout(timer);window.removeEventListener('cp-task-change',refresh);};},[]);
-  const types:Record<string,string>={'light-image':'图片','light-text':'剧本','light-video':'视频'};
-  const rows=tasks.filter(task=>filter==='全部'||types[task.item||'']===filter);
-  return <Gate state={state} go={go}><section className="cp-personal-manager"><div className="cp-personal-tabs">{['全部','图片','视频','剧本'].map(x=><button key={x} className={filter===x?'active':''} onClick={()=>setFilter(x)}>{x}</button>)}</div><div className="cp-personal-records">{rows.map((task,index)=>{const status=task.status;const label=status==='failed'?'失败':status==='cancelled'?'已取消':status==='unaccepted'?'未受理':['queued','running','submitting','unknown','cancelling','cancel-failed'].includes(status)?'生成中':'已完成';return <article key={task.id||index} className="cp-personal-record cp-generation-record"><ManagementOpen label={'查看生成任务：'+task.input} onOpen={()=>go('create?task='+encodeURIComponent(task.id||''))}/><ManagementCover src={types[task.item||'']==='图片'&&status==='completed'?img('sea'):undefined} label={types[task.item||'']||'生成'}/><div><strong>{task.input||'未填写提示词'}</strong><small>{types[task.item||'']} · {task.createdAt?new Date(task.createdAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'时间待确认'}</small><ManagementStatus label={label}/>{status==='failed'&&<p>生成未完成，可调整参数后重试。</p>}</div><div className="cp-personal-record-actions">{label!=='生成中'&&<ManagementEdit onEdit={()=>{['cp-activity','cp-activity-code','cp-activity-name','cp-activity-task'].forEach(k=>sessionStorage.removeItem(k));if(task.activityCode){sessionStorage.setItem('cp-activity','1');sessionStorage.setItem('cp-activity-code',task.activityCode);sessionStorage.setItem('cp-activity-name',task.activityName||'');}sessionStorage.setItem('cp-light-create-draft',JSON.stringify({type:task.item?.replace('light-','')||'image',prompt:task.input,ratio:task.ratio||'1:1',model:task.model?.split(' · ')[1]||'标准模型'}));go('create?editTask='+encodeURIComponent(task.id||''));}}/>}</div></article>;})}</div>{!rows.length&&<Empty title="暂无生成记录" action="开始创作" onAction={()=>go('create')}/>}</section></Gate>;
+  const review = typeof window !== 'undefined' && new URLSearchParams(location.search).get('embed') === '1';
+  const readRows = () => readGenerationHistory(review).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  const [tasks,setTasks] = useState(readRows);
+  const [filter,setFilter] = usePersonalFilter('cp-personal-records-filter');
+  useEffect(() => {
+    const refresh = () => setTasks(readGenerationHistory(review).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)));
+    window.addEventListener('cp-task-change', refresh);
+    return () => window.removeEventListener('cp-task-change', refresh);
+  }, [review]);
+  const types: Record<string,string> = {'light-image':'图片','light-text':'剧本','light-video':'视频'};
+  const statuses: Record<string,string> = {
+    queued:'排队中', running:'生成中', submitting:'提交中', unknown:'结果待确认', cancelling:'取消中',
+    'cancel-failed':'取消待确认', completed:'已完成', success:'已完成', partial:'部分完成',
+    failed:'失败', cancelled:'已取消', unaccepted:'未受理',
+  };
+  const rows = tasks.filter(task => filter === '全部' || types[task.item||''] === filter);
+  const adjust = async (task: PrototypeTask & GenerationTaskParameters) => {
+    const references=await taskImages(task.referenceSet);
+    const activityKeys = ['cp-activity','cp-activity-code','cp-activity-name','cp-activity-task'];
+    activityKeys.forEach(key => sessionStorage.removeItem(key));
+    if (task.activityCode) {
+      sessionStorage.setItem('cp-activity','1');
+      sessionStorage.setItem('cp-activity-code',task.activityCode);
+      sessionStorage.setItem('cp-activity-name',task.activityName||'活动投稿');
+      if (task.activityTask) sessionStorage.setItem('cp-activity-task',task.activityTask);
+    }
+    if ((task.referenceName && references.length<(task.referenceCount||1)) || task.referenceVideoName) sessionStorage.setItem('cp-pc-reference-missing','1');
+    else sessionStorage.removeItem('cp-pc-reference-missing');
+    sessionStorage.setItem('cp-light-create-draft',JSON.stringify({
+      type: task.item?.replace('light-','') || 'image',
+      prompt: task.input,
+      ratio: task.ratio,
+      model: task.model,
+      modelCode: task.modelCode,
+      quality: task.resolution,
+      duration: task.duration,
+      references,
+    }));
+    go('create?editTask='+encodeURIComponent(task.id||''));
+  };
+  return <Gate state={state} go={go}>
+    <section className="cp-personal-manager">
+      <div className="cp-personal-tabs">{['全部','图片','视频','剧本'].map(label =>
+        <button key={label} className={filter===label?'active':''} aria-pressed={filter===label} onClick={()=>setFilter(label)}>{label}</button>
+      )}</div>
+      <div className="cp-personal-records">{rows.map((task,index) => {
+        const title = task.input||'未填写提示词';
+        const status = statuses[task.status] || '状态待确认';
+        const type = types[task.item||''] || '生成';
+        const time = task.createdAt ? new Date(task.createdAt).toLocaleString('zh-CN',{
+          timeZone:'Asia/Shanghai', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit',
+        }) : '时间待确认';
+        const modelAndSettings=[task.model,task.ratio,(task as GenerationTaskParameters).duration].filter(Boolean).join(' · ');
+        const output=taskOutput(task);
+        const recordStatus=output||!['completed','success','partial'].includes(task.status)?status:'仅保存记录';
+        const canAdjust = ['completed','success','partial','failed','cancelled','unaccepted'].includes(task.status);
+        return <article key={task.id||index} className={'cp-personal-record cp-generation-record'+(!output?' cp-task-without-output':'')}>
+          {task.id && <ManagementOpen label={'查看生成任务：'+title} onOpen={()=>go('create?task='+encodeURIComponent(task.id!))}/>}
+          {output&&<ManagementCover src={output.kind==='image'?output.src:undefined} label={type}/>}
+          <div>
+            <strong>{title}</strong>
+            <small>{type} · {time}{task.id?.startsWith('sample-light-')?' · 示例':''}</small>
+            <ManagementStatus label={recordStatus}/>
+            {modelAndSettings&&<small className="cp-generation-settings">{modelAndSettings}</small>}
+            {task.status==='failed'&&<p>生成未完成，可调整参数后重试。</p>}
+          </div>
+          <div className="cp-personal-record-actions">{canAdjust&&<ManagementEdit label="继续调整" title={title} onEdit={()=>adjust(task)}/>}</div>
+        </article>;
+      })}</div>
+      {!rows.length&&<Empty title={filter==='全部'?'暂无生成记录':'暂无'+filter+'生成记录'} detail={filter==='全部'?'生成完成后，可在这里查看结果或找回原来的提示词和参数。':undefined} action="开始创作" onAction={()=>go('create')}/>}
+    </section>
+  </Gate>;
 }
 
+const favoriteSamples = [
+  {target:'work?item=restore',title:'旧照修复练习',type:'作品'},
+  {target:'post?item=restore',title:'修复旧照的几个小技巧',type:'帖子'},
+  {target:'tutorial?item=product',title:'产品背景与光线的搭配',type:'教程'},
+  {target:'app',title:'文案改写',type:'AI 应用'},
+  {target:'unavailable',title:'内容已不可访问',type:'AI 应用'},
+];
+
 function Favorites({ state, go }: Props) {
-  const [filter,setFilter]=useState('全部'),[hidden,setHidden]=useHiddenSamples('cp-personal-hidden-favorites');
-  const rows=[...getFavorites(),{target:'work?item=restore',title:'旧照修复练习',type:'作品'},{target:'post?item=restore',title:'修复旧照的几个小技巧',type:'帖子'},{target:'tutorial?item=product',title:'产品背景与光线的搭配',type:'教程'},{target:'app',title:'文案改写',type:'AI 应用'},{target:'unavailable',title:'内容已不可访问',type:'AI 应用'}].map(item=>{const [page,query='']=item.target.split('?');const params=new URLSearchParams(query);const known=page==='resource'&&(!query||(!params.has('item')&&params.get('id')==='resource-1')||(!params.has('id')&&params.get('item')==='restore'));const unavailable=page==='resource'&&!known;return {...item,sourceTarget:item.target,type:unavailable?'历史收藏':item.type==='资源'?'AI 应用':item.type,target:known?'app?item=restore':unavailable?'unavailable':item.target};}).filter((x,i,all)=>all.findIndex(y=>y.sourceTarget===x.sourceTarget)===i&&(!hidden.includes(x.sourceTarget)||getFavorites().some(f=>f.target===x.sourceTarget))&&(filter==='全部'||x.type===filter));
-  return <Gate state={state} go={go}><section className="cp-personal-manager"><div className="cp-personal-tabs">{['全部','作品','帖子','教程','AI 应用'].map(x=><button key={x} className={filter===x?'active':''} onClick={()=>setFilter(x)}>{x}</button>)}</div><div className="cp-personal-records">{rows.map(x=><article key={x.sourceTarget} className="cp-personal-record">{x.target!=='unavailable'&&<ManagementOpen label={'查看'+x.title} onOpen={()=>go(x.target)}/>}<ManagementCover src={x.target==='work?item=restore'?img('restore'):undefined} label={x.type}/><div><strong>{x.title}</strong><small>{x.type}</small>{x.target==='unavailable'&&<ManagementStatus label="收藏已失效"/>}</div><div className="cp-personal-record-actions"><button className="cp-management-delete" aria-label="移除收藏" title="移除收藏" onClick={()=>{if(getFavorites().some(y=>y.target===x.sourceTarget))toggleFavorite({...x,target:x.sourceTarget});setHidden([...hidden,x.target,x.sourceTarget]);}}><img src="/home-prototype/icons/delete-bin-line.svg" alt=""/></button></div></article>)}</div>{!rows.length&&<Empty title="还没有收藏" action="浏览社区" onAction={()=>go('community')}/>}</section></Gate>;
+  const {records}=useB();
+  const posts=publicPostRows(records);
+  const [filter,setFilter]=usePersonalFilter('cp-personal-favorites-filter');
+  const [hidden,setHidden]=useHiddenSamples('cp-personal-hidden-favorites');
+  const saved=getFavorites();
+  const preview=new URLSearchParams(window.location.search).get('embed')==='1';
+  const samples=preview&&state!=='empty'
+    ? favoriteSamples.filter(sample=>!hidden.includes(sample.target)&&!saved.some(item=>item.target===sample.target))
+    : [];
+  const rows=[...saved,...samples].map(item=>{
+    const [page,query='']=item.target.split('?');
+    const params=new URLSearchParams(query);
+    const knownResource=page==='resource'&&(!query||params.get('id')==='resource-1'||!params.has('id')&&params.get('item')==='restore');
+    const itemKey=params.get('item')||'';
+    const recordId=params.get('id')||page+'-'+(itemKey==='restore'&&page!=='app'||!itemKey?'1':itemKey);
+    const record=records.find(entry=>entry.kind===page&&entry.id===recordId);
+    const post=page==='post'?posts.find(entry=>entry.id===recordId||entry.id===itemKey):undefined;
+    const unavailable=page==='unavailable'||page==='resource'&&!knownResource||hiddenPublicTarget(item.target)||!!record&&(record.publicStatus!=='公开'||!record.public);
+    return {
+      ...item,
+      sourceTarget:item.target,
+      type:page==='resource'?(knownResource?'AI 应用':'历史收藏'):item.type,
+      target:knownResource?'app?item=restore':item.target,
+      unavailable,
+      author:record?.public?.author||post?.author,
+      cover:unavailable?undefined:assetImage(record?.public?.cover||post?.image||(item.target==='work?item=restore'?'restore':undefined)),
+    };
+  }).filter(item=>filter==='全部'||item.type===filter);
+  return <Gate state={state} go={go}><section className="cp-personal-manager">
+    <div className="cp-personal-tabs" aria-label="收藏类型">{['全部','作品','帖子','教程','AI 应用'].map(type=>
+      <button key={type} className={filter===type?'active':''} aria-pressed={filter===type} onClick={()=>setFilter(type)}>{type}</button>
+    )}</div>
+    {rows.length>0 ? <div className="cp-personal-records">{rows.map(item=><article key={item.sourceTarget} className="cp-personal-record cp-favorite-record">
+      {!item.unavailable&&<ManagementOpen label={'查看'+item.title} onOpen={()=>go(item.target)}/>}
+      <ManagementCover src={item.cover} label={item.unavailable?'失效':item.type}/>
+      <div><strong>{item.title}</strong><small>{item.type}{!item.unavailable&&item.author?' · '+item.author:''}</small>{item.unavailable&&<ManagementStatus label="收藏已失效"/>}</div>
+      <div className="cp-personal-record-actions"><button className="cp-management-delete" aria-label="移除收藏" title="移除收藏" onClick={()=>{
+        if(saved.some(entry=>entry.target===item.sourceTarget))toggleFavorite({...item,target:item.sourceTarget});
+        setHidden([...hidden,item.sourceTarget]);
+      }}><img src="/home-prototype/icons/delete-bin-line.svg" alt=""/></button></div>
+    </article>)}</div>:<Empty title={filter==='全部'?'还没有收藏':'这个分类还没有收藏'} action="浏览社区" onAction={()=>go('community')}/>}
+  </section></Gate>;
 }
 
 function Notifications({state,go}:Props){return <Gate state={state} go={go}><MessageCenter state={state} go={go}/></Gate>;}
@@ -1281,15 +1612,16 @@ function Submissions({ state, go, embedded=false }: Props & {embedded?:boolean})
   const accountId=currentAccountId();
   const selectedSubmission=typeof window==='undefined'?null:new URLSearchParams(location.search).get('submission');
   const grants=readManualActivityGrants().filter(row=>row.user===accountId&&row.rewardType==='submission');
-  let records: (Omit<ActivitySubmission,'submittedAt'> & {submittedAt?:number})[] = readActivitySubmissions().filter(row=>!row.accountId||row.accountId===accountId);
+  let records: (Omit<ActivitySubmission,'submittedAt'> & {submittedAt?:number})[] = readActivitySubmissions().filter(row=>row.accountId===accountId||(!row.accountId&&sampleAccount()));
   if (!records.length) {
     try { const previous = JSON.parse(sessionStorage.getItem('cp-activity-submission') || 'null'); if (previous) records = [previous]; } catch {}
   }
   records = [...records,
+    ...(sampleAccount()?[
     {id:'sample-review',title:'夏日海岸',kind:'work',activityCode:'ai_image_challenge',activityName:'AI 生图挑战',contentStatus:'review',eligibility:'pending',reward:'pending'},
     ...(accountId===defaultActivitySubmission.accountId&&!records.some(record=>record.id===defaultActivitySubmission.id||record.id?.startsWith('existing-content:published:ai_image_challenge:'))?[defaultActivitySubmission]:[]),
     {id:'sample-ineligible',title:'产品图练习笔记',kind:'post',activityCode:'meizhourenwu',activityName:'每周创作任务',contentStatus:'public',eligibility:'failed',reward:'pending',reviewReason:'投稿未满足本期活动条件。'},
-    {id:'sample-awarded',title:'清晨的海边',kind:'work',activityCode:'ai_image_challenge',activityName:'AI 生图挑战',contentStatus:'approved',eligibility:'passed',reward:'issued'},
+    {id:'sample-awarded',title:'清晨的海边',kind:'work',activityCode:'ai_image_challenge',activityName:'AI 生图挑战',contentStatus:'approved',eligibility:'passed',reward:'issued'}]:[]),
   ];
   return (
     <>
@@ -1333,21 +1665,23 @@ function Points({state,go}:Props){
   const pending=sample.occupied;
   const nextExpiry=sample.expiries[0];
   const signed=checkinRecords().find(record=>record.date===communityDate());
+  const availableActivities=readCActivities().filter(item=>item.status==='进行中'&&!item.locked);
+  const suggestedActivity=availableActivities.find(item=>item.code==='ai_image_challenge')||availableActivities.find(item=>item.kind!=='invite');
+  const suggestedRoute=suggestedActivity?'activity?item='+encodeURIComponent(suggestedActivity.code):'activities';
   const breakdown=<p className="cp-muted">限时 {sample.limited.toLocaleString('zh-CN')} 分 · 永久 {sample.permanent.toLocaleString('zh-CN')} 分</p>;
   const expirySummary=<button className="cp-points-expiry" onClick={()=>go('points?state=expiry')}><span>{nextExpiry?<><strong>{nextExpiry.points} 积分</strong>将于 {nextExpiry.expiresAt} 到期</>:'暂无即将到期的积分'}</span><b>到期明细 ›</b></button>;
   if(new URLSearchParams(window.location.search).get('device')==='pc')return <Gate state={state} go={go}><section className="pc-benefits pc-points">
-    <div className="pc-points-overview"><section><small>可用积分</small><strong className="pc-points-total">{sample.balance.toLocaleString('zh-CN')}</strong>{breakdown}<dl><div><dt>今日获得</dt><dd>+{todayEarned}</dd></div><div><dt>近 7 日获得</dt><dd>+{weekEarned}</dd></div><div><dt>待到账</dt><dd>{sample.pendingReward===null?'待确认':sample.pendingReward}</dd></div></dl></section><section className="pc-points-shop"><img src="/home-prototype/icons/gift-line.svg" alt=""/><h2>AI 商城</h2><h3>用积分兑换创作权益</h3><p>发现可兑换的 AI 体验权益</p><Button onClick={()=>go('shop')}>去兑换</Button></section></div>
+    <div className="pc-points-overview"><section><small>可用积分</small><strong className="pc-points-total">{sample.balance.toLocaleString('zh-CN')}</strong>{breakdown}<dl><div><dt>今日获得</dt><dd>+{todayEarned}</dd></div><div><dt>近 7 日获得</dt><dd>+{weekEarned}</dd></div><div><dt>待到账</dt><dd>{sample.pendingReward===null?'待确认':sample.pendingReward}</dd></div></dl></section><section className="pc-points-shop"><img src="/home-prototype/icons/gift-line.svg" alt=""/><h2>AI 商城</h2><p>查看可用积分兑换的 AI 产品权益</p><Button secondary onClick={()=>go('shop')}>查看可兑商品</Button></section></div>
     {expirySummary}
     {pending!==0&&<p className="cp-muted">生成任务占用 {pending===null?'数量待确认':pending} 积分 <button onClick={()=>go('mine?panel=records')}>查看生成记录</button></p>}
-    <button className="member-text-link" onClick={()=>go(membershipDestination("points","points"))}>查看我的会员权益与永久积分 ›</button><div className="pc-points-columns"><section className="pc-benefit-section"><header><h2>赚积分</h2><button onClick={()=>go('activities')}>全部任务 ›</button></header>{[['每日签到',signed?'今日已获得 '+signed.points+' 积分':'查看本周签到与奖励','checkin','calendar-check',signed?'已签到':'去签到'],['国庆七天乐','查看今日任务与参与进度','activity?item=guoqing_qitianle_20261001','gift','去参与'],['邀请有礼','邀请好友一起创作','invite','user-add','去邀请']].map(([title,desc,target,icon,label])=><article className="pc-earn-row" key={title}><img src={'/home-prototype/icons/'+icon+'-line.svg'} alt=""/><div><h3>{title}</h3><p>{desc}</p></div><button className={'cp-button'+(label==='已签到'?' secondary':'')} onClick={()=>go(target)}>{label}</button></article>)}</section>
+    <button className="member-text-link" onClick={()=>go(membershipDestination("points","points"))}>查看我的会员权益与永久积分 ›</button><div className="pc-points-columns"><section className="pc-benefit-section"><header><h2>赚积分</h2><button onClick={()=>go('activities')}>全部任务 ›</button></header>{[['每日签到',signed?'今日已获得 '+signed.points+' 积分':'查看本周签到与奖励','checkin','calendar-check',signed?'已签到':'去签到'],[suggestedActivity?.name||'活动任务','查看参加条件与任务',suggestedRoute,'gift','查看活动'],['邀请有礼','邀请好友一起创作','invite','user-add','去邀请']].map(([title,desc,target,icon,label])=><article className="pc-earn-row" key={title}><img src={'/home-prototype/icons/'+icon+'-line.svg'} alt=""/><div><h3>{title}</h3><p>{desc}</p></div><button className={'cp-button'+(label==='已签到'?' secondary':'')} onClick={()=>go(target)}>{label}</button></article>)}</section>
     <section className="pc-benefit-section"><header><h2>最近积分记录</h2><button onClick={()=>go('points?state=records')}>查看全部 ›</button></header><table><thead><tr><th>时间</th><th>动作</th><th>变化</th></tr></thead><tbody>{sample.rows.slice(0,4).map(r=><tr key={r.id}><td>{r.date==='legacy'?'时间待确认':r.date}</td><td>{r.title}<small className="cp-points-row-status">{r.status}</small></td><td className={r.points!==null&&r.points>0?'is-income':'is-expense'}>{pointChange(r.points)}</td></tr>)}</tbody></table></section></div></section></Gate>;
   return <Gate state={state} go={go}><section className="cp-points-center">
     <section className="cp-points-balance" aria-label="积分概览"><button type="button" className="cp-desktop-only cp-points-detail-link" onClick={()=>go('points?state=records')}>积分明细 ›</button><span>可用积分</span><strong>{sample.balance.toLocaleString('zh-CN')}</strong>{breakdown}<dl><div><dt>今日获得</dt><dd>+{todayEarned}</dd></div><div><dt>近 7 日</dt><dd>+{weekEarned}</dd></div><div><dt>待到账</dt><dd>{sample.pendingReward===null?'待确认':sample.pendingReward}</dd></div></dl>{expirySummary}</section>
     {pending!==0&&<p className="cp-points-pending">生成任务占用 {pending===null?'数量待确认':pending} 积分，可在生成记录查看处理结果。<button onClick={()=>go('records')}>查看记录 ›</button></p>}
-    <button className="cp-points-shop" onClick={()=>go('shop')}><span><small>AI 商城</small><strong>用积分，换创作力</strong><em>发现可兑换的 AI 体验权益</em></span><b>去兑换 ›</b></button>
+    <button className="cp-points-shop" onClick={()=>go('shop')}><span><strong>AI 商城</strong><em>用积分兑换 AI 产品权益</em></span><b>查看可兑商品</b></button>
     <section className="cp-points-earn"><header><h3>继续赚积分</h3><button onClick={()=>go('activities')}>全部任务 ›</button></header>
-      <button className="cp-points-featured" onClick={()=>go('activity?item=guoqing_qitianle_20261001')}><span><small>七日创作任务</small><strong>国庆七天乐</strong><em>查看每日任务与参与进度</em></span><b>去参与 ›</b></button>
-      { [['每日签到','查看本周签到与奖励','checkin','time-line'],['Prompt 共创计划','分享创作思路，参与主题共创','activity?item=prompt_co_creation','image-line'],['邀请有礼','邀请好友，查看奖励条件','invite','user-add-line']].map(([title,description,target,icon])=><button aria-label={title} className="cp-points-task" key={title} onClick={()=>go(target)}><img src={`/home-prototype/icons/${icon}.svg`} alt=""/><span><strong>{title}</strong><small>{description}</small></span><img src="/home-prototype/icons/arrow-right-s-line.svg" alt=""/></button>)}
+      { [['每日签到','查看本周签到与奖励','checkin','time-line'],[suggestedActivity?.name||'活动任务','查看参加条件与任务',suggestedRoute,'image-line'],['邀请有礼','邀请好友，查看奖励条件','invite','user-add-line']].map(([title,description,target,icon])=><button aria-label={title} className="cp-points-task" key={title} onClick={()=>go(target)}><img src={`/home-prototype/icons/${icon}.svg`} alt=""/><span><strong>{title}</strong><small>{description}</small></span><img src="/home-prototype/icons/arrow-right-s-line.svg" alt=""/></button>)}
     </section>
   </section></Gate>;
 }
@@ -1392,7 +1726,13 @@ function Checkin({state,go}:Props){
     <header className="cp-checkin-header"><h2 id="cp-checkin-title">每日签到</h2><button type="button" aria-label="关闭签到弹层" onClick={close}><img src="/home-prototype/icons/close-line.svg" alt=""/></button></header>
     <p className="cp-checkin-intro">{done?(signed?'今日已到账 '+signed.points+' 积分。下次签到可享会员加成。':'今日已签到。'):'今日签到可得 '+reward+' 积分。'}<button className="member-text-link" onClick={()=>go(membershipDestination('signin','checkin'))}>查看会员加成</button></p>
     <div className="cp-checkin-summary"><div><span>本周签到</span><strong>{calendar.rows.filter(row=>row.entry).length}<small> / 7</small></strong></div><span>本周基础上限 <b>+{calendar.rows.reduce((total,row)=>total+row.planned,0)+calendar.plan.streaks.reduce((total,row)=>total+row.points,0)}</b> 积分</span></div>
-    <div className="cp-checkin-calendar">{calendar.rows.map((row,i)=><div key={row.date} className={i===calendar.day-1?'is-today':row.entry?'is-checked':i<calendar.day-1?'is-missed':'is-future'}><small>{['一','二','三','四','五','六','日'][i]}</small><div><b>+{row.entry?.points??row.planned}</b><img src={'/home-prototype/icons/'+(row.entry?'checkbox-circle-line':'star-line')+'.svg'} alt={row.entry?'已签到':'未签到'}/><span>{row.date===calendar.today?'今天':Number(row.date.slice(-2))}</span></div></div>)}</div>
+    <div className="cp-checkin-calendar">{calendar.rows.map((row,i)=>{
+      const dayLabel=['一','二','三','四','五','六','日'][i];
+      return <div key={row.date} className={i===calendar.day-1?'is-today':row.entry?'is-checked':i<calendar.day-1?'is-missed':'is-future'}>
+        <small>{row.date===calendar.today?'今天':'周'+dayLabel}</small>
+        <div><b>+{row.entry?.points??row.planned}</b><span>{row.entry?'已签到':i<calendar.day-1?'未签到':'积分'}</span></div>
+      </div>;
+    })}</div>
     {calendar.plan.streaks.length>0&&<section className="cp-checkin-streak"><h3>连签奖励</h3><p>{calendar.streak?'已连签 '+calendar.streak+' 天。':''}{next?'连签 '+next.streak_days+' 天另得基础 '+next.points+' 分，和当天基础分一起计算会员加成。':'本周连签奖励已完成。'}</p><div>{calendar.plan.streaks.map(row=><div key={row.streak_days} className={calendar.streak>=row.streak_days?'is-achieved':''}><span>连签 {row.streak_days} 天{calendar.streak>=row.streak_days&&<small> · 已达成</small>}</span><b>+{row.points}</b></div>)}</div></section>}
     {state==='unavailable'&&<Notice tone="warn">签到暂不可用，请稍后再试。</Notice>}
     <Button disabled={done||state==='unavailable'} onClick={sign}>{done?'今日已签到':'签到 +'+reward+' 积分'}</Button>
@@ -1427,9 +1767,12 @@ function Invite({state,go}:Props){
  const link=typeof window==='undefined'?'':location.origin+'/community-options/c-prototype?'+new URLSearchParams({page:'login',invite:code,reader:id==='U-DEMO-101'?'U-DEMO-102':'U-DEMO-101',device:desktop?'pc':'mobile'});
  const copy=async(value:string,label:string)=>{try{await navigator.clipboard.writeText(value);setNotice(label+'已复制');}catch{setNotice('复制失败，请手动复制邀请链接。');}};
  return <Gate state={state} go={go}><section className={desktop?'pc-benefits pc-invite':'cp-invite-v2'}>
-  {!ledger&&<><header className="cp-invite-hero"><h2>邀请好友，一起创作</h2><p>每位好友三项奖励合计 200 积分</p><button className="cp-invite-pc-detail" onClick={()=>go('invite?state=records')}>邀请明细 →</button></header>
-  <div className={desktop?'pc-invite-top':''}><section className="pc-invite-explainer"><div className="pc-invite-explainer-heading"><h2>邀请奖励</h2><button onClick={()=>setRules(true)}>查看规则 ›</button></div><div className="pc-invite-rewards">{inviteStages.map(row=><article key={row.id}><div><h3>{row.title}</h3><p>{row.description}</p></div><strong>+{row.points} <small>积分</small></strong></article>)}</div></section>
-  <section className={desktop?'pc-invite-code':'cp-invite-pass'}><h3>我的邀请码</h3><strong>{code}</strong><button className="pc-copy-code" onClick={()=>copy(code,'邀请码')}>复制邀请码</button><Button onClick={()=>copy(link,'邀请链接')}>复制邀请链接</Button><InviterBinding/></section></div></>}
+  {!ledger&&<><header className="cp-invite-hero"><h2>邀请好友加入社区</h2><p>好友完成下列三项任务后，你最多可获 200 积分</p><button className="cp-invite-pc-detail" onClick={()=>go('invite?state=records')}>邀请明细 →</button></header>
+  <div className={desktop?'pc-invite-top':'cp-invite-top'}>
+    <section className={desktop?'pc-invite-code':'cp-invite-pass'}><h3>我的邀请码</h3><strong>{code}</strong><button className="pc-copy-code" onClick={()=>copy(code,'邀请码')}>复制邀请码</button><Button onClick={()=>copy(link,'邀请链接')}>复制邀请链接</Button>{desktop&&<InviterBinding/>}</section>
+    <section className="pc-invite-explainer"><div className="pc-invite-explainer-heading"><h2>邀请奖励</h2><button onClick={()=>setRules(true)}>查看规则 ›</button></div><div className="pc-invite-rewards">{inviteStages.map(row=><article key={row.id}><div><h3>{row.title}</h3><p>{row.description}</p></div><strong>+{row.points} <small>积分</small></strong></article>)}</div></section>
+    {!desktop&&<InviterBinding/>}
+  </div></>}
   <dl className="pc-invite-metrics"><div><dt>邀请好友</dt><dd>{friends.length} 位</dd></div><div><dt>累计获得</dt><dd>{earned} 积分</dd></div><div><dt>本月额度</dt><dd>{quota.points.toLocaleString('zh-CN')} / {inviteLimits.monthly.toLocaleString('zh-CN')}</dd></div></dl>
   <section className={desktop?'pc-invite-table':'cp-invite-progress'}><header><h3>{ledger?'邀请记录':'好友任务进度'}</h3></header>
     <p>{inviteStages.map(row=>row.title+' '+quota.counts[row.id]+'/'+inviteLimits.perStage+' 位').join(' · ')}</p>
@@ -1544,6 +1887,7 @@ export function PersonalPage({ page, state, go }: Props) {
           'cp-activity',
           'cp-post-kind',
           'cp-draft',
+          'cp-personal-drafts',
           'cp-open-draft',
           'cp-pending-edit',
           'cp-submission',
@@ -1552,7 +1896,7 @@ export function PersonalPage({ page, state, go }: Props) {
         sessionStorage.removeItem(key);
     }
     pendingUploads = [];
-    draftUploads = [];
+    draftUploads.clear();
   }, [state]);
   const props = { page, state, go };
   switch (page) {

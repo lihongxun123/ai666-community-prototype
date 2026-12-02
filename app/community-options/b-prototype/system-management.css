@@ -28,7 +28,7 @@
   padding: 0 16px 4px;
 }
 .sm-muted {
-  color: #8c8c8c;
+  color: var(--bp-muted, #596579);
   font-size: 12px;
 }
 .sm-root .ant-btn-link {
@@ -103,4 +103,14 @@
   .sm-api-row {
     grid-template-columns: 105px minmax(0, 1fr) 50px;
   }
+}
+
+.sm-root .sm-technical-id {
+  display: block;
+  max-width: 100%;
+  color: #3e495a;
+}
+.sm-root .sm-log-id {
+  color: #596579;
+  font-size: 12px;
 }

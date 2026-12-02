@@ -1,6 +1,5 @@
 import {currentAccountId} from '../active-account';
 import {readPublishedEventConfigs,type EventTask} from '../b-prototype/retained-event-config';
-import {membership} from '../membership/state';
 import {communityDate,communityMidnight,DAY_MS} from '../sign-in';
 
 type Step={code:string;title:string;subjects:string[];reward?:{points:number;at:number;expires:number}};
@@ -44,8 +43,7 @@ export function advanceGrowth(event:string,subject:string,account=currentAccount
   if(step.reward||step.subjects.includes(subject))return;
   step.subjects.push(subject);
   if(step.subjects.length>=task.target_count){
-    const tier=membership.publicIdentity(account)?.tier||null;
-    step.reward={points:membership.reward(task.reward_points,'task',tier),at:now,expires:now+task.expire_days*DAY_MS};
+    step.reward={points:task.reward_points,at:now,expires:now+task.expire_days*DAY_MS};
   }
   save(data);
 }

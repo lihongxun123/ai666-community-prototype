@@ -14,6 +14,7 @@ export type AccountAssets = {
   origins: string[];
 };
 export type DemoAccount = {
+  receivedLikes?: number;
   id: string;
   name: string;
   status: string;

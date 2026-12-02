@@ -135,7 +135,8 @@ export function ActivityManagement({
     ),
     [editing, setEditing] = useState(!!selected),
     [saving, setSaving] = useState(false),
-    [uploadMode, setUploadMode] = useState(false);
+    [uploadMode, setUploadMode] = useState(false),
+    [formSections, setFormSections] = useState<string[]>(['config']);
   const [form] = Form.useForm();
   const bypassNav = useRef(false);
   const latest = useRef(draft);
@@ -143,6 +144,10 @@ export function ActivityManagement({
     latest.current = draft;
   }, [draft]);
   const dirty = !!draft && JSON.stringify(draft) !== original;
+  const scrollEditorTo = (section: string) => {
+    if(section!=='activities-editor-basics')setFormSections(open=>open.includes('config')?open:[...open,'config']);
+    requestAnimationFrame(()=>document.getElementById(section)?.scrollIntoView({block:'start'}));
+  };
   const failed =
     (state === 'save-failed' || state === 'conflict') && !recovered;
   useEffect(() => {
@@ -507,6 +512,7 @@ export function ActivityManagement({
         <ActivityDetail
           key={selected.code}
           config={selected}
+          initialTab={q.get('tab')==='tasks'?'tasks':'overview'}
           onChange={(c, a) => {
             try {
               if (failed) throw new Error('保存失败，请重试');
@@ -636,7 +642,7 @@ export function ActivityManagement({
                       style={{ objectFit: 'cover', borderRadius: 4 }}
                     />
                   ) : (
-                    '-'
+                    <span className="activity-cover-empty">无封面</span>
                   ),
               },
               {
@@ -648,6 +654,7 @@ export function ActivityManagement({
                       {c.name} {c.is_featured && <Tag color="gold">主推</Tag>}
                     </div>
                     <span className="activity-muted">{c.code}</span>
+                    {c.unlock_rule.period_code&&<div className="activity-muted">期次 {c.unlock_rule.period_code}</div>}
                   </div>
                 ),
               },
@@ -728,6 +735,12 @@ export function ActivityManagement({
         open={!!draft}
         size="80%"
         title={editing ? '编辑活动' : '新建活动'}
+        extra={draft&&<nav className="activity-editor-nav" aria-label="活动表单">
+          <Button type="link" onClick={()=>scrollEditorTo('activities-editor-basics')}>活动信息</Button>
+          <Button type="link" onClick={()=>scrollEditorTo('activities-editor-eligibility')}>参与条件</Button>
+          <Button type="link" onClick={()=>scrollEditorTo('activities-editor-rewards')}>奖励规则</Button>
+          {editing&&<Button type="link" onClick={()=>go('op-events?code='+encodeURIComponent(draft.code)+'&tab=tasks')}>活动任务</Button>}
+        </nav>}
         mask={{ closable: false }}
         onClose={close}
         closable={!saving}
@@ -753,6 +766,7 @@ export function ActivityManagement({
             wrapperCol={{ span: 18 }}
             className="activity-form"
           >
+            <div id="activities-editor-basics" className="activity-editor-anchor" />
             <Form.Item label="活动名称" required>
               <Input
                 value={draft.name}
@@ -905,6 +919,7 @@ export function ActivityManagement({
                 仅用于活动页展示，实际奖励以任务和发奖规则为准
               </span>
             </Form.Item>
+            <div className="activity-editor-short-fields">
             {numberField('排序', draft.sort_order, (v) =>
               set('sort_order', v ?? 0),
             )}
@@ -931,6 +946,7 @@ export function ActivityManagement({
                 onChange={(v) => set('is_featured', v)}
               />
             </Form.Item>
+            </div>
             {!editing && (
               <Form.Item label="快速配置">
                 <Button onClick={preset}>套用 7 日连续创作挑战</Button>
@@ -946,7 +962,8 @@ export function ActivityManagement({
               />
             )}
             <Collapse
-              defaultActiveKey={['config']}
+              activeKey={formSections}
+              onChange={keys=>setFormSections(Array.isArray(keys)?keys:[keys])}
               items={[
                 {
                   key: 'description',
@@ -963,7 +980,7 @@ export function ActivityManagement({
                   label: '活动规则与配置',
                   children: (
                     <>
-                      <div className="activity-rule-title">精选奖励规则</div>
+                      <div id="activities-editor-rewards" className="activity-rule-title activity-editor-anchor">精选奖励规则</div>
                       <Form.Item label="每件精选奖积分">
                         <InputNumber min={1} precision={0} value={draft.extra_config.featured_award?.points ?? 100} onChange={points=>extra({featured_award:{points:points??100,limit:draft.extra_config.featured_award?.limit??2}})} />
                       </Form.Item>
@@ -973,7 +990,7 @@ export function ActivityManagement({
                       <Form.Item label="机审判定原奖励失效后自动追回">
                         <Switch checked={Boolean(draft.extra_config.auto_recover_on_machine_rejection)} onChange={value=>extra({auto_recover_on_machine_rejection:value})}/>
                       </Form.Item>
-                      <div className="activity-rule-title">解锁条件</div>
+                      <div id="activities-editor-eligibility" className="activity-rule-title activity-editor-anchor">解锁条件</div>
                       <Form.Item label="前置条件列表">
                         <Select
                           mode="multiple"

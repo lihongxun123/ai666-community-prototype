@@ -32,9 +32,13 @@
   margin: 0;
   font-size: 20px;
 }
-.tm-cover {
+.tm-list-thumbnail {
+  display: block;
+  width: 84px;
+  height: 48px;
   border-radius: 4px;
   object-fit: cover;
+  object-position: center 45%;
 }
 .tm-basic {
   display: grid;
@@ -127,3 +131,29 @@
 }
 
 .tm-management .ant-table-cell .ant-btn-link{padding-inline:6px;height:auto;border:0;background:transparent;box-shadow:none}
+
+.tm-cover-empty {
+  display: grid;
+  width: 84px;
+  min-height: 48px;
+  place-items: center;
+  border: 1px solid #e6e9ee;
+  border-radius: 4px;
+  color: #556174;
+  font-size: 12px;
+}
+.tm-actions {
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tm-actions > .ant-space {
+  margin-inline-start: auto;
+}
+.tm-publish-prompt {
+  margin: 0;
+  color: #4a566a;
+  font-size: 13px;
+}
+
+.tm-example-note { display: block; margin-top: 3px; color: #596575; font-size: 12px; }

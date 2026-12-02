@@ -545,10 +545,11 @@ export function UserSupportManagement({
             (!applied.to || recordTime(r).slice(0, 10) <= applied.to),
         );
   const pointColumns: ColumnsType<OpRow> = [
-    { title: '流水 ID', dataIndex: 'id', width: 150 },
+    { title: '流水 ID', dataIndex: 'id', width: 132, fixed: 'left', className: 'us-ledger-id' },
     {
       title: '用户',
-      width: 170,
+      width: 158,
+      fixed: 'left',
       render: (_, r) => (
         <UserIdentity
           id={text(r.user)}
@@ -557,15 +558,33 @@ export function UserSupportManagement({
       ),
     },
     {
+      title: '积分变化',
+      width: 94,
+      fixed: 'left',
+      render: (_, r) => (
+        <span className={pointValue(r) >= 0 ? 'us-positive' : 'us-negative'}>
+          {pointValue(r) > 0 ? '+' : ''}
+          {pointValue(r)}
+        </span>
+      ),
+    },
+    { title: '余额变化', width: 112, fixed: 'left', render: (_, r) => text(r.balance) || '—' },
+    { title: '状态', dataIndex: 'status', width: 108, fixed: 'left' },
+    {
+      title: '到期时间',
+      width: 150,
+      render: (_, r) => text(r.expires || r.expiresAt) || '—',
+    },
+    {
       title: '方向',
       width: 80,
       render: (_, r) => (pointValue(r) >= 0 ? '增加' : '扣减'),
     },
-    { title: '状态', dataIndex: 'status', width: 110 },
     { title: '业务类型', width: 120, render: (_, r) => businessType(r) },
     {
       title: '业务单号',
       width: 165,
+      className: 'us-ledger-id',
       render: (_, r) => text(r.bizNo || r.source) || '—',
     },
     {
@@ -577,22 +596,6 @@ export function UserSupportManagement({
           <small className="us-sub">{text(r.source)}</small>
         </>
       ),
-    },
-    {
-      title: '积分变化',
-      width: 100,
-      render: (_, r) => (
-        <span className={pointValue(r) >= 0 ? 'us-positive' : 'us-negative'}>
-          {pointValue(r) > 0 ? '+' : ''}
-          {pointValue(r)}
-        </span>
-      ),
-    },
-    { title: '余额变化', width: 120, render: (_, r) => text(r.balance) || '—' },
-    {
-      title: '到期时间',
-      width: 165,
-      render: (_, r) => text(r.expires || r.expiresAt) || '—',
     },
     {
       title: '变更原因',
@@ -851,6 +854,9 @@ export function UserSupportManagement({
             ) : localState === 'empty' ? (
               <Empty description="暂无会员等级" />
             ) : (
+              <>
+              <h2 className="us-level-heading">成长等级</h2>
+              <p className="us-level-description">按成长积分设置升级门槛和降级条件。付费卡在「付费会员」维护。</p>
               <div className="us-levels" aria-busy={localState === 'loading'}>
                 {support.levels.map((r, i) => (
                   <Card
@@ -977,6 +983,7 @@ export function UserSupportManagement({
                   </Card>
                 ))}
               </div>
+              </>
             ))}
           {pointPage && (
             <>
@@ -1000,7 +1007,7 @@ export function UserSupportManagement({
                 loading={localState === 'loading'}
                 columns={pointColumns}
                 dataSource={pointRows}
-                scroll={{ x: 1680 }}
+                scroll={{ x: 1629 }}
                 pagination={paginationProps}
                 locale={{ emptyText: <Empty description="暂无积分记录" /> }}
               />

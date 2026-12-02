@@ -19,6 +19,7 @@ import {
   Tag,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import type { InputRef } from 'antd';
 import {
   changeContentModel,
   contentTime,
@@ -107,9 +108,11 @@ export function TutorialManagement({
     [tab, setTab] = useState(query.get('tab') || 'published'),
     [keyword, setKeyword] = useState(query.get('keyword') || ''),
     [section, setSection] = useState(query.get('section') || ''),
+    [sampleScope,setSampleScope]=useState(query.get('scope')||''),
     [current, setCurrent] = useState(Number(query.get('p')) || 1),
     [size, setSize] = useState(Number(query.get('size')) || 20),
     [busy, setBusy] = useState(false);
+  const searchInput = useRef<InputRef>(null);
   const baseline = useRef(JSON.stringify(value)),
     dirty = useRef(false),
     allowLeave = useRef(false),
@@ -123,7 +126,7 @@ export function TutorialManagement({
     const params = new URLSearchParams({
       tab,
       keyword,
-      section,
+      section,scope:sampleScope,
       p: String(current),
       size: String(size),
     });
@@ -173,6 +176,9 @@ export function TutorialManagement({
       if (!after) {
         model.records = model.records.filter((r) => r.id !== target.id);
         return;
+      }
+      if(after.visibility==='已公开' && (action==='上架' || action==='发布教程' || JSON.stringify(after.published)!==JSON.stringify(live?.published))){
+        delete after.catalogSample;
       }
       after.revision = target.revision + 1;
       after.updatedAt = contentTime();
@@ -369,6 +375,13 @@ export function TutorialManagement({
     </Space>
   );
   if (page === 'tutorials') {
+    const hasFilters = Boolean(keyword.trim() || sampleScope || (tab === 'published' && section));
+    const clearFilters = () => {
+      setKeyword('');
+      setSection('');
+      setSampleScope('');
+      setCurrent(1);
+    };
     const rows =
         state === 'empty'
           ? []
@@ -378,6 +391,7 @@ export function TutorialManagement({
                 (tab === 'published'
                   ? r.visibility === '已公开'
                   : r.visibility !== '已公开') &&
+                (!sampleScope || (sampleScope==='example' ? Boolean(r.catalogSample) : !r.catalogSample)) &&
                 r.draft.title.includes(keyword.trim()) &&
                 (tab === 'draft' || !section || r.draft.category === section),
             ) as Tutorial[]),
@@ -388,24 +402,25 @@ export function TutorialManagement({
     const columns: ColumnsType<Tutorial> = [
       {
         title: '封面',
-        width: 80,
+        width: 120,
         render: (_, r) =>
           r.draft.cover ? (
             <Image
-              className="tm-cover"
+              className="tm-list-thumbnail"
               src={r.draft.cover}
               alt="教程封面"
-              width={56}
-              height={56}
+              width={84}
+              height={48}
               unoptimized
             />
           ) : (
-            '-'
+            <span className="tm-cover-empty">无封面</span>
           ),
       },
       {
         title: '标题',
         dataIndex: ['draft', 'title'],
+        render:(title:string,row:Tutorial)=><>{title}{row.catalogSample&&<small className="tm-example-note">后台演示样例</small>}</>,
         width: 270,
         ellipsis: true,
       },
@@ -444,6 +459,7 @@ export function TutorialManagement({
           <div className="tm-tools">
             <Space wrap>
               <Input.Search
+                ref={searchInput}
                 aria-label="教程关键词"
                 placeholder="搜索教程标题"
                 value={keyword}
@@ -468,13 +484,10 @@ export function TutorialManagement({
                   style={{ width: 180 }}
                 />
               )}
-              <Button
-                onClick={() => {
-                  setKeyword('');
-                  setSection('');
-                  setCurrent(1);
-                }}
-              >
+              <Select aria-label="教程内容范围" placeholder="全部内容" allowClear value={sampleScope||undefined}
+                options={[{value:'example',label:'后台演示样例'},{value:'regular',label:'常规内容'}]}
+                onChange={scope=>{setSampleScope(scope||'');setCurrent(1);}} style={{width:140}}/>
+              <Button onClick={clearFilters}>
                 重置
               </Button>
             </Space>
@@ -507,8 +520,10 @@ export function TutorialManagement({
               emptyText: (
                 <Empty
                   image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description="暂无教程"
-                />
+                  description={hasFilters ? '没有找到符合条件的教程' : tab === 'draft' ? '暂无教程草稿' : '暂无已发布教程'}
+                >
+                  {hasFilters && <Button onClick={() => { clearFilters(); searchInput.current?.focus(); }}>清除筛选</Button>}
+                </Empty>
               ),
             }}
             pagination={{
@@ -616,6 +631,7 @@ export function TutorialManagement({
         </Card>
       </div>
     );
+  const publishPrompt = item.visibility === '已公开' ? '' : validate(value) || (!existing ? '请先保存草稿，再发布教程' : '');
   return (
     <div className="tm-management">
       <div className="tm-editor-heading">
@@ -732,6 +748,7 @@ export function TutorialManagement({
         <MarkdownEditor value={value.body} onChange={(v) => patch('body', v)} />
       </Card>
       <div className="tm-actions">
+        {publishPrompt&&<p className="tm-publish-prompt" aria-live="polite">{publishPrompt}</p>}
         <Space>
           <Button disabled={busy} onClick={back}>
             取消

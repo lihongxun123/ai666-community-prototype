@@ -583,10 +583,10 @@ export function ShopManagement({
                   {
                     title: '产品数量',
                     key: 'count',
-                    width: 100,
+                    width: 136,
                     render: (_: unknown, s: ShopSite) => (
                       <Button type="link" onClick={() => setDrawerSite(s.id)}>
-                        {products.filter((p) => p.siteId === s.id).length}
+                        查看产品（{products.filter((p) => p.siteId === s.id).length}）
                       </Button>
                     ),
                   },

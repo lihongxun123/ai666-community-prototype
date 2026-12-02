@@ -1,0 +1,86 @@
+.restoration-continuation {
+  display: grid;
+  gap: 14px;
+  margin: 16px 0 20px;
+  padding: 16px;
+  border: 1px solid #e6e1db;
+  border-radius: 8px;
+  background: #f7f5f2;
+  color: #292624;
+}
+
+.restoration-continuation h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.restoration-continuation p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #514c47;
+}
+
+.restoration-continuation p[role="status"] {
+  padding-top: 6px;
+}
+
+.restoration-preparation {
+  display: grid;
+  gap: 6px;
+  margin: 16px 0;
+  color: #514c47;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.restoration-preparation div {
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1fr);
+  gap: 8px;
+}
+
+.restoration-preparation dt {
+  font-weight: 650;
+}
+
+.restoration-preparation dd {
+  margin: 0;
+}
+
+.restoration-continuation button {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #cbc4bd;
+  border-radius: 6px;
+  color: #292624;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.restoration-continuation button:hover {
+  border-color: #8b847d;
+  background: #f3f1ee;
+}
+
+.restoration-continuation button:focus-visible {
+  outline: 2px solid #292624;
+  outline-offset: 3px;
+}
+
+.restoration-example {
+  margin: 0;
+}
+
+.restoration-example figcaption {
+  margin: 8px 0 14px;
+  color: #514c47;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.45;
+}
+

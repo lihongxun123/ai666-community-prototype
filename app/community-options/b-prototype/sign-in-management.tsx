@@ -2,7 +2,7 @@
 import {useEffect,useState} from 'react';
 import {Alert,App,Button,Card,Form,Input,InputNumber,Result,Space,Spin,Table,Tabs} from 'antd';
 import {appendLog,readOperations,writeOperations,type OpRow} from './operations-model';
-import {allSignIns,editableSignPlan,publishSignPlan,type SignRecord} from '../sign-in';
+import {allSignIns,communityDate,DAY_MS,editableSignPlan,publishSignPlan,type SignRecord} from '../sign-in';
 
 type Reward={day_index:number;points:number};
 type Streak={streak_days:number;points:number};
@@ -68,7 +68,10 @@ export function SignInManagement({state}:{state:string}){
    <h3>基础签到积分</h3><Space wrap>{rewards.map((item,i)=><Form.Item key={item.day_index} label={`D${item.day_index} · ${week[item.day_index-1]}`}><InputNumber min={0} precision={0} aria-label={`D${item.day_index} 积分`} value={item.points} onChange={value=>{setRewards(items=>items.map((x,n)=>n===i?{...x,points:value as number}:x));setDirty(true);}}/></Form.Item>)}</Space>
    <p>七日基础合计：{basicTotal===null?'—':basicTotal+' 积分'}</p>
    <h3>连签奖励</h3>{supported?<><Space wrap>{streaks.map((item,i)=><Form.Item key={item.streak_days} label={`连签 ${item.streak_days} 天`}><InputNumber min={0} precision={0} aria-label={`连签 ${item.streak_days} 天奖励`} value={item.points} onChange={value=>{setStreaks(items=>items.map((x,n)=>n===i?{...x,points:value as number}:x));setDirty(true);}}/></Form.Item>)}</Space><p>连签奖励合计：{streakTotal===null?'—':streakTotal+' 积分'}</p><p>单周最高可得：{basicTotal===null||streakTotal===null?'—':basicTotal+streakTotal+' 积分'}</p></>:<Alert type="warning" title="当前配置仅支持基础签到积分"/>}
-   <Button type="primary" disabled={saveDisabled} loading={busy} onClick={()=>modal.confirm({title:'确认保存签到积分配置？',content:`七日基础合计 ${basicTotal} 积分${supported?`、连签奖励合计 ${streakTotal} 积分，单周最高可得 ${Number(basicTotal)+Number(streakTotal)} 积分`:''}；次日北京时间 00:00 生效，历史到账记录保留。`,okText:'确认保存',cancelText:'取消',onOk:save})}>保存配置</Button>
+   <Button type="primary" disabled={saveDisabled} loading={busy} onClick={()=>{
+    const date=communityDate(Date.now()+DAY_MS);
+    modal.confirm({title:'确认保存签到积分配置？',content:`七日基础合计 ${basicTotal} 积分${supported?`、连签奖励合计 ${streakTotal} 积分，单周最高可得 ${Number(basicTotal)+Number(streakTotal)} 积分`:''}。北京时间 ${date} 00:00 生效，历史到账记录保留。`,okText:'确认保存',cancelText:'取消',onOk:save});
+   }}>保存配置</Button>
   </Form>
  </Spin></Card>}</section>;
 }

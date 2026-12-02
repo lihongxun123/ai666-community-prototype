@@ -1,6 +1,7 @@
 'use client';
 /* eslint-disable next/no-img-element -- Existing local prototype media. */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import Link from 'next/link';
 import {
   changeRecord,
   readB,
@@ -10,12 +11,17 @@ import {
 } from '../b-prototype/store';
 import {
   crossPages,
+  crossResults,
+  resultSource,
+  type CrossResultSource,
   dataSnapshot,
   initialData,
   readData,
   subscribeData,
   writeData,
   type CrossData,
+  type CrossResultId,
+  type ReturnDraft,
   type ShareMode,
 } from './data';
 import './cross.css';
@@ -32,6 +38,31 @@ const routeSubscribe = (cb: () => void) => {
 const deviceSubscribe=(cb:()=>void)=>{const media=window.matchMedia('(max-width: 767px)');media.addEventListener('change',cb);return()=>media.removeEventListener('change',cb);};
 const mobileSnapshot=()=>window.matchMedia('(max-width: 767px)').matches;
 const ver = (n: number) => `1.${n}`;
+const resultIds = Object.keys(crossResults) as CrossResultId[];
+const returnReviewStates = ['normal', 'uncertain', 'duplicate', 'identity-error'];
+
+function returnDraftFor(data: CrossData): ReturnDraft {
+  if (data.returnDraft?.attempt === data.returnAttempt && data.returnDraft.result === data.result) {
+    return data.returnDraft;
+  }
+  return {
+    attempt: data.returnAttempt,
+    result: data.result,
+    source: resultSource(data,data.result),
+    version: data.result === 'poster'
+      ? data.copies.find((copy) => copy.id === data.selectedCopy)?.version ?? data.share.publicVersion
+      : null,
+    origin: data.result === 'poster' ? data.selectedCopy || 'public-project' : 'portrait-practice',
+  };
+}
+
+function prepareReturnDraft(data: CrossData): CrossData {
+  const returnAttempt = data.returnAttempt || `return-${Date.now()}`;
+  const next = { ...data, returnAttempt };
+  const prepared = data.returnStatus === 'draft-opened' || data.returnStatus === 'duplicate';
+  const returnStatus = prepared ? 'duplicate' : 'draft-opened';
+  return { ...next, returnDraft: returnDraftFor(next), returnStatus };
+}
 type Go = (page: string, extra?: string) => void;
 type ResourceAccess = 'none' | 'outcome' | 'view' | 'reuse';
 type AuthorKind = 'tutorial' | 'resource';
@@ -45,6 +76,14 @@ const authorId = (kind: AuthorKind) => `${kind}-author`;
 const authorTitles: Record<AuthorKind, string> = {
   tutorial: '旧照修复：作者实践笔记',
   resource: '旧照修复参考工程（作者维护）',
+};
+const authorStageLabels: Record<string,string> = {
+  draft: '私人草稿',
+  submitted: '已提交，等待平台处理',
+  revision: '待返修',
+  approved: '审核通过，等待正式发布',
+  published: '公开版有效',
+  failed: '提交失败',
 };
 function authorStage(record?: Content): AuthorStage {
   if (!record) return 'draft';
@@ -173,6 +212,34 @@ function Note({
     </div>
   );
 }
+function DesktopLink({page,item}:{page:string;item?:string}){
+  const [address,setAddress]=useState('');
+  const [copied,setCopied]=useState(false);
+  const copy=async()=>{
+    const url=new URL(location.href);
+    const params=new URLSearchParams({page});
+    if(item)params.set('item',item);
+    url.search=params.toString();
+    try {
+      await navigator.clipboard.writeText(url.href);
+      setAddress('');
+      setCopied(true);
+    } catch {
+      setAddress(url.href);
+      setCopied(false);
+    }
+  };
+  return (
+    <>
+      <Button quiet onClick={copy}>复制电脑继续链接</Button>
+      {copied&&<output className="xp-feedback">链接已复制</output>}
+      {address&&<label className="xp-field xp-desktop-link">
+        请复制此地址后在电脑打开
+        <input value={address} readOnly onFocus={(event)=>event.currentTarget.select()}/>
+      </label>}
+    </>
+  );
+}
 function CardLink({
   title,
   detail,
@@ -213,6 +280,14 @@ function Picture({ name, alt }: { name: string; alt: string }) {
   return (
     <img className="xp-cover" src={`/home-prototype/${name}.png`} alt={alt} />
   );
+}
+function ResultMedia({source,controls=false}:{source:CrossResultSource;controls?:boolean}){
+  const {media,title}=source;
+  const [failed,setFailed]=useState('');
+  if(!media.src||failed===media.src)return <span className="xp-cover xp-missing-media">成果预览暂不可用</span>;
+  return media.kind==='video'
+    ? <video className="xp-cover xp-result-media" aria-label={title} poster={media.poster} src={media.src} playsInline preload="metadata" controls={controls} onError={()=>setFailed(media.src)}/>
+    : <img className="xp-cover xp-result-media" src={media.src} alt={title} onError={()=>setFailed(media.src)}/>;
 }
 function Status({
   state,
@@ -285,12 +360,14 @@ function Project({
   go,
   back,
   resourceAccess,
+  owner,
 }: {
   data: CrossData;
   state: string;
   go: Go;
   back: () => void;
   resourceAccess?: ResourceAccess;
+  owner: boolean;
 }) {
   const chosenMode =
     state === 'outcome-only'
@@ -341,16 +418,15 @@ function Project({
     );
   return (
     <>
-      <div className="xp-hero">
-        <Picture name="restore" alt="旧照修复参考工程预览" />
+      <div className="xp-project-intro">
         <div>
-          <span className="xp-pill">MakeNow 公开项目</span>
+          {owner && <span className="xp-pill">作者评审视角</span>}
           <h2>旧照修复参考工程</h2>
           <p>林间 · 公开版本 {ver(data.share.publicVersion)}</p>
           <p>用于观察旧照片的破损区域与修复顺序。</p>
         </div>
       </div>
-      <div className="xp-facts">
+      <div className="xp-facts" aria-label="项目访问条件">
         <span>
           公开范围：
           {mode === 'outcome'
@@ -361,6 +437,24 @@ function Project({
         </span>
         <span>设备：电脑继续制作</span>
         <span>来源：旧照修复练习</span>
+      </div>
+      <div className="xp-actions">
+        {mode === 'reuse' ? (
+          <Button onClick={() => go('copy')}>复制到我的项目</Button>
+        ) : mode === 'view' ? (
+          <Button quiet onClick={() => go('copy', '&state=view-only')}>
+            查看复制条件
+          </Button>
+        ) : null}
+        {owner && <Button quiet onClick={() => go('share')}>
+          我的分享设置
+        </Button>}
+        <Button quiet onClick={back}>
+          返回来源内容
+        </Button>
+      </div>
+      <div className="xp-project-preview">
+        <Picture name="restore" alt="旧照修复参考工程的修复前后对照" />
       </div>
       {mode === 'outcome' ? (
         <Note title="仅展示成果">项目内容暂不开放查看。</Note>
@@ -375,21 +469,6 @@ function Project({
           <p>展示的是作者选择的公开版本。私人编辑不会改变此处内容。</p>
         </Section>
       )}
-      <div className="xp-actions">
-        {mode === 'reuse' ? (
-          <Button onClick={() => go('copy')}>复制到我的项目</Button>
-        ) : mode === 'view' ? (
-          <Button quiet onClick={() => go('copy', '&state=view-only')}>
-            查看复制条件
-          </Button>
-        ) : null}
-        <Button quiet onClick={() => go('share')}>
-          我的分享设置
-        </Button>
-        <Button quiet onClick={back}>
-          返回来源内容
-        </Button>
-      </div>
       <Section title="继续了解">
         <CardLink
           title="我的项目"
@@ -399,7 +478,7 @@ function Project({
         <CardLink
           title="公开版本"
           detail="查看作者的公开版本与更新"
-          onClick={() => go('version')}
+          onClick={() => go('version', owner ? '' : '&role=viewer')}
         />
       </Section>
     </>
@@ -500,9 +579,14 @@ function Share({
         <input
           type="checkbox"
           checked={rights}
+          required
+          aria-describedby="xp-share-rights-required"
           onChange={(e) => setRights(e.target.checked)}
         />
-        <span>我确认公开版本和其中素材具备相应展示、复用许可</span>
+        <span>
+          我确认公开版本和其中素材具备相应展示、复用许可
+          <small className="xp-required" id="xp-share-rights-required">保存前必选</small>
+        </span>
       </label>
       {mode === 'reuse' && (
         <Note title="已有副本保持独立">
@@ -548,15 +632,42 @@ function Version({
   state,
   go,
   update,
+  authorView,
 }: {
   data: CrossData;
   state: string;
   go: Go;
   update: (fn: (d: CrossData) => CrossData) => void;
+  authorView: boolean;
 }) {
   const [confirm, setConfirm] = useState(false);
   const [message, setMessage] = useState('');
   const [retrying,setRetrying]=useState(false);
+  const confirmTitle=useRef<HTMLHeadingElement>(null);
+  const withdrawButton=useRef<HTMLButtonElement>(null);
+  useEffect(()=>{
+    if (!confirm) return;
+    confirmTitle.current?.focus();
+    const cancelWithEscape=(event:KeyboardEvent)=>{
+      if(event.key!=='Escape')return;
+      setConfirm(false);
+      withdrawButton.current?.focus();
+    };
+    window.addEventListener('keydown',cancelWithEscape);
+    return ()=>window.removeEventListener('keydown',cancelWithEscape);
+  },[confirm]);
+  const cancelWithdraw=()=>{
+    setConfirm(false);
+    withdrawButton.current?.focus();
+  };
+  if (!authorView) return (
+    <>
+      {data.share.withdrawn || !data.share.sourceVisible || data.share.mode === 'outcome'
+        ? <Note title="项目暂不可访问">可返回公开项目查看当前状态。</Note>
+        : <Note title={'公开版本 '+ver(data.share.publicVersion)}>这是作者当前开放的项目版本。</Note>}
+      <Button onClick={()=>go('project')}>返回公开项目</Button>
+    </>
+  );
   return (
     <>
       <div className="xp-grid">
@@ -611,13 +722,16 @@ function Version({
         >
           更新公开版本
         </Button>
-        <Button quiet onClick={() => setConfirm(true)}>
+        <button className="xp-button quiet" type="button" ref={withdrawButton}
+          aria-expanded={confirm} aria-controls="xp-withdraw-confirm"
+          onClick={() => setConfirm(true)}>
           撤回项目分享
-        </Button>
+        </button>
       </div>
       {confirm && (
-        <div className="xp-card">
-          <strong>撤回项目分享？</strong>
+        <section className="xp-card xp-withdraw-confirm" id="xp-withdraw-confirm"
+          aria-labelledby="xp-withdraw-title">
+          <h2 id="xp-withdraw-title" ref={confirmTitle} tabIndex={-1}>撤回项目分享？</h2>
           <p>此后不能通过公开入口查看或复制。已取得的个人副本保持独立。</p>
           <div className="xp-actions">
             <Button
@@ -632,11 +746,11 @@ function Version({
             >
               确认撤回
             </Button>
-            <Button quiet onClick={() => setConfirm(false)}>
+            <Button quiet onClick={cancelWithdraw}>
               取消
             </Button>
           </div>
-        </div>
+        </section>
       )}
       {message && <output className="xp-feedback">{message}</output>}
     </>
@@ -681,15 +795,15 @@ function CopyProject({
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const copying=useRef(false);
+  const canPreview = data.share.sourceVisible && !data.share.withdrawn &&
+    !['withdrawn','permission'].includes(state) &&
+    (resourceAccess === undefined || resourceAccess === 'view' || resourceAccess === 'reuse');
   return (
     <>
-      <div className="xp-hero">
-        <Picture name="restore" alt="旧照修复项目预览" />
-        <div>
-          <h2>旧照修复参考工程</h2>
-          <p>林间 · 公开版本 {ver(data.share.publicVersion)}</p>
-        </div>
-      </div>
+      {canPreview && <div className="xp-project-intro">
+        <h2>旧照修复参考工程</h2>
+        <p>林间 · 公开版本 {ver(data.share.publicVersion)}</p>
+      </div>}
       {denied ? (
         <Note title="暂不能复制" tone="warn">
           {reason}
@@ -746,7 +860,7 @@ function CopyProject({
                 },
               ],
             }));
-            go('library');
+            go('library', '&copied='+encodeURIComponent(copyId));
           }}
         >
           复制到我的项目
@@ -755,6 +869,7 @@ function CopyProject({
           返回项目
         </Button>
       </div>
+      {canPreview && <div className="xp-project-preview"><Picture name="restore" alt="旧照修复项目预览" /></div>}
     </>
   );
 }
@@ -764,11 +879,13 @@ function Library({
   state,
   go,
   update,
+  createdCopyId,
 }: {
   data: CrossData;
   state: string;
   go: Go;
   update: (fn: (d: CrossData) => CrossData) => void;
+  createdCopyId: string;
 }) {
   const copies=data.copies.length?data.copies:state==='source-withdrawn'?[{id:'sample-withdrawn-copy',version:data.share.publicVersion,acquiredReshare:false,parentAllows:false,title:'我的旧照修复练习'}]:[];
   if (!copies.length || state === 'empty')
@@ -778,10 +895,13 @@ function Library({
         <Button onClick={() => go('project')}>查看公开项目</Button>
       </>
     );
+  const createdCopy=state==='normal'?copies.find(copy=>copy.id===createdCopyId):undefined;
+  const visibleCopies=createdCopy?[createdCopy,...copies.filter(copy=>copy.id!==createdCopy.id)]:copies;
   return (
     <>
+      {createdCopy&&<div role="status"><Note title="副本已保存">刚复制的项目已放在列表首位，可打开查看并继续处理。</Note></div>}
       <p className="xp-lead">个人副本由你独立编辑，来源版本保持记录。</p>
-      {copies.map((copy) => (
+      {visibleCopies.map((copy) => (
         <CardLink
           key={copy.id}
           title={copy.title}
@@ -789,7 +909,7 @@ function Library({
           label={
             state === 'source-withdrawn' || data.share.withdrawn
               ? '来源暂不可访问'
-              : '个人项目'
+              : copy.id===createdCopy?.id ? '刚复制' : '个人项目'
           }
           onClick={() => {
             update((d) => ({ ...d, selectedCopy: copy.id, copies:d.copies.some(c=>c.id===copy.id)?d.copies:[...d.copies,copy] }));
@@ -830,8 +950,12 @@ function Editor({
   if (state === 'mobile')
     return (
       <>
+        <div className="xp-card">
+          <h2>{copy.title}</h2>
+          <p>个人副本 · 来源版本 {ver(copy.version)} · 原作者林间</p>
+        </div>
         <Note title="请在电脑端继续">
-          手机可查看来源与版本；项目编辑需在电脑上完成。
+          在电脑端打开「我的项目」，选择同名副本继续编辑。
         </Note>
         <Button quiet onClick={() => go('library')}>
           返回我的项目
@@ -840,13 +964,9 @@ function Editor({
     );
   return (
     <>
-      <div className="xp-hero">
-        <Picture name="restore" alt="个人项目成果预览" />
-        <div>
-          <span className="xp-pill">我的个人副本</span>
-          <h2>{copy.title}</h2>
-          <p>来源版本 {ver(copy.version)} · 原作者林间</p>
-        </div>
+      <div className="xp-project-intro">
+        <h2>{copy.title}</h2>
+        <p>个人副本 · 来源版本 {ver(copy.version)} · 原作者林间</p>
       </div>
       {(state === 'source-withdrawn' || data.share.withdrawn) && (
         <Note title="原项目当前不可访问">你的个人副本仍可继续查看与编辑。</Note>
@@ -856,13 +976,7 @@ function Editor({
           先核对所需素材与工具，再继续制作。
         </Note>
       )}
-      <Section title="个人项目">
-        <div className="xp-steps">
-          <span>准备原图</span>
-          <span>划痕定位</span>
-          <span>局部调整</span>
-          <span>结果对照</span>
-        </div>
+      <div className="xp-card">
         <label className="xp-field">
           项目名称
           <input value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -890,8 +1004,17 @@ function Editor({
             分享我的工程
           </Button>
         </div>
-      </Section>
+      </div>
       {message && <output className="xp-feedback">{message}</output>}
+      <Section title="项目结构预览">
+        <div className="xp-project-preview"><Picture name="restore" alt="个人项目成果预览" /></div>
+        <div className="xp-steps">
+          <span>准备原图</span>
+          <span>划痕定位</span>
+          <span>局部调整</span>
+          <span>结果对照</span>
+        </div>
+      </Section>
     </>
   );
 }
@@ -938,22 +1061,23 @@ function Derivative({
           <div className="xp-choice">
             {(
               [
-                ['outcome', '仅成果'],
-                ['view', '允许查看'],
-                ['reuse', '允许复用'],
+                ['outcome', '仅成果', '访客可看结果图片，工程不公开。'],
+                ['view', '允许查看', '访客可查看所发布的工程版本。'],
+                ['reuse', '允许复用', '访客可主动复制一份独立工程。'],
               ] as const
-            ).map(([value, label]) => (
+            ).map(([value, label, detail]) => (
               <label key={value}>
                 <input
                   type="radio"
                   name="derivative"
+                  aria-label={label}
                   checked={mode === value}
                   onChange={() => {
                     setMode(value);
                     if (value !== 'reuse') setAllowNext(false);
                   }}
                 />
-                <strong>{label}</strong>
+                <span><strong>{label}</strong><small>{detail}</small></span>
               </label>
             ))}
           </div>
@@ -975,6 +1099,7 @@ function Derivative({
         </Note>
       ) : null}
       {notice && <output className="xp-feedback">{notice}</output>}
+      {canShare && <p className="xp-muted">许可可用 · 将公开当前个人版本，保留原作者和来源版本 {ver(copy.version)}。</p>}
       <div className="xp-actions">
         <Button
           disabled={!canShare}
@@ -1041,30 +1166,19 @@ function Results({
     <>
       <p className="xp-lead">选择要带到社区的成果。未选择的结果仍留在此处。</p>
       <div className="xp-grid">
-        {(
-          [
-            ['poster', '修复后的照片', 'restore'],
-            ['portrait', '旧照局部对照', 'portrait'],
-          ] as const
-        ).map(([id, title, cover]) => (
-          <button
-            type="button"
-            className={`xp-result${data.result === id ? ' selected' : ''}`}
-            key={id}
-            onClick={() =>
-              update((d) => ({
-                ...d,
-                result: id,
-                returnStatus: d.result===id?d.returnStatus:'idle',
-                returnAttempt: d.result===id?d.returnAttempt:'',
-              }))
-            }
-          >
-            <Picture name={cover} alt={title} />
-            <strong>{title}</strong>
-            <small>{data.result === id ? '已选择' : '选择此成果'}</small>
-          </button>
-        ))}
+        {resultIds.map((id) => {
+          const result=resultSource(data,id);
+          const selected=data.result===id;
+          const select=()=>update(d=>d.result===id?d:{...d,result:id,returnStatus:'idle',returnAttempt:'',returnDraft:undefined});
+          const label=<span className="xp-result-label"><strong>{result.title}</strong><small>{selected?'已选择':'选择此成果'}</small></span>;
+          if(result.media.kind==='video')return <div key={id} className={'xp-result xp-video-choice'+(selected?' selected':'')}>
+            <ResultMedia source={result} controls/>
+            <button type="button" aria-pressed={selected} onClick={select}>{label}</button>
+          </div>;
+          return <button type="button" className={'xp-result'+(selected?' selected':'')} aria-pressed={selected} key={id} onClick={select}>
+            <ResultMedia source={result}/>{label}
+          </button>;
+        })}
       </div>
       {active && (
         <Note title={currentActivity()?.name||'活动关联待核对'}>
@@ -1080,7 +1194,7 @@ function Results({
         <Button onClick={() => go(data.linked ? 'return' : 'link')}>
           带入社区作品草稿
         </Button>
-        {data.returnAttempt && <Button quiet onClick={()=>update(d=>({...d,returnStatus:'idle',returnAttempt:''}))}>为所选成果发起新的发布</Button>}
+        {data.returnAttempt && <Button quiet onClick={()=>update(d=>({...d,returnStatus:'idle',returnAttempt:'',returnDraft:undefined}))}>为所选成果发起新的发布</Button>}
         <Button quiet onClick={() => go('editor')}>
           继续查看个人项目
         </Button>
@@ -1137,7 +1251,10 @@ function LinkAccount({
             checked={checked}
             onChange={(e) => setChecked(e.target.checked)}
           />
-          <span>确认两个账号由本人使用，并同意将所选结果带回社区</span>
+          <span>
+            确认两个账号由本人使用，并同意将所选结果带回社区
+            <small className="xp-required">本次仅关联所选成果。两端的积分、项目和记录各自保留，公开由你在社区另行提交。</small>
+          </span>
         </label>
       )}
       {notice && <output className="xp-feedback">{notice}</output>}
@@ -1183,7 +1300,8 @@ function ReturnConfirm({
 }) {
   const [checked, setChecked] = useState(false);
   const active = data.activity === 'active' || activityInherited;
-  const title = data.result === 'poster' ? '修复后的照片' : '旧照局部对照';
+  const draft = returnDraftFor(data);
+  const result = draft.source||resultSource(data,draft.result);
   if (!data.linked || state === 'identity-error')
     return (
       <>
@@ -1195,23 +1313,16 @@ function ReturnConfirm({
     );
   return (
     <>
-      <div className="xp-hero">
-        <Picture
-          name={data.result === 'poster' ? 'restore' : 'portrait'}
-          alt={title}
-        />
+      <section className="xp-return-summary" aria-label="所选成果和带入去向">
+        <ResultMedia source={result} controls/>
         <div>
-          <h2>{title}</h2>
-          <p>
-            来源项目：旧照修复参考工程 · 取得时公开版本{' '}
-            {ver(
-              data.copies.find((x) => x.id === data.selectedCopy)?.version ??
-                data.share.publicVersion,
-            )}
-          </p>
-          <p>作者：林间</p>
+          <h2>{result.title}</h2>
+          <dl>
+            <div><dt>来源</dt><dd>MakeNow · {result.project}{draft.version === null ? '' : ' · 林间 · 取得时版本 ' + ver(draft.version)}</dd></div>
+            <div><dt>去向</dt><dd>社区作品草稿 <small>仅自己可见</small></dd></div>
+          </dl>
         </div>
-      </div>
+      </section>
       {active && (
         <Note title={'活动关联：'+(currentActivity()?.name||'待核对')}>
           返回社区作品编辑后，再确认投稿条件。
@@ -1251,21 +1362,14 @@ function ReturnConfirm({
                 returnStatus: 'uncertain',
                 returnAttempt: d.returnAttempt || `return-${Date.now()}`,
               }));
-              go('return-status', '&state=uncertain');
+              go('return-status');
               return;
             }
-            update((d) => ({
-              ...d,
-              returnStatus:
-                d.returnStatus === 'draft-opened'
-                  ? 'duplicate'
-                  : 'draft-opened',
-              returnAttempt: d.returnAttempt || `return-${Date.now()}`,
-            }));
+            update(prepareReturnDraft);
             go('return-status');
           }}
         >
-          确认带入社区
+          带入作品草稿
         </Button>
         <Button quiet onClick={() => go('results')}>
           重新选择成果
@@ -1282,33 +1386,53 @@ function ReturnStatus({
   update,
   toCommunity,
   activityInherited,
+  review,
 }: {
   data: CrossData;
   state: string;
   go: Go;
   update: (fn: (d: CrossData) => CrossData) => void;
-  toCommunity: (target: string) => void;
+  toCommunity: (target: string, draft: ReturnDraft) => void;
   activityInherited: boolean;
+  review: boolean;
 }) {
-  const uncertain = state === 'uncertain' || data.returnStatus === 'uncertain';
-  if (state === 'identity-error')
+  const example = review && <p className="xp-muted">状态示例 · 草稿操作不可用</p>;
+  const record = review ? initialData : data;
+  const uncertain = review ? state === 'uncertain' : record.returnStatus === 'uncertain';
+  const duplicate = review ? state === 'duplicate' : record.returnStatus === 'duplicate';
+  if (review && state === 'identity-error')
     return (
       <>
+        {example}
         <Note title="身份核验未通过" tone="warn">
           结果没有进入社区，请核对两端当前账号。
         </Note>
         <Button onClick={() => go('link')}>核对账号</Button>
       </>
     );
+  const hasAttempt = record.linked && Boolean(record.returnAttempt) &&
+    (uncertain || duplicate || record.returnStatus === 'draft-opened');
+  if (!review && !hasAttempt)
+    return (
+      <>
+        <Note title="暂无可查询的回流记录">先选择要带入社区的成果，再确认本次操作。</Note>
+        <Button onClick={() => go('results')}>前往选择成果</Button>
+      </>
+    );
   if (uncertain)
     return (
       <>
+        {example}
         <Note title="结果待确认" tone="warn">
           正在核对这次回流。请继续查询原动作，避免重复提交。
         </Note>
         <Button
           onClick={() => {
-            update((d) => ({ ...d, returnStatus: 'draft-opened' }));
+            if (review) {
+              go('return-status', '&state=normal');
+              return;
+            }
+            update(prepareReturnDraft);
             go('return-status');
           }}
         >
@@ -1319,38 +1443,26 @@ function ReturnStatus({
         </Button>
       </>
     );
+  const draft = returnDraftFor(record);
+  const result = draft.source||resultSource(record,draft.result);
   return (
     <>
-      <Note
-        title={
-          state === 'duplicate' || data.returnStatus === 'duplicate'
-            ? '已找到原动作'
-            : '已准备社区作品草稿'
-        }
-        tone="good"
-      >
-        {state === 'duplicate' || data.returnStatus === 'duplicate'
+      {example}
+      <Note title={duplicate ? '已找到原动作' : '已准备社区作品草稿'} tone="good">
+        {duplicate
           ? '继续查看这次操作的已有状态。'
           : '还需要你检查并主动提交；当前结果尚未公开。'}
       </Note>
       <div className="xp-card">
-        <strong>
-          {data.result === 'poster' ? '修复后的照片' : '旧照局部对照'}
-        </strong>
-        <p>
-          来源：旧照修复参考工程 · 林间 · 版本{' '}
-          {ver(
-            data.copies.find((x) => x.id === data.selectedCopy)?.version ??
-              data.share.publicVersion,
-          )}
-        </p>
-        {(activityInherited || data.activity === 'active') && (
+        <strong>{result.title}</strong>
+        <p>来源：{result.project}{draft.version === null ? '' : ' · 林间 · 版本 ' + ver(draft.version)}</p>
+        {!review && (activityInherited || data.activity === 'active') && (
           <p>活动关联：{currentActivity()?.name||'待核对'}</p>
         )}
       </div>
       <div className="xp-actions">
-        <Button onClick={() => toCommunity('post-edit')}>
-          继续处理社区作品
+        <Button disabled={review} onClick={() => toCommunity('post-edit', draft)}>
+          打开社区作品草稿
         </Button>
         <Button quiet onClick={() => go('results')}>
           返回成果列表
@@ -1386,13 +1498,13 @@ function Workflow({ state, go }: { state: string; go: Go }) {
       </div>
       <div className="xp-facts">
         <span>设备：电脑端</span>
-        <span>取得方式：按许可下载</span>
+        <span>当前可取：示例条件清单</span>
         <span>运行：需自备兼容环境</span>
       </div>
       <Section title="文件与依赖">
         <p>
-          文件形式：工作流 JSON。使用前核对 ComfyUI
-          版本、所需节点、模型及输入素材的取得与许可。
+          原型提供 JSON 格式的示例条件清单。实际工作流、适用的 ComfyUI
+          版本、所需节点、模型及输入素材的许可须另行确认。
         </p>
         <ul>
           <li>节点：图像加载、局部处理与结果预览</li>
@@ -1433,7 +1545,7 @@ function Workflow({ state, go }: { state: string; go: Go }) {
             )
           }
         >
-          查看取用与导入条件
+          查看示例清单与导入条件
         </Button>
         <Button quiet onClick={() => go('project')}>
           查看关联项目
@@ -1443,20 +1555,21 @@ function Workflow({ state, go }: { state: string; go: Go }) {
   );
 }
 
-function WorkflowImport({ state, go }: { state: string; go: Go }) {
+function WorkflowImport({ state, go, mobile }: { state: string; go: Go; mobile: boolean }) {
   const [checked, setChecked] = useState(false);
   const [message, setMessage] = useState('');
+  const phone = mobile || state === 'mobile';
   const blocked = [
     'unsupported',
     'dependency-missing',
     'license-denied',
-  ].includes(state)||state==='mobile';
+  ].includes(state);
   const download = () => {
     const content = JSON.stringify(
       {
         resource: '旧照修复工作流',
         version: '1.2',
-        format: 'ComfyUI workflow JSON',
+        format: '示例条件清单 JSON',
         contents: '文件与依赖清单',
         nodes: ['图像加载', '局部处理', '结果预览'],
         note: '导入前需另行核对真实工程文件、许可及兼容环境',
@@ -1477,7 +1590,7 @@ function WorkflowImport({ state, go }: { state: string; go: Go }) {
   return (
     <>
       <Note title="电脑端导入">
-        先取得资源文件，再在自己的 ComfyUI 环境中核对版本、节点、模型和许可。
+        此处可查看示例条件清单。电脑导入须另行取得实际工程，核对 ComfyUI 版本、节点、模型和许可。
       </Note>
       <div className="xp-steps">
         <span>确认许可</span>
@@ -1485,8 +1598,8 @@ function WorkflowImport({ state, go }: { state: string; go: Go }) {
         <span>核对依赖</span>
         <span>在电脑端导入</span>
       </div>
-      {state === 'mobile' && (
-        <Note title="手机可阅读条件">导入和调试请在电脑端继续。</Note>
+      {phone && (
+        <Note title="手机可阅读条件">可复制本资源的导入条件链接，在电脑上打开继续。</Note>
       )}
       {state === 'unsupported' && (
         <Note title="兼容性尚未确认" tone="warn">
@@ -1503,18 +1616,18 @@ function WorkflowImport({ state, go }: { state: string; go: Go }) {
           此资源目前不提供文件下载。
         </Note>
       )}
-      <label className="xp-check xp-card">
+      {!phone&&<label className="xp-check xp-card">
         <input
           type="checkbox"
           checked={checked}
           onChange={(e) => setChecked(e.target.checked)}
         />
         <span>已阅读资源说明和许可范围</span>
-      </label>
+      </label>}
       <div className="xp-actions">
-        <Button disabled={!checked || blocked} onClick={download}>
+        {phone?<DesktopLink page="workflow-import"/>:<Button disabled={!checked || blocked} onClick={download}>
           下载取用清单
-        </Button>
+        </Button>}
         <Button quiet onClick={() => go('workflow')}>
           返回资源详情
         </Button>
@@ -1622,6 +1735,7 @@ function MaintainEditor({
   update,
   kind,
   record,
+  mobile,
 }: {
   data: CrossData;
   state: string;
@@ -1629,6 +1743,7 @@ function MaintainEditor({
   update: (fn: (d: CrossData) => CrossData) => void;
   kind: 'tutorial' | 'resource';
   record?: Content;
+  mobile: boolean;
 }) {
   const isResource = kind === 'resource';
   const [title, setTitle] = useState(record?.draft.title || authorTitles[kind]);
@@ -1660,7 +1775,13 @@ function MaintainEditor({
         </Button>
       </>
     );
-  if(state==='mobile')return <><Note title="在电脑端完成编辑">手机可查看维护进度；长内容与工程文件请在电脑端维护。</Note><Button onClick={()=>go('maintain-status',`&item=${kind}`)}>查看进度</Button></>;
+  if(mobile||state==='mobile')return <>
+    <Note title={title}>{authorStageLabels[authorStage(record)]} · 在电脑端完成编辑</Note>
+    <div className="xp-actions">
+      <DesktopLink page={`maintain-${kind}`} item={kind}/>
+      <Button onClick={()=>go('maintain-status',`&item=${kind}`)}>查看进度</Button>
+    </div>
+  </>;
   const progress = state === 'normal' ? authorStage(record) : state;
   const save = () => {
     if (state === 'save-error' && !retrying) {
@@ -1856,20 +1977,21 @@ function MaintainStatus({
 }) {
   const kind = item === 'resource' ? 'resource' : 'tutorial';
   const progress = state === 'normal' ? authorStage(record) : state;
-  const label: Record<string, string> = {
-    draft: '私人草稿',
-    submitted: '已提交，等待平台处理',
-    revision: '待返修',
-    approved: '审核通过，等待正式发布',
-    published: '公开版有效',
-    failed: '提交失败',
-  };
+  const lastSave = record?.history.findLast((entry)=>entry.action==='作者保存草稿' || entry.action==='作者提交审核');
+  const lastSubmit = record?.history.findLast((entry)=>entry.action==='作者提交审核');
   return (
     <>
       <div className="xp-card">
         <span className="xp-pill">{kind === 'resource' ? '资源' : '教程'}</span>
         <h2>{record?.draft.title || authorTitles[kind]}</h2>
-        <p>{label[progress] || label.draft}</p>
+        <p>{authorStageLabels[progress] || authorStageLabels.draft}</p>
+        <dl className="xp-draft-meta">
+          <dt>修订版本</dt><dd>{record?.revision ? '第 '+record.revision+' 版' : '尚未保存版本'}</dd>
+          <dt>{progress==='draft'?'最近保存':'最近提交'}</dt>
+          <dd>{(progress==='draft'?lastSave:lastSubmit)?.at || '暂无记录'}</dd>
+          <dt>当前公开版本</dt>
+          <dd>{record?.public && record.publishedRevision ? '第 '+record.publishedRevision+' 版' : '尚未公开'}</dd>
+        </dl>
       </div>
       {progress === 'revision' && (
         <Note title="返修说明" tone="warn">
@@ -1912,27 +2034,21 @@ function MaintainStatus({
 function Review() {
   return (
     <>
-      <Note title="本地产品原型">
-        这里展示已确认的产品路径和异常承接，不连接 MakeNow、社区业务服务或真实
-        ComfyUI 环境。
+      <Note title="跨产品评审 · 本机演示">
+        社区一期范围、二期应用承接与历史方案分别有自己的评审依据。
       </Note>
-      <ul className="xp-review">
-        <li>
-          项目分享、许可、公开版本和副本由浏览器会话保存；刷新同一会话可继续走查。
-        </li>
-        <li>
-          页面中的账号、作者、版本、成果与资源文件均为虚构样例。分享、复制、关联与提交只改变本地演示状态。
-        </li>
-        <li>
-          “取用清单”是样例信息，不是可运行工作流；导入兼容、节点模型和真实授权仍需逐项核验。
-        </li>
-        <li>
-          社区回流只向同站原型编辑页传入选中的图片及来源，不发生真实发布、生成、扣费或跨站身份核验。
-        </li>
-        <li>
-          正式接口、权限即时收紧、旧链接安全校验、已获许可链、多账号隔离及跨站返回还需要研发实现和授权测试。
-        </li>
-      </ul>
+      <Section title="社区一期">
+        <p>作品、教程、圈子及站内轻创作从白版产品方案进入。年卡赠码随付费会员订单交付。</p>
+        <Link href="/community-options/current-product">查看白版一期范围</Link>
+      </Section>
+      <Section title="二期应用承接">
+        <p>社区介绍用途与准备材料。指定工具、执行费用和结果回到 MakeNow 确认；现在的定向链接仍待配置。</p>
+        <Link href="/community-options/cross-prototype?page=app">查看应用承接演示</Link>
+      </Section>
+      <Section title="历史方案">
+        <p>公开版本、工程复用、成果回流、作者维护和 ComfyUI 取用是历史讨论的本机样例。取用文件是示例条件清单。正式权限、账号关联、任务、计费和结果处理待服务接通后验收。</p>
+        <Link href="/community-options/cross-prototype/states">查看历史方案状态样本</Link>
+      </Section>
     </>
   );
 }
@@ -1947,6 +2063,7 @@ export default function CrossPrototype() {
   const state = params.get('state') || 'normal';
   const item = params.get('item') || '';
   const source = params.get('source') || '';
+  const role = params.get('role');
   const videoApp = source === 'app' && item === 'video' && page === 'project';
   const bStore = useB();
   const resource = bStore.records.find((record) => record.id === 'resource-1');
@@ -1989,6 +2106,9 @@ export default function CrossPrototype() {
       ));
   const meta = crossPages.find((x) => x.id === page);
   useEffect(() => {
+    document.title = (meta?.title || '页面暂不可用') + '｜多元拾光 × MakeNow';
+  }, [meta?.title]);
+  useEffect(() => {
     const incoming = new URLSearchParams(window.location.search);
     const source = incoming.get('source');
     if (source === 'resource')
@@ -2007,24 +2127,24 @@ export default function CrossPrototype() {
     const context = source
       ? `&source=${encodeURIComponent(source)}${source === 'app' && item ? `&item=${encodeURIComponent(item)}` : ''}`
       : '';
-    const url = `?page=${target}${context}${extra}`;
+    const roleContext = role === 'owner' && !new URLSearchParams(extra).has('role') ? '&role=owner' : '';
+    const url = `?page=${target}${context}${roleContext}${extra}`;
     window.history.pushState({ cross: true }, '', url);
     window.dispatchEvent(new PopStateEvent('popstate'));
     window.scrollTo(0, 0);
   };
   const update = (fn: (d: CrossData) => CrossData) => writeData(fn(readData()));
   const back = () => {
-    window.location.href =
-      window.sessionStorage.getItem('cross-origin') || `${C}?page=resource`;
+    const fromApp = page === 'app' || videoApp;
+    const appId = params.get('id');
+    const appTarget = `${C}?page=app&item=${encodeURIComponent(item || 'copy')}${appId ? '&id=' + encodeURIComponent(appId) : ''}`;
+    const target = fromApp && source !== 'app'
+      ? appTarget
+      : window.sessionStorage.getItem('cross-origin') || (fromApp ? appTarget : `${C}?page=resource`);
+    window.location.assign(target);
   };
-  const toCommunity = (target: string) => {
-    const selected =
-      data.result === 'poster'
-        ? { title: '修复后的照片', image: '/home-prototype/restore.png' }
-        : { title: '旧照局部对照', image: '/home-prototype/portrait.png' };
-    const sourceVersion =
-      data.copies.find((x) => x.id === data.selectedCopy)?.version ??
-      data.share.publicVersion;
+  const toCommunity = (target: string, draft: ReturnDraft) => {
+    const selected = draft.source||resultSource(data,draft.result);
     const existing = window.sessionStorage.getItem('cp-submission');
     if (data.returnStatus === 'duplicate' && existing) {
       try {
@@ -2040,12 +2160,13 @@ export default function CrossPrototype() {
     window.sessionStorage.setItem(
       'cp-result',
       JSON.stringify({
-        kind: 'image',
-        ...selected,
-        project: '旧照修复参考工程',
-        version: ver(sourceVersion),
-        origin: data.selectedCopy || 'public-project',
-        attempt: data.returnAttempt,
+        kind: selected.media.kind,
+        title: selected.title,
+        ...(selected.media.kind==='video'?{video:selected.media.src,image:selected.media.poster}:{image:selected.media.src}),
+        project: selected.project,
+        version: draft.version === null ? undefined : ver(draft.version),
+        origin: draft.origin,
+        attempt: draft.attempt,
       }),
     );
     window.sessionStorage.setItem('cp-post-kind', 'work');
@@ -2070,6 +2191,7 @@ export default function CrossPrototype() {
           go={go}
           back={back}
           resourceAccess={resourceAccess}
+          owner={role === 'owner'}
         />
       );
       break;
@@ -2077,13 +2199,13 @@ export default function CrossPrototype() {
       body = <Share {...base} />;
       break;
     case 'version':
-      body = <Version {...base} />;
+      body = <Version {...base} authorView={role !== 'viewer'} />;
       break;
     case 'copy':
       body = <CopyProject {...base} resourceAccess={resourceAccess} />;
       break;
     case 'library':
-      body = <Library {...base} />;
+      body = <Library {...base} createdCopyId={params.get('copied')||''} />;
       break;
     case 'editor':
       body = <Editor {...base} state={mobile?'mobile':state} />;
@@ -2106,6 +2228,7 @@ export default function CrossPrototype() {
           {...base}
           toCommunity={toCommunity}
           activityInherited={activityInherited}
+          review={returnReviewStates.includes(params.get('state') || '')}
         />
       );
       break;
@@ -2113,7 +2236,7 @@ export default function CrossPrototype() {
       body = <Workflow state={state} go={go} />;
       break;
     case 'workflow-import':
-      body = <WorkflowImport state={mobile?'mobile':state} go={go} />;
+      body = <WorkflowImport state={state} go={go} mobile={mobile} />;
       break;
     case 'maintain':
       body = (
@@ -2129,9 +2252,9 @@ export default function CrossPrototype() {
       body = (
         <MaintainEditor
           {...base}
-          state={mobile?'mobile':state}
           kind="tutorial"
           record={authorRecords.tutorial}
+          mobile={mobile}
         />
       );
       break;
@@ -2139,9 +2262,9 @@ export default function CrossPrototype() {
       body = (
         <MaintainEditor
           {...base}
-          state={mobile?'mobile':state}
           kind="resource"
           record={authorRecords.resource}
+          mobile={mobile}
         />
       );
       break;
@@ -2186,7 +2309,7 @@ export default function CrossPrototype() {
         {!videoApp && page !== 'app' && (
           <nav className="xp-nav" aria-label="跨产品导航">
             <button
-              className={page === 'project' ? 'active' : ''}
+              className={['project','share','version','copy'].includes(page) ? 'active' : ''}
               onClick={() => go('project')}
             >
               公开项目

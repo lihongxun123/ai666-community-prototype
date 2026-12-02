@@ -14720,11 +14720,19 @@
       view.querySelector('[data-domain-chips]').innerHTML=selected.map(([k,v])=>`<button class="btn" data-domain-remove="${escapeAttribute(k)}">${escapeHtml(domainLabels[k]||k)}：${escapeHtml(domainLabel(state,k,v))} ×</button>`).join('');
       const buckets=[]; for(let date=new Date(state.start);date<=state.end;) {let end=new Date(date); if(state.granularity==='week'||state.granularity==='auto'&&days>14)end=shiftAnalyticsDate(date,6-((date.getDay()+6)%7)); if(end>state.end)end=new Date(state.end); buckets.push({start:new Date(date),end,current:domainMeasure(state,date,end),previous:domainMeasure(state,shiftAnalyticsDate(date,-days),shiftAnalyticsDate(end,-days))});date=shiftAnalyticsDate(end,1);}
       state.buckets=buckets;
+      renderWhiteAnalyticsSummary(state);
       const canvas=view.querySelector('[data-domain-chart]'),ctx=canvas.getContext('2d'),width=canvas.clientWidth||800,height=210;canvas.width=width*2;canvas.height=height*2;ctx.scale(2,2);ctx.clearRect(0,0,width,height);
-      const max=Math.max(1,...buckets.flatMap(b=>[b.current.value||0,compare?b.previous.value||0:0]));ctx.font='11px Arial';ctx.fillStyle='#8c8c8c';ctx.strokeStyle='#f0f0f0';
+      const max=Math.max(1,...buckets.flatMap(b=>[b.current.value||0,compare?b.previous.value||0:0]));ctx.font='12px Arial';ctx.fillStyle='#526176';ctx.strokeStyle='#e8edf2';
       for(let i=0;i<4;i++){let y=20+i*50;ctx.beginPath();ctx.moveTo(42,y);ctx.lineTo(width-12,y);ctx.stroke();ctx.fillText(String(Math.round(max*(3-i)/3)),4,y+4);}
-      const draw=(key,color)=>{ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash(key==='previous'?[4,4]:[]);ctx.beginPath();let connected=false;buckets.forEach((b,i)=>{const val=b[key].value,x=42+i*(width-60)/Math.max(1,buckets.length-1),y=170-(val||0)/max*150;if(val===null){connected=false;return;}if(connected)ctx.lineTo(x,y);else ctx.moveTo(x,y);connected=true;});ctx.stroke();ctx.setLineDash([]);buckets.forEach((b,i)=>{if(b[key].value===null)return;const x=42+i*(width-60)/Math.max(1,buckets.length-1),y=170-b[key].value/max*150;ctx.beginPath();ctx.arc(x,y,3,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();});};if(compare)draw('previous','#bfbfbf');draw('current','#1677ff');
-      ctx.fillStyle='#8c8c8c';buckets.forEach((b,i)=>{if(i%Math.max(1,Math.ceil(buckets.length/6))===0)ctx.fillText(formatAnalyticsDate(b.start).slice(5),Math.min(width-42,32+i*(width-60)/Math.max(1,buckets.length-1)),199);});
+      const draw=(key,color)=>{ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash(key==='previous'?[4,4]:[]);ctx.beginPath();let connected=false;buckets.forEach((b,i)=>{const val=b[key].value,x=42+i*(width-60)/Math.max(1,buckets.length-1),y=170-(val||0)/max*150;if(val===null){connected=false;return;}if(connected)ctx.lineTo(x,y);else ctx.moveTo(x,y);connected=true;});ctx.stroke();ctx.setLineDash([]);buckets.forEach((b,i)=>{if(b[key].value===null)return;const x=42+i*(width-60)/Math.max(1,buckets.length-1),y=170-b[key].value/max*150;ctx.beginPath();ctx.arc(x,y,3,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();});};if(compare)draw('previous','#596b83');draw('current','#0b59bd');
+      if(state.kind==='quality'&&state.metric==='reviewBacklog'){
+        const peak=buckets.reduce((best,row,index)=>row.current.value!==null&&(best===-1||row.current.value>buckets[best].current.value)?index:best,-1);
+        if(peak>=0){
+          const x=42+peak*(width-60)/Math.max(1,buckets.length-1),y=170-buckets[peak].current.value/max*150;
+          ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.strokeStyle='#9d4c0c';ctx.lineWidth=2;ctx.stroke();
+        }
+      }
+      ctx.fillStyle='#526176';buckets.forEach((b,i)=>{if(i%Math.max(1,Math.ceil(buckets.length/6))===0)ctx.fillText(formatAnalyticsDate(b.start).slice(5),Math.min(width-42,32+i*(width-60)/Math.max(1,buckets.length-1)),199);});
       view.querySelector('[data-domain-period-table]').innerHTML=`<thead><tr><th>日期</th><th>${escapeHtml(metric[2])}</th>${compare?'<th>前期</th><th>变化</th>':''}<th>操作</th></tr></thead><tbody>${buckets.map((b,i)=>`<tr><td>${formatAnalyticsDate(b.start)}${+b.end!==+b.start?' 至 '+formatAnalyticsDate(b.end):''}</td><td>${domainFormat(b.current,metric)}</td>${compare?`<td>${domainFormat(b.previous,metric)}</td><td>${diff(b.current,b.previous)}</td>`:''}<td><button class="btn link" data-domain-period="${i}">分析此时段</button></td></tr>`).join('')}</tbody>`;
       const rows=domainSelectedRows(state,state.start,state.end),oldRows=domainSelectedRows(state,previousStart,previousEnd);
       const keys=state.metric==='missingRate'?[...new Set([...growthFilteredRows(state.start,state.end,'registration',state.filters),...growthFilteredRows(previousStart,previousEnd,'registration',state.filters)].map(r=>r.channel))]:[...new Set([...rows,...oldRows].map(r=>r[state.group]))];
@@ -14742,6 +14750,26 @@
       renderIncentiveBaseline(state);
       creationAnalysisPresentation(state,current,previous,compare,diff);
       const creationMask=view.querySelector('[data-creation-mask]');if(creationMask)creationMask.hidden=true;
+    }
+    function renderWhiteAnalyticsSummary(state) {
+      const target=state.view.querySelector('[data-white-analytics-summary]');
+      if(!target)return;
+      const measure=key=>{
+        const metric=state.spec.metrics.find(row=>row[1]===key);
+        return metric?domainFormat(domainMeasure(state,state.start,state.end,metric),metric):'—';
+      };
+      const item=(label,value)=>'<span><b>'+escapeHtml(label)+'</b> '+escapeHtml(value)+'</span>';
+      if(state.kind==='creation'){
+        target.innerHTML=item('成功主单',measure('success'))+item('失败主单',measure('failure'))+item('成功率',measure('successRate'))+'<a class="btn link" href="generation-records.html">查看生成记录</a>';
+      }else if(state.kind==='content'){
+        target.innerHTML=item('作品提交',measure('submitted'))+item('正式发布',measure('published'))+'<small>提交与首次正式发布分别计数</small>';
+      }else if(state.kind==='activity'){
+        target.innerHTML=item('活动参与用户',measure('participants'))+item('任务完成用户',measure('taskUsers'))+item('积分到账用户',measure('pointsUsers'))+'<small>同一日期范围内分别去重</small>';
+      }else{
+        const samples=state.metric==='reviewBacklog'?state.buckets.filter(row=>row.current.value!==null):[];
+        const peak=samples.reduce((best,row)=>!best||row.current.value>best.current.value?row:best,null);
+        target.innerHTML=(peak?item('最高积压',peak.current.value+' 轮 · '+formatAnalyticsDate(peak.end)):'')+'<a class="btn link" href="review-workbench.html">打开审核工作台</a>';
+      }
     }
     function creationAnalysisPresentation(state,current,previous,compare,diff) {
       const view=state.view,metric=domainSpec(state),table=view.querySelector('[data-domain-table]');
@@ -14869,7 +14897,7 @@
           field.querySelector('select').addEventListener('change',event=>{state.submissionCoverage=event.target.value;domainRender(state);});
         }
         const chart=workspace.querySelector('[data-domain-chart]');
-        chart.insertAdjacentHTML('beforebegin','<div class="muted small"><span style="color:#1677ff">本期</span> / <span data-domain-legend>前一等长周期</span></div>');
+        chart.insertAdjacentHTML('beforebegin','<div class="white-analytics-summary" data-white-analytics-summary></div><div class="white-chart-legend"><span class="growth-legend-current">本期</span><span class="growth-legend-previous" data-domain-legend>前一等长周期</span></div>');
         chart.addEventListener('pointermove',event=>{if(!state.buckets?.length)return;const index=Math.max(0,Math.min(state.buckets.length-1,Math.round((event.offsetX-42)/(chart.clientWidth-60)*Math.max(1,state.buckets.length-1))));const bucket=state.buckets[index],metric=domainSpec(state);chart.title=`${formatAnalyticsDate(bucket.start)} 至 ${formatAnalyticsDate(bucket.end)}：${domainFormat(bucket.current,metric)}${state.filters.get('compare')!=='none'?' / 前期 '+domainFormat(bucket.previous,metric):''}`;});
         workspace.querySelectorAll('[data-domain-card]').forEach(button=>{
           const metric=spec.metrics.find(m=>m[1]===button.dataset.domainCard);
@@ -15270,14 +15298,14 @@
       const x = (i) => left + (width - left - right) * (buckets.length === 1 ? .5 : i / (buckets.length - 1));
       const y = (v) => top + (height - top - bottom) * (1 - v / max);
       ctx.font = '11px sans-serif'; ctx.fillStyle = '#667085'; ctx.textAlign = 'right';
-      [0, .5, 1].forEach((fraction) => { const yy = y(max * fraction); ctx.strokeStyle = '#eef1f5'; ctx.beginPath(); ctx.moveTo(left, yy); ctx.lineTo(width - right, yy); ctx.stroke(); ctx.fillText(growthValue(max * fraction, state.metric), left - 7, yy + 4); });
+      [0, .25, .5, .75, 1].forEach((fraction) => { const yy = y(max * fraction); ctx.strokeStyle = '#eef1f5'; ctx.beginPath(); ctx.moveTo(left, yy); ctx.lineTo(width - right, yy); ctx.stroke(); ctx.fillText(growthValue(max * fraction, state.metric), left - 7, yy + 4); });
       const draw = (key, color, dashed) => {
         ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.setLineDash(dashed ? [5, 4] : []); ctx.beginPath(); let started = false;
         buckets.forEach((bucket, i) => { const value = bucket[key]; if (value == null) { started = false; return; } if (started) ctx.lineTo(x(i), y(value)); else ctx.moveTo(x(i), y(value)); started = true; }); ctx.stroke(); ctx.setLineDash([]);
         buckets.forEach((bucket, i) => { if (bucket[key] == null) return; ctx.beginPath(); ctx.fillStyle = color; ctx.arc(x(i), y(bucket[key]), buckets.length < 10 ? 3 : 1.6, 0, Math.PI * 2); ctx.fill(); });
       };
-      if (ranges.compare) draw('previous', '#9aa9bc', true);
-      draw('current', '#1677ff', false);
+      if (ranges.compare) draw('previous', '#596b83', true);
+      draw('current', '#0b59bd', false);
       ctx.fillStyle = '#667085'; ctx.textAlign = 'center';
       const interval = Math.max(1, Math.ceil(buckets.length / 7));
       buckets.forEach((bucket, i) => { if (i % interval === 0 || i === buckets.length - 1) ctx.fillText(bucket.startKey.slice(5), x(i), height - 4); });
@@ -15632,7 +15660,7 @@
       const rows = growthFilteredRows(start,end,'registration',filters), prior = growthFilteredRows(previousStart,previousEnd,'registration',filters);
       const current = growthAggregate(rows), previous = growthAggregate(prior);
       view.querySelector('[data-journey-cards]').innerHTML = ['registered','active','activation','generated','submitted'].map(key => `<button type="button" class="journey-card" data-journey-metric="${key}" aria-pressed="${state.metric === key}" title="${key === 'registered' ? '所选日期内注册成功的去重账号' : key === 'mature' ? '注册后已完整观察 168 小时的账号' : '仅统计满 168 小时账号在注册后 7 天内的结果；首次生成和首次提交不是必须依次发生的漏斗'}"><span>${growthShortLabels[key]}</span><strong>${growthValue(current[key],key)}</strong><small>${compare ? growthChange(current[key],previous[key],key).split(' / ').pop() + ' 较前期' : ''}</small></button>`).join('');
-      view.querySelector('[data-journey-maturity]').textContent = `满 7 天 ${growthValue(current.mature)} 人 · 未满 ${growthValue(current.registered-current.mature)} 人${compare ? `　前期满 7 天 ${growthValue(previous.mature)} 人` : ''}${current.mature < 5 ? ' · 成熟样本不足，比例显示 —' : ''}`;
+      view.querySelector('[data-journey-maturity]').textContent = `满 7 天 ${growthValue(current.mature)} / 本期注册 ${growthValue(current.registered)} 人 · 未满 ${growthValue(current.registered-current.mature)} 人${compare ? `　前期满 7 天 ${growthValue(previous.mature)} 人` : ''}${current.mature < 5 ? ' · 成熟样本不足，比例显示 —' : ''}`;
       const chips = [...state.filters].filter(([key,value]) => (growthDimensionLabels[key] || key === 'source') && value && value !== 'all');
       view.querySelector('[data-journey-chips]').innerHTML = chips.map(([key,value]) => {
         const control = panel.querySelector(`[data-analytics-filter-control="${key}"]`), label = [...control.options].find(option=>option.value === value)?.textContent || value;
@@ -15648,7 +15676,7 @@
       const chart = view.querySelector('[data-journey-chart]'); chart.replaceChildren();
       growthDrawLine(chart,buckets,{compare},state,Math.max(1,...buckets.flatMap(bucket=>[bucket.current || 0,compare ? bucket.previous || 0 : 0])));
       view.querySelector('[data-journey-trend-title]').textContent = `${growthShortLabels[state.metric]} · 按注册日期`;
-      view.querySelector('[data-journey-periods]').innerHTML = `<span class="growth-legend-current">${formatAnalyticsDate(start)} 至 ${formatAnalyticsDate(end)}</span>${compare ? `<span class="growth-legend-previous">${formatAnalyticsDate(previousStart)} 至 ${formatAnalyticsDate(previousEnd)}</span>` : ''}`;
+      view.querySelector('[data-journey-periods]').innerHTML = `<span class="growth-legend-current">本期 ${formatAnalyticsDate(start)} 至 ${formatAnalyticsDate(end)}</span>${compare ? `<span class="growth-legend-previous">前期 ${formatAnalyticsDate(previousStart)} 至 ${formatAnalyticsDate(previousEnd)}</span>` : ''}`;
       view.querySelector('[data-journey-group]').value = state.group; view.querySelector('[data-journey-granularity]').value = state.granularity;
       const label = value => {
         const control = panel.querySelector(`[data-analytics-filter-control="${state.group === 'channel' ? 'source' : state.group}"]`);
@@ -15828,7 +15856,10 @@
       view.querySelectorAll('.analytics-overview-section-heading p, .analytics-overview-journey-panel .analytics-trend-range').forEach(node=>node.hidden=true);
       const estimate = view.querySelector('.analytics-overview-rate.is-estimated'), estimateDetails = document.createElement('details');
       estimateDetails.innerHTML='<summary>同期聚合估算</summary>'; estimate.before(estimateDetails); estimateDetails.append(estimate);
-      view.querySelector('.analytics-overview-journey-panel .panel-title').textContent = '注册与首次创作';
+      const journeyPanel=view.querySelector('.analytics-overview-journey-panel');
+      const trendPanel=view.querySelector('.analytics-overview-trend-panel');
+      if(trendPanel&&journeyPanel.previousElementSibling!==trendPanel)journeyPanel.before(trendPanel);
+      journeyPanel.querySelector('.panel-title').textContent = '注册与首次创作';
       view.querySelectorAll('.analytics-overview-stage-index').forEach(node=>node.hidden=true);
       ['G-02','H-03','H-08'].forEach(id=>view.querySelector(`[data-analytics-overview-stage-metric="${id}"]`).hidden=true);
       ['H-03','H-08'].forEach(id=>view.querySelector(`[data-analytics-overview-trend-metric="${id}"]`).hidden=true);

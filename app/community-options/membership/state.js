@@ -1,4 +1,4 @@
-import {currentAccountId} from '../active-account';
+import {currentAccountId,isAccountSessionActive} from '../active-account';
 
 /* Local membership accounts, prices, benefit grants and order recovery used by both white prototypes. */
 export const membership = (() => {
@@ -13,11 +13,12 @@ export const membership = (() => {
   const baseAccount = 'U-DEMO-101';
   const actions = ['open', 'renew', 'upgrade'];
   const appearances = ['month', 'quarter', 'year', 'jade'];
-  const annualGift = 'MakeNow 订阅兑换码';
+  const annualGift = 'MakeNow 30 天订阅兑换码';
+  const initialStateVersion = 3;
   const plansSeed = [
-    {id:'month', name:'月卡', months:1, price:39, points:390, firstPrice:29, discount:0.95, activityRate:1.1, signRate:2, style:'青萤', gift:''},
-    {id:'quarter', name:'季卡', months:3, price:99, points:990, firstPrice:89, discount:0.9, activityRate:1.2, signRate:3, style:'紫曜', gift:''},
-    {id:'year', name:'年卡', months:12, price:199, points:1990, firstPrice:169, discount:0.85, activityRate:1.5, signRate:4, style:'鎏金', gift:annualGift}
+    {id:'month', name:'月卡', months:1, price:39, points:390, firstPrice:null, discount:0.95, activityRate:1.1, signRate:2, style:'青萤', gift:''},
+    {id:'quarter', name:'季卡', months:3, price:99, points:990, firstPrice:null, discount:0.9, activityRate:1.2, signRate:3, style:'紫曜', gift:''},
+    {id:'year', name:'年卡', months:12, price:199, points:1990, firstPrice:null, discount:0.85, activityRate:1.5, signRate:4, style:'鎏金', gift:annualGift}
   ];
   const iso = stamp => new Date(stamp).toISOString();
   const nowISO = () => iso(Date.now());
@@ -63,11 +64,10 @@ export const membership = (() => {
     return user;
   }
   function seed(preset='new') {
-    const time = Date.now();
     const user=initUser(preset),accountId=currentAccountId();
     const state = {
-      version:2, accountId, accounts:{[accountId]:user}, user, plans:structuredClone(plansSeed), orders:[], logs:[],
-      campaigns:[{id:'welcome-week',name:'会员体验周',planIds:['month'],actions:['open'],price:25,start:iso(time-2*dayMs),end:iso(time+5*dayMs),enabled:true}],
+      version:initialStateVersion, accountId, accounts:{[accountId]:user}, user, plans:structuredClone(plansSeed), orders:[], logs:[],
+      campaigns:[],
       codes:['nocodes','support'].includes(preset) ? [] : ['DEMO-MK-0001','DEMO-MK-0002'].map(value=>({value,status:'available',orderId:null})),
       activityBudget:{pending:0,used:0}
     };
@@ -87,7 +87,15 @@ export const membership = (() => {
   function load() {
     const stored = typeof window !== 'undefined' ? localStorage.getItem(storageKey()) : null;
     const state = stored ? JSON.parse(stored) : seed();
-    state.version=2;
+    if (state.version < initialStateVersion || state.version == null) {
+      const oldFirstPrices = {month:29,quarter:89,year:169};
+      for (const plan of state.plans) {
+        if (Object.hasOwn(oldFirstPrices,plan.id) && plan.firstPrice===oldFirstPrices[plan.id]) plan.firstPrice=null;
+        if (plan.id==='year' && plan.gift==='MakeNow 订阅兑换码') plan.gift=annualGift;
+      }
+      state.campaigns=state.campaigns.filter(campaign=>campaign.id!=='welcome-week');
+      state.version=initialStateVersion;
+    }
     state.accountId ||= baseAccount;
     state.accounts ||= {[state.accountId]:state.user};
     if (Object.hasOwn(state.accounts,'demo')) {
@@ -175,9 +183,9 @@ export const membership = (() => {
       points:plan.points,expiry:endAfter(current?user.expiresAt:nowISO(),plan.periodUnit,plan.periodCount)
     };
     normalizeDuration(q,plan.periodUnit,plan.periodCount);
-    if (!user.loggedIn || !allowed) return q;
+    if (!user.loggedIn || !isAccountSessionActive() || !allowed) return q;
     if (!user.firstUsed && plan.firstPrice!=null) {
-      q.amount=plan.firstPrice; q.offer='首充优惠'; q.offerType='first';
+      q.amount=plan.firstPrice; q.offer='首购优惠'; q.offerType='first';
     }
     const time=Date.now();
     const campaign=state.campaigns.find(c=>c.enabled && Date.parse(c.start)<=time && time<Date.parse(c.end)
@@ -197,18 +205,23 @@ export const membership = (() => {
     const buying=purchase(state,user,findPlan(state,order.planId));
     if (!buying.allowed) return '当前档位已高于原订单档位，请重新选择可买档位';
     if (buying.action!==order.action) return '会员状态已变化，请确认新的购买方式和价格';
-    if (order.offerType==='first' && user.firstUsed) return '首充资格已使用，请重新下单';
+    if (order.offerType==='first' && user.firstUsed) return '首购资格已使用，请重新下单';
     if (order.campaignId && user.usedCampaigns.includes(order.campaignId)) return '本场优惠已使用，请重新下单';
     return '';
+  }
+  function confirmingOrder(state,accountId) {
+    return state.orders.find(order=>order.accountId===accountId && order.status==='confirming');
   }
   function startOrder(tier,source='member') {
     return change(state=>{
       const user=state.user;
-      requireValue(user.loggedIn,'请先登录');
+      requireValue(user.loggedIn && isAccountSessionActive(),'请先登录');
+      const confirming=confirmingOrder(state,state.accountId);
+      if (confirming) return confirming;
       const q=quote(state,tier);
       requireValue(q.allowed,q.reason);
       const old=state.orders.find(order=>order.accountId===state.accountId
-        && (order.status==='confirming' || (order.status==='pending' && !orderValidity(state,order)))
+        && order.status==='pending' && !orderValidity(state,order)
         && (order.planId===tier || (q.offerType==='first' && order.offerType==='first')
           || (q.campaignId && q.campaignId===order.campaignId)));
       if (old) return old;
@@ -283,6 +296,7 @@ export const membership = (() => {
     return order;
   }
   function startPayment(state,order) {
+    requireValue(!confirmingOrder(state,order.accountId),'请先确认原订单的支付结果');
     const reason=orderValidity(state,order);
     if (!reason) return true;
     if (order.status==='pending') {
@@ -332,7 +346,8 @@ export const membership = (() => {
     if (order.status==='pending' && reason) {
       order.status='invalid'; order.invalidReason=reason;
     }
-    return {allowed:!reason,reason,order};
+    const confirming=order.status==='pending' ? confirmingOrder(state,order.accountId) : undefined;
+    return {allowed:!reason&&!confirming,reason:confirming?'请先确认原订单的支付结果':reason,order,confirming};
   }
   function repair(key,part) {
     return change(state=>{
@@ -444,7 +459,7 @@ export const membership = (() => {
     }
     requireValue(Number.isSafeInteger(plan.points) && plan.points>=0,'请填写有效的开通积分');
     requireValue(plan.firstPrice==null || (Number.isFinite(plan.firstPrice) && plan.firstPrice>0 && plan.firstPrice<=plan.price),
-      '首充价应大于零且不高于常规售价');
+      '首购价应大于零且不高于常规售价');
     requireValue(Number.isFinite(plan.discount) && plan.discount>0 && plan.discount<=1
       && [plan.activityRate,plan.signRate].every(value=>Number.isFinite(value) && value>=1),'请填写有效的商城折扣和奖励倍率');
     if (existing) {
@@ -507,6 +522,7 @@ export const membership = (() => {
   function read() {
     const state=load();
     state.orders=state.orders.filter(order=>order.accountId===state.accountId);
+    state.user.loggedIn &&= isAccountSessionActive();
     delete state.accounts;
     return state;
   }

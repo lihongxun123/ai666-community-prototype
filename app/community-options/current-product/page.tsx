@@ -46,7 +46,7 @@ export default function Page() {
       <p>首发统一按常规价。首笔成功支付计入首购，之后仍可参加符合条件的活动。订单保价 15 分钟，时间内已付款按原单处理。售后从原单联系客服，核实符合退款条件后人工原路退款，只处理对应订单的权益。</p>
       <p>年卡缺码时会员和积分照常到账，原单显示待补发。开售前须备好可用的码，明确订阅档位、兑换期限和补发安排。</p>
       <p>会员的活动加成只用于活动页明确标注的任务奖。签到按自然周口径，首发沿用现有三档头像框和挂件。公开场景显示一个主标识，有效付费会员优先。个人中心可查付费卡和成长等级，白版沿用同一账号的权益和购买记录。</p>
-      <p>正式验收须核对实际收款、会员生效、积分到账和权益兑现。原型使用模拟支付、积分和赠码，可能显示旧的价格或优惠样例。首发以本方案的产品定稿为准。</p>
+      <p>正式验收须核对实际收款、会员生效、积分到账和权益兑现。本机原型按首发配置展示常规价，使用模拟支付、积分和赠码。</p>
       <p><Link href="/community-options/prototype-review?section=c&amp;view=membership&amp;device=pc&amp;reading=prototype&amp;notes=requirements">用户端会员原型与需求 →</Link> · <Link href="/community-options/prototype-review?section=b&amp;view=paid-memberships&amp;device=pc&amp;reading=prototype&amp;notes=requirements">后台会员原型与需求 →</Link></p>
     </section>
     <section id="validation"><h2>待验证事项</h2><p>一期优先观察哪类用户愿意持续回来、哪些主题值得优先经营、作者能否持续供给，以及讨论是否有帮助。先围绕少数主题招募真实用户，观察浏览、收藏回看、回应和跨周回访，并记录用户是主动回来还是收到提醒后回来。</p><p>对有制作需求的用户，再观察素材适配、工具使用和结果采用。二期另验用户是否看得懂应用说明、能否顺利进入 MakeNow。</p></section>

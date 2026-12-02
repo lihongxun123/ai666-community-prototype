@@ -1,5 +1,5 @@
 'use client';
-import {saveMemberReturnMedia,restoreMemberReturnMedia} from './member-return-media';
+import {saveMemberReturnMedia,restoreMemberReturnMedia,rememberTaskImages,taskImages} from './member-return-media';
 import {membershipDestination} from '../membership/page-content';
 import {readPublishedEventConfigs} from '../b-prototype/retained-event-config';
 import {ResultDesktopGuide} from './desktop-continuation';
@@ -14,25 +14,29 @@ import './light-workbench.css';
 import {PcGeneration} from './pc-generation';
 import {ParameterMenu} from './parameter-menu';
 import {readAigcModels} from '../b-prototype/aigc-model';
-import {writeGenerationTask,acceptsGenerationVideo,generationCapabilities,generationModel,generationMode,generationModes as modes,supportedValue,useGenerationModels,type GenerationMode as Mode,type GenerationTaskParameters} from './generation-model';
+import {GenerationDownload,GenerationPreview} from './generation-preview';
+import {coastScript,taskOutput,generationDraft,generationReady,reusableReference} from './generation-output';
+import {writeGenerationTask,generationDemoNotice,acceptsGenerationVideo,generationCapabilities,generationModel,generationMode,generationModes as modes,supportedValue,useGenerationModels,type GenerationMode as Mode,type GenerationTaskParameters} from './generation-model';
 
 type GenerationTask=PrototypeTask & GenerationTaskParameters;
 type ReferenceVideo={url:string;name:string;file?:File};
-const mobileScript='清晨，海边的小镇渐渐醒来。主角带着相机，寻找记忆中的那束光。\n\n镜头从海面的晨光移向街道，最后停在主角翻开的旧相册上。';
 function draft() { try { return JSON.parse(store.getItem('cp-light-create-draft') || '{}'); } catch { return {}; } }
 // Review fixtures stay outside the task ledger and do not consume demonstration points.
 function sampleHistory(): PrototypeTask[] {
   const now = new Date(); const date = (days: number, hour: number) => { const value = new Date(now); value.setDate(value.getDate()-days); value.setHours(hour,0,0,0); return value.getTime(); };
   return [
-    {id:'sample-light-image-complete',item:'light-image',input:'海边日落，浪花映着暖金色的光',model:'图片模型 · 标准模型',ratio:'16:9',referenceName:'海岸参考图',activityCode:'ai_image_challenge',activityName:'生图挑战',points:10,status:'completed',createdAt:date(0,9)},
+    {id:'sample-light-image-complete',output:{kind:'image',src:'/home-prototype/sea.png',description:'落日照亮海面和沙滩'},item:'light-image',input:'海边日落，浪花映着暖金色的光',model:'图片模型 · 标准模型',ratio:'16:9',referenceName:'海岸参考图',activityCode:'ai_image_challenge',activityName:'生图挑战',points:10,status:'completed',createdAt:date(0,9)},
     {id:'sample-light-video-running',item:'light-video',input:'镜头沿海岸缓缓推进，海面泛起微光',model:'视频模型 · 标准模型',ratio:'16:9',referenceName:'海岸参考图',points:20,status:'running',createdAt:date(0,8)},
-    {id:'sample-light-text-complete',item:'light-text',input:'写一段寻找晨光的海边短片剧本',model:'文字模型 · 创意模型',points:2,status:'completed',createdAt:date(1,16)},
-    {id:'sample-light-video-complete',item:'light-video',input:'海岸风景短片，记录浪花与晚霞',model:'视频模型 · 标准模型',ratio:'16:9',points:20,status:'completed',createdAt:date(1,14)},
+    {id:'sample-light-text-complete',output:{kind:'text',text:coastScript},item:'light-text',input:'写一段寻找晨光的海边短片剧本',model:'文字模型 · 创意模型',points:2,status:'completed',createdAt:date(1,16)},
+    {id:'sample-light-video-complete',output:{kind:'video',src:'/home-prototype/sea-sample.mp4',description:'海岸晚霞',captions:'/home-prototype/sea-sample.vtt'},item:'light-video',input:'海岸风景短片，记录浪花与晚霞',model:'视频模型 · 标准模型',ratio:'16:9',points:20,status:'completed',createdAt:date(1,14)},
     {id:'sample-light-image-failed',item:'light-image',input:'尝试柔和光线下的海边构图',model:'图片模型 · 创意模型',ratio:'4:3',points:10,status:'failed',createdAt:date(1,10)},
-    {id:'sample-light-text-earlier',item:'light-text',input:'清晨小镇，一段关于回忆的独白',model:'文字模型 · 标准模型',points:2,status:'completed',createdAt:date(3,11)},
+    {id:'sample-light-text-earlier',output:{kind:'text',text:'清晨的小镇还没有人开门。我沿着石阶往下走，面包房的窗上已经起了雾。小时候，总有人站在那扇窗后等我。'},item:'light-text',input:'清晨小镇，一段关于回忆的独白',model:'文字模型 · 标准模型',points:2,status:'completed',createdAt:date(3,11)},
   ];
 }
-function workbenchHistory() { return [...taskHistory().filter(task => task.item?.startsWith('light-') && !task.id?.startsWith('sample-light-')), ...sampleHistory()]; }
+export function readGenerationHistory(includeSamples = false) {
+  const tasks = taskHistory().filter(task => task.item?.startsWith('light-') && !task.id?.startsWith('sample-light-'));
+  return includeSamples ? [...tasks, ...sampleHistory()] : tasks;
+}
 function MobileLightWorkbench({ state, go }: { state: string; go: (page: string) => void }) {
   const [reviewOverlay] = useState(()=>typeof window==='undefined'?'':new URLSearchParams(window.location.search).get('reviewOverlay')||'');
   const reviewMenu=reviewOverlay==='aigc-model'||reviewOverlay==='aigc-ratio';
@@ -41,7 +45,7 @@ function MobileLightWorkbench({ state, go }: { state: string; go: (page: string)
   const [ratio, setRatio] = useState(() => reviewMenu?'1:1':draft().ratio || '1:1');
   const [quality,setQuality]=useState(()=>draft().quality||'');
   const [duration,setDuration]=useState(()=>draft().duration||'');
-  const [references, setReferences] = useState<{file?: File; url: string; name?: string}[]>(() => (draft().references || []).filter((reference:{url:string})=>reference.url?.startsWith('/home-prototype/')));
+  const [references, setReferences] = useState<{file?: File; url: string; name?: string}[]>(() => (draft().references || []).filter((reference:{url:string})=>reusableReference(reference.url)));
   const [referenceVideo,setReferenceVideo]=useState<ReferenceVideo|null>(null);
   const [previewVideo,setPreviewVideo]=useState<ReferenceVideo|null>(null);
   const taskVideos=useRef<Record<string,ReferenceVideo>>({});
@@ -53,7 +57,8 @@ function MobileLightWorkbench({ state, go }: { state: string; go: (page: string)
   const [historyType, setHistoryType] = useState('all');
   const [collapsed, setCollapsed] = useState(!reviewMenu&&['running','completed','failure'].includes(state));
   const [referenceIndex,setReferenceIndex]=useState<number|null>(null);
-  const [previewResult, setPreviewResult] = useState(()=>typeof window!=='undefined'&&['result-image','result-video','result-text'].includes(new URLSearchParams(window.location.search).get('handoffReview')||''));
+  const handoffReview=typeof window!=='undefined'&&window.parent!==window&&['result-image','result-video','result-text'].includes(new URLSearchParams(window.location.search).get('handoffReview')||'');
+  const [previewResult, setPreviewResult] = useState(handoffReview);
   const [model, setModel] = useState<string>(()=>{
     const entry=draft();if(reviewMenu||entry.type!==type)return '';
     const code=entry.modelCode||entry.templateModel;
@@ -83,9 +88,15 @@ function MobileLightWorkbench({ state, go }: { state: string; go: (page: string)
     setMessage('');
   };
   useEffect(() => () => referenceUrls.current.forEach(url => URL.revokeObjectURL(url)), []);
-  const [rows, setRows] = useState(() => workbenchHistory());
+  const [showSamples] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const route = new URLSearchParams(window.location.search);
+    return route.get('embed') === '1' || Boolean(reviewOverlay) || ['running', 'completed', 'failure'].includes(state) || Boolean(route.get('task')?.startsWith('sample-light-'));
+  });
+  const [rows, setRows] = useState(() => readGenerationHistory(showSamples));
   const [selected, setSelected] = useState(() => typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('task') || (state === 'running' ? 'sample-light-video-running' : state === 'completed' ? 'sample-light-image-complete' : state === 'failure' ? 'sample-light-image-failed' : ''));
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState(() => store.getItem('cp-pc-reference-missing')==='1' ? '原参考素材不可用，请重新选择后继续调整。' : '');
+  useEffect(() => { store.removeItem('cp-pc-reference-missing'); }, []);
   const busy = useRef(false);
   const savingReturn=useRef(false);
   useEffect(()=>{
@@ -110,6 +121,13 @@ function MobileLightWorkbench({ state, go }: { state: string; go: (page: string)
     finally{savingReturn.current=false;}
   };
   const task = rows.find(t => t.id === selected);
+  const [savedRefs,setSavedRefs]=useState<{id?:string;images:{url:string;name?:string}[]}>({images:[]});
+  useEffect(()=>{
+    let active=true;
+    if(task?.referenceSet)void taskImages(task.referenceSet).then(images=>{if(active)setSavedRefs({id:task.id,images});});
+    return ()=>{active=false;};
+  },[task?.id,task?.referenceSet]);
+  const referencesFor=(row:PrototypeTask)=>taskReferences.current[row.id||''] || (['sample-light-image-complete','sample-light-video-running'].includes(row.id||'')?[{url:'/home-prototype/sea.png',name:'海岸参考图'}]:savedRefs.id===row.id?savedRefs.images:[]);
   const running = task?.status === 'queued' || task?.status === 'running';
   const linked = store.getItem('cp-activity') === '1';
   const activityOptions = readCActivities().filter(activity => activity.status === '进行中' && !activity.locked && activity.publishKind === 'work' && activity.tasks.some(task => task.action?.includes('发布')) && (()=>{const p=readPublishedEventConfigs().find(c=>c.code===activity.code)?.extra_config.publish_config;return !p?.content_types.length||p.content_types.includes(type==='image'?2:type==='video'?3:4)})());
@@ -120,15 +138,19 @@ function MobileLightWorkbench({ state, go }: { state: string; go: (page: string)
     if (activity) { store.setItem('cp-activity', '1'); store.setItem('cp-activity-code', activity.code); store.setItem('cp-activity-name', activity.name); }
     refresh();
   };
-  const refresh = () => setRows(workbenchHistory());
-  useEffect(() => { window.addEventListener('cp-task-change', refresh); return () => window.removeEventListener('cp-task-change', refresh); }, []);
+  const refresh = () => setRows(readGenerationHistory(showSamples));
+  useEffect(() => {
+    const updateRows = () => setRows(readGenerationHistory(showSamples));
+    window.addEventListener('cp-task-change', updateRows);
+    return () => window.removeEventListener('cp-task-change', updateRows);
+  }, [showSamples]);
   useEffect(() => {
     if(reviewMenu)return;
-    store.setItem('cp-light-create-draft', JSON.stringify({ type, prompt, ratio:ratioValue||ratio, quality:qualityValue||quality, duration:durationValue||duration, model:choice.model?.name||model, modelCode:choice.model?.code||choice.previous||undefined, references:references.filter(reference=>reference.url.startsWith('/home-prototype/')).map(({url,name})=>({url,name})) }));
+    store.setItem('cp-light-create-draft', JSON.stringify({ type, prompt, ratio:ratioValue||ratio, quality:qualityValue||quality, duration:durationValue||duration, model:choice.model?.name||model, modelCode:choice.model?.code||choice.previous||undefined, references:references.filter(reference=>reusableReference(reference.url)).map(({url,name})=>({url,name})) }));
   }, [type,prompt,ratio,quality,duration,ratioValue,qualityValue,durationValue,model,choice.model?.name,choice.model?.code,choice.previous,reviewMenu,references]);
   useEffect(() => {
     const timers = rows.filter(row => !row.id?.startsWith('sample-light-') && ['queued', 'running'].includes(row.status)).map(row => window.setTimeout(() => {
-      writeGenerationTask({ ...row, status: state === 'failure' ? 'failed' : row.status === 'queued' ? 'running' : 'completed' },mobileScript); busy.current = false;
+      writeGenerationTask({ ...row, status: state === 'failure' ? 'failed' : row.status === 'queued' ? 'running' : 'completed' }); busy.current = false;
     }, row.status === 'queued' ? 1200 : 2200));
     return () => timers.forEach(window.clearTimeout);
   }, [rows, state]);
@@ -146,20 +168,26 @@ function MobileLightWorkbench({ state, go }: { state: string; go: (page: string)
     if(selectedActivity&&!activityOptions.some(a=>a.code===selectedActivity)){setMessage('当前活动已失效或不支持此类型，请重新选择活动或取消关联。');return;}
     busy.current = true; setMessage('');
     const next: GenerationTask = { id: 'light-' + Date.now(), item: 'light-' + type, input: prompt.trim(), model:choice.model.name, modelCode:choice.model.code, ratio:ratioValue||undefined, resolution:qualityValue||undefined, duration:durationValue||undefined, referenceVideoName:type==='video'?referenceVideo?.name:undefined, referenceName:type==='text'?undefined:references.map(r=>r.file?.name||r.name||'参考素材').join('、')||undefined, activityTask: linked ? store.getItem('cp-activity-task') || undefined : undefined, points:quote,count: 1, createdAt: Date.now(), status: 'queued', demoFailure: state === 'failure', activityCode: linked ? store.getItem('cp-activity-code') || undefined : undefined, activityName: linked ? store.getItem('cp-activity-name') || undefined : undefined };
+    if(type!=='text'){
+      next.referenceSet=rememberTaskImages(references.filter(r=>reusableReference(r.url)).map(({url,name})=>({url,name})));
+      next.referenceCount=references.length;
+    }
     taskReferences.current[next.id!] = type==='text'?[]:[...references];
     if(type==='video'&&referenceVideo)taskVideos.current[next.id!]=referenceVideo;
-    writeGenerationTask(next,mobileScript); setSelected(next.id!); setCollapsed(true);
+    writeGenerationTask(next); setSelected(next.id!); setCollapsed(true);
   };
-  const restoreTask = () => {
+  const restoreTask = async () => {
     if (!task) return;
     setPrompt(task.input||'');setType(generationMode(task.item?.replace('light-','')));
     setRatio(task.ratio||'');setModel((task as GenerationTask).modelCode?'code:'+(task as GenerationTask).modelCode:task.model?.split(' · ')[0]||'');
     setQuality((task as GenerationTask).resolution||'');setDuration((task as GenerationTask).duration||'');
-    setReferences(taskReferences.current[task.id!]||[]);
+    const stored=referencesFor(task);
+    const available=stored.length?stored:await taskImages(task.referenceSet);
+    setReferences(available);
     setReferenceVideo(taskVideos.current[task.id!]||null);
     ['cp-activity','cp-activity-code','cp-activity-name','cp-activity-task'].forEach(key => store.removeItem(key));
     if (task.activityCode) { store.setItem('cp-activity','1'); store.setItem('cp-activity-code',task.activityCode); store.setItem('cp-activity-name',task.activityName || '活动投稿'); if(task.activityTask) store.setItem('cp-activity-task',task.activityTask); }
-    setMessage((task as GenerationTask).referenceVideoName&&!taskVideos.current[task.id!]?'原参考视频不可用，请重新选择后继续调整。':task.referenceName&&!taskReferences.current[task.id!]?.length?'请重新选择参考图：'+task.referenceName:'');
+    setMessage((task as GenerationTask).referenceVideoName&&!taskVideos.current[task.id!]?'原参考视频不可用，请重新选择后继续调整。':task.referenceName&&available.length<(task.referenceCount||1)?'请重新选择参考图：'+task.referenceName:'');
     setCollapsed(false);
   };
   const filteredHistory = [...rows].filter(row => historyType === 'all' || row.item === 'light-' + historyType).sort((a,b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -174,32 +202,29 @@ function MobileLightWorkbench({ state, go }: { state: string; go: (page: string)
   }, []);
   const publish = () => {
     if (!task || !authenticate()) return;
-    if (task.id?.startsWith('sample-light-')) store.setItem('cp-task', JSON.stringify(task)); else writeGenerationTask(task,mobileScript);
-    const kind = task.item?.replace('light-', '') || 'image';
-    store.setItem('cp-post-kind', 'work'); store.removeItem('cp-circle'); store.setItem('cp-source', 'light-result');
-    store.setItem('cp-result', JSON.stringify({ kind, prompt: task.input, model: task.model, title: '我的创作', image: '/home-prototype/sea.png', video: kind === 'video' ? '/home-prototype/sea-sample.mp4' : undefined, text: kind === 'text' ? '清晨，海边的小镇渐渐醒来。主角带着相机，寻找记忆中的那束光。\n镜头从海面的晨光移向街道，最后停在主角翻开的旧相册上。' : undefined, taskId: task.id })); go('post-edit');
+    store.setItem('cp-task',JSON.stringify(task));
+    store.setItem('cp-post-kind','work'); store.removeItem('cp-circle'); store.setItem('cp-source','light-result');
+    store.setItem('cp-result', JSON.stringify(generationDraft(task))); go('post-edit');
   };
-  const renderMedia = (row: PrototypeTask) => row.item === 'light-text' ? <div className="lw-script"><h3>剧本创作结果</h3><p>清晨，海边的小镇渐渐醒来。主角带着相机，寻找记忆中的那束光。</p><p>镜头从海面的晨光移向街道，最后停在主角翻开的旧相册上。</p></div> : row.item === 'light-video' ? <video src="/home-prototype/sea-sample.mp4" controls playsInline><track kind="captions" src="/home-prototype/sea-sample.vtt" srcLang="zh" label="中文" /></video> : <img src="/home-prototype/sea.png" alt="海岸创作结果" />;
-  const renderDownload = (row: PrototypeTask) => <a download={row.item === 'light-text' ? '创作文字.txt' : row.item === 'light-video' ? '创作视频.mp4' : '创作图片.png'} href={row.item === 'light-text' ? 'data:text/plain;charset=utf-8,' + encodeURIComponent('清晨，海边的小镇渐渐醒来。主角带着相机，寻找记忆中的那束光。\n镜头从海面的晨光移向街道，最后停在主角翻开的旧相册上。') : row.item === 'light-video' ? '/home-prototype/sea-sample.mp4' : '/home-prototype/sea.png'}>下载</a>;
   const renderTaskInfo = (row: PrototypeTask, detail = false) => {
-    const referenceImages = ['sample-light-image-complete','sample-light-video-running'].includes(row.id || '') ? ['/home-prototype/sea.png'] : (taskReferences.current[row.id!] || []).map(item => item.url);
+    const referenceImages = referencesFor(row).map(item=>item.url);
     return <div className={"lw-task-info" + (detail ? " lw-detail-info" : "")}>
       {row.referenceName && <section className="lw-task-references"><header><h3>参考素材</h3>{referenceImages.length > 0 && <small>{referenceImages.length} 张图片</small>}</header>{referenceImages.length > 0 ? <div>{referenceImages.map((url,index) => <figure key={url}><img src={url} alt={'参考图 '+(index+1)} /><figcaption>参考图 {index+1}</figcaption></figure>)}</div> : <small>{row.referenceName}（请重新选择本地参考图后继续调整）</small>}</section>}
-      {detail && <section className="lw-detail-summary"><header><h3>{row.item === 'light-text' ? '剧本创作' : row.item === 'light-video' ? '视频生成' : '图片生成'}</h3><span>生成成功</span></header><dl><div><dt>模型</dt><dd>{row.model}</dd></div>{row.ratio&&<div><dt>比例</dt><dd>{row.ratio}</dd></div>}{(row as GenerationTask).resolution&&<div><dt>画质</dt><dd>{(row as GenerationTask).resolution}</dd></div>}{(row as GenerationTask).duration&&<div><dt>时长</dt><dd>{(row as GenerationTask).duration}</dd></div>}<div><dt>积分</dt><dd>{row.points} 积分</dd></div>{row.activityName && <div><dt>投稿活动</dt><dd>{row.activityName}</dd></div>}</dl></section>}<div className="lw-task-meta" aria-label="生成参数"><span>{row.model || '未记录'}</span>{row.item !== 'light-text' && row.ratio && <span>{row.ratio}</span>}<span>{row.points ?? '—'} 积分{row.status === 'failed' ? '（已释放）' : ''}</span>{row.activityName && <span>{row.activityName}</span>}</div>
+      {detail && <section className="lw-detail-summary"><header><h3>{row.item === 'light-text' ? '剧本创作' : row.item === 'light-video' ? '视频生成' : '图片生成'}</h3><span>{taskOutput(row)?'有结果可查看':'仅保存记录'}</span></header><dl><div><dt>模型</dt><dd>{row.model}</dd></div>{row.ratio&&<div><dt>比例</dt><dd>{row.ratio}</dd></div>}{(row as GenerationTask).resolution&&<div><dt>画质</dt><dd>{(row as GenerationTask).resolution}</dd></div>}{(row as GenerationTask).duration&&<div><dt>时长</dt><dd>{(row as GenerationTask).duration}</dd></div>}<div><dt>积分</dt><dd>{row.points} 积分</dd></div>{row.activityName && <div><dt>投稿活动</dt><dd>{row.activityName}</dd></div>}</dl></section>}<div className="lw-task-meta" aria-label="生成参数"><span>{row.model || '未记录'}</span>{row.item !== 'light-text' && row.ratio && <span>{row.ratio}</span>}<span>{row.points ?? '—'} 积分{row.status === 'failed' ? '（已释放）' : ''}</span>{row.activityName && <span>{row.activityName}</span>}</div>
       {detail ? <section className="lw-detail-prompt"><header><h3>提示词</h3><button onClick={async () => {try {await navigator.clipboard.writeText(row.input || '');setMessage('提示词已复制');} catch {setMessage('复制失败，请手动选择提示词复制');}}}>复制</button></header><p className="lw-full-prompt">{row.input || '未记录提示词'}</p></section> : <p className="lw-full-prompt">{row.input || '未记录提示词'}</p>}
     </div>;
   };
-  return <section className={'lw-workbench'+(reviewMenu?' lw-review-menu':'')}>
+  return <section className={'lw-workbench'+(reviewMenu?' lw-review-menu':'')+(!task?' lw-new-session':'')}>
     {toolsSlot ? createPortal(<div className="lw-nav-tools"><button onClick={() => go('community')}>找灵感</button><button className="lw-history-trigger" aria-label="生成记录" title="生成记录" onClick={() => setHistory(true)}><img src="/home-prototype/icons/time-line.svg" alt="" /></button></div>, toolsSlot) : <div className="lw-nav-tools lw-tools"><button onClick={() => go('community')}>找灵感</button><button className="lw-history-trigger" aria-label="生成记录" title="生成记录" onClick={() => setHistory(true)}><img src="/home-prototype/icons/time-line.svg" alt="" /></button></div>}
     <div className="lw-template-access"><button onClick={()=>go("official-templates")}>浏览官方模板 <span aria-hidden="true">›</span></button></div>
     <div className="lw-stage" aria-live="polite">
-      {!task ? <div className="lw-empty"><img src="/home-prototype/icons/sparkling-line.svg" alt="" /><h2>AI 灵感工作台</h2><p>写下灵感，开始创作</p></div> : <article className="lw-result">
+      {!task ? <div className="lw-empty"><h2>开始一次创作</h2><p>选一种类型，再描述你想得到的内容。积分在提交前显示。</p></div> : <article className="lw-result">
         <div className="lw-task-date">{task.createdAt ? <time dateTime={new Date(task.createdAt).toISOString()}><strong>{new Date(task.createdAt).toLocaleDateString('zh-CN',{month:'2-digit',day:'2-digit'}).replace('/','.')}</strong><span>{new Date(task.createdAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})}</span></time> : '生成记录'}</div>
         {renderTaskInfo(task)}
-        {running ? <><div className="lw-generation-progress"><strong>{task.status==='queued'?'排队中':task.id==='sample-light-video-running'?'生成中 27%':'生成中'}</strong><progress aria-label="生成进度" max={100} value={task.id==='sample-light-video-running'?27:undefined}/></div></> : task.status === 'completed' ? <>
-          <div className="lw-result-media">{renderMedia(task)}</div>
-          <p className="lw-success" role="status">生成成功</p>
-          <div className="lw-result-actions"><button onClick={() => setPreviewResult(true)}>查看结果</button>{renderDownload(task)}<button onClick={restoreTask}>继续调整</button><button onClick={publish}>{task.activityCode ? '发布 / 投稿' : '发布作品'}</button></div>
+        {running ? <><div className="lw-generation-progress"><strong>{task.status==='queued'?'排队中':task.id==='sample-light-video-running'?'生成中 27%':'生成中'}</strong><progress aria-label="生成进度" max={100} value={task.id==='sample-light-video-running'?27:undefined}/></div></> : generationReady(task) ? <>
+          <div className="lw-result-media"><GenerationPreview task={task}/></div>
+          {taskOutput(task)&&<output className="lw-success">{task.id?.startsWith('sample-light-')?'示例结果':'生成结果'}</output>}
+          <div className="lw-result-actions"><button onClick={() => setPreviewResult(true)}>{taskOutput(task)?'查看结果':'查看任务详情'}</button><GenerationDownload task={task}/><button onClick={restoreTask}>继续调整</button><button onClick={publish}>{!taskOutput(task)?'带入作品草稿':task.activityCode ? '发布 / 投稿' : '发布作品'}</button></div>
         </> : <div className="lw-progress" role="status"><strong>生成失败</strong><p>本次生成未完成，积分已释放</p><button onClick={() => { restoreTask(); setSelected(''); }}>重新编辑</button></div>}
       </article>}
     </div>
@@ -211,33 +236,37 @@ function MobileLightWorkbench({ state, go }: { state: string; go: (page: string)
       {type!=='text'&&(capabilities.acceptsVideo||referenceVideo)&&<div className="lw-reference-video">
         {referenceVideo?<><button type="button" onClick={()=>setPreviewVideo(referenceVideo)}>{referenceVideo.name}</button><button type="button" aria-label="移除参考视频" onClick={()=>setReferenceVideo(null)}>移除</button></>:<label>添加参考视频<input type="file" aria-label="添加参考视频" accept={capabilities.videoAccept} onChange={event=>{chooseVideo(event.target.files?.[0]);event.target.value='';}}/></label>}
       </div>}
-      <textarea aria-label="创作描述" placeholder="描述你想创作的内容…" value={prompt} onChange={e => setPrompt(e.target.value)} />
+      <label className="lw-prompt-label" htmlFor="lw-prompt-input">创作提示词</label>
+      <textarea id="lw-prompt-input" aria-describedby="lw-generation-guide" aria-label="创作描述" placeholder={type==='text'?'描述故事主题、人物与情节…':type==='video'?'描述画面、镜头运动和氛围…':'描述你想生成的画面…'} value={prompt} onChange={e => setPrompt(e.target.value)} />
       <label className="lw-activity-picker"><span>活动投稿</span><select aria-label="活动投稿" value={selectedActivity} onChange={e => chooseActivity(e.target.value)}><option value="">暂不参加</option>{selectedActivity && !activityOptions.some(item => item.code === selectedActivity) && <option value={selectedActivity} disabled>{store.getItem('cp-activity-name') || '原活动'}（暂不可选）</option>}{activityOptions.map(activity => <option key={activity.code} value={activity.code}>{activity.name}</option>)}</select></label>
 
       {message && message!=='提示词已复制' && <p role="alert">{message}</p>}
        {(modelNotice||materialIssue)&&<p role="status">{modelNotice||materialIssue}</p>}
        <div className="lw-bottom-toolbar">
+         <div className="lw-generation-settings">
+         <h3>生成设置</h3>
          <div className="lw-parameters">
-           {choice.options.length>0&&<ParameterMenu label="生成模型" value={choice.label} options={choice.options.map(item=>item.label)} onChange={label=>{const selected=choice.options.find(item=>item.label===label);if(selected)setModel('code:'+selected.code);setMessage('');}} initialOpen={reviewOverlay==='aigc-model'}/>}
+           {choice.options.length>0&&<ParameterMenu label="生成模型" showLabel value={choice.label} options={choice.options.map(item=>item.label)} onChange={label=>{const selected=choice.options.find(item=>item.label===label);if(selected)setModel('code:'+selected.code);setMessage('');}} initialOpen={reviewOverlay==='aigc-model'}/>}
            {capabilities.ratios.length>0&&<ParameterMenu label="画面比例" value={ratioValue} onChange={setRatio} options={capabilities.ratios} initialOpen={reviewOverlay==='aigc-ratio'}/>}
            {capabilities.resolutions.length>0&&<ParameterMenu label={type==='video'?'视频画质':'图片分辨率'} value={qualityValue} onChange={setQuality} options={capabilities.resolutions}/>}
            {capabilities.durations.length>0&&<ParameterMenu label="视频时长" value={durationValue} onChange={setDuration} options={capabilities.durations}/>}
-         </div>
-         <div className="lw-submit"><button aria-label={quote!==null?'开始生成，预计消耗'+quote+'积分':choice.model?'报价待确认':'暂无可用模型'} disabled={!prompt.trim()||Boolean(running)||quote===null||Boolean(materialIssue)} onClick={generate}>{running?'生成中':!choice.model?'暂无可用模型':quote===null?'报价待确认':quote+' 积分 ↑'}</button></div>
+         </div></div>
+         <div className="lw-submit"><button aria-label={quote!==null?'开始生成，预计消耗'+quote+'积分':choice.model?'报价待确认':'暂无可用模型'} disabled={!prompt.trim()||Boolean(running)||quote===null||Boolean(materialIssue)} onClick={generate}>{running?'生成中':!choice.model?'暂无可用模型':quote===null?'报价待确认':'生成 · '+quote+' 积分'}</button></div>
        </div>
       </>}
     </div>
+    <p className="lw-demo-note" id="lw-generation-guide">{generationDemoNotice}</p>
     <TransientFeedback message={message==='提示词已复制'?message:''} onClear={()=>setMessage('')}/>
-    {history && <div className="lw-history-mask"><dialog open className="lw-history" aria-modal="true" aria-label="生成记录" onKeyDown={e => {if(e.key === 'Escape') setHistory(false);}}><header><button autoFocus aria-label="返回创作" onClick={() => setHistory(false)}><img src="/home-prototype/icons/arrow-left-s-line.svg" alt="" /></button><h2>生成记录</h2><span /></header><div className="lw-history-body"><div className="lw-tabs" aria-label="记录类型">{[['all','全部'],['image','图片'],['video','视频'],['text','剧本']].map(([key,title]) => <button key={key} aria-pressed={historyType === key} onClick={() => setHistoryType(key)}>{title}</button>)}</div><p className="lw-history-count">{filteredHistory.length} 条记录</p>{historyGroups.length ? historyGroups.map(group => <section className="lw-history-group" key={group.key}><div className="lw-history-date"><strong>{group.label}</strong><small>{group.rows.length} 条</small></div>{group.rows.map(row => <button className="lw-history-row" key={row.id} onClick={() => {setSelected(row.id!);setHistory(false);setCollapsed(true);}}><span className="lw-history-thumbnail">{row.status === 'completed' && row.item === 'light-image' ? <img src="/home-prototype/sea.png" alt="" /> : <img className="lw-history-kind-icon" src="/home-prototype/icons/sparkling-line.svg" alt="" />}</span><span className="lw-history-copy"><strong>{row.input || '未命名创作'}</strong><small>{row.item === 'light-video' ? '视频生成' : row.item === 'light-text' ? '剧本创作' : '图片生成'}{row.points !== undefined ? ' / '+row.points+' 积分' : ''}</small><small>{row.model || '模型信息待同步'}</small></span><span className={'lw-history-status '+row.status}>{row.status === 'completed' ? '已完成' : row.status === 'failed' ? '生成失败' : row.status === 'queued' ? '排队中' : '生成中'}<img src="/home-prototype/icons/arrow-right-s-line.svg" alt="" /></span></button>)}</section>) : <div className="lw-history-empty"><p>{historyType === 'all' ? '还没有生成记录' : '还没有'+(historyType === 'image' ? '图片' : historyType === 'video' ? '视频' : '剧本')+'生成记录'}</p></div>}</div></dialog></div>}
+    {history && <div className="lw-history-mask"><dialog open className="lw-history" aria-modal="true" aria-label="生成记录" onKeyDown={e => {if(e.key === 'Escape') setHistory(false);}}><header><button autoFocus aria-label="返回创作" onClick={() => setHistory(false)}><img src="/home-prototype/icons/arrow-left-s-line.svg" alt="" /></button><h2>生成记录</h2><span /></header><div className="lw-history-body"><div className="lw-tabs" aria-label="记录类型">{[['all','全部'],['image','图片'],['video','视频'],['text','剧本']].map(([key,title]) => <button key={key} aria-pressed={historyType === key} onClick={() => setHistoryType(key)}>{title}</button>)}</div><p className="lw-history-count">{filteredHistory.length} 条记录</p>{historyGroups.length ? historyGroups.map(group => <section className="lw-history-group" key={group.key}><div className="lw-history-date"><strong>{group.label}</strong><small>{group.rows.length} 条</small></div>{group.rows.map(row => <button className="lw-history-row" key={row.id} onClick={() => {setSelected(row.id!);setHistory(false);setCollapsed(true);}}><span className="lw-history-thumbnail">{taskOutput(row)?.kind==='image' && row.output?.kind==='image' ? <img src={row.output.src} alt="" /> : <img className="lw-history-kind-icon" src={'/home-prototype/icons/'+(row.item==='light-video'?'play-circle-line':row.item==='light-text'?'file-text-line':'image-line')+'.svg'} alt="" />}</span><span className="lw-history-copy"><strong>{row.input || '未命名创作'}</strong><small>{row.item === 'light-video' ? '视频生成' : row.item === 'light-text' ? '剧本创作' : '图片生成'}{row.points !== undefined ? ' / '+row.points+' 积分' : ''}</small><small>{row.model || '模型信息待同步'}</small></span><span className={'lw-history-status '+row.status}>{generationReady(row) ? '已完成' : row.status === 'failed' ? '生成失败' : row.status === 'queued' ? '排队中' : '生成中'}<img src="/home-prototype/icons/arrow-right-s-line.svg" alt="" /></span></button>)}</section>) : <div className="lw-history-empty"><p>{historyType === 'all' ? '还没有生成记录' : '还没有'+(historyType === 'image' ? '图片' : historyType === 'video' ? '视频' : '剧本')+'生成记录'}</p></div>}</div></dialog></div>}
     <MediaPreview title="参考素材预览" items={previewVideo?[{src:previewVideo.url,type:"video",name:previewVideo.name}]:references.map((r,i)=>({src:r.url,name:r.name||"参考图 "+(i+1)}))} index={previewVideo?0:referenceIndex} onIndexChange={setReferenceIndex} onClose={()=>{setPreviewVideo(null);setReferenceIndex(null);}}/>
-    {previewResult && task?.status === 'completed' && <div className="lw-result-overlay" role="dialog" aria-modal="true" aria-label="生成结果"><header><button aria-label="返回创作结果" onClick={() => setPreviewResult(false)}><img src="/home-prototype/icons/arrow-left-s-line.svg" alt="" /></button><h2>生成结果</h2><span /></header><div className="lw-result-detail"><div className="lw-result-media">{renderMedia(task)}</div>{renderTaskInfo(task, true)}<ResultDesktopGuide/>{message && message!=='提示词已复制' && <p className="lw-detail-notice" role="status">{message}</p>}<div className="lw-result-actions">{renderDownload(task)}<button onClick={() => {setPreviewResult(false);restoreTask();}}>继续调整</button><button onClick={publish}>{task.activityCode ? '发布 / 投稿' : '发布作品'}</button></div></div></div>}
+    {previewResult && task && generationReady(task) && <div className="lw-result-overlay" role="dialog" aria-modal="true" aria-label="生成结果"><header><button aria-label="返回创作结果" onClick={() => setPreviewResult(false)}><img src="/home-prototype/icons/arrow-left-s-line.svg" alt="" /></button><h2>生成结果</h2><span /></header><div className="lw-result-detail"><div className="lw-result-media"><GenerationPreview task={task}/></div>{renderTaskInfo(task, true)}{handoffReview&&<ResultDesktopGuide/>}{message && message!=='提示词已复制' && <p className="lw-detail-notice" role="status">{message}</p>}<div className="lw-result-actions"><GenerationDownload task={task}/><button onClick={() => {setPreviewResult(false);restoreTask();}}>继续调整</button><button onClick={publish}>{!taskOutput(task)?'带入作品草稿':task.activityCode ? '发布 / 投稿' : '发布作品'}</button></div></div></div>}
   </section>;
 }
 
 export function LightWorkbench(props:{state:string;go:(page:string)=>void}) {
- const [rows,setRows]=useState(workbenchHistory);
- useEffect(()=>{const refresh=()=>setRows(workbenchHistory());window.addEventListener('cp-task-change',refresh);return()=>window.removeEventListener('cp-task-change',refresh);},[]);
+ const [rows,setRows]=useState(() => readGenerationHistory(true));
+ useEffect(()=>{const refresh=()=>setRows(readGenerationHistory(true));window.addEventListener('cp-task-change',refresh);return()=>window.removeEventListener('cp-task-change',refresh);},[]);
  return typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('device')==='pc'?<PcGeneration {...props} rows={rows}/>:<MobileLightWorkbench {...props}/>;
 }
 
-export function GenerationResult({state,go}:{state:string;go:(page:string)=>void}) { return <PcGeneration key={state} state={state} go={go} rows={workbenchHistory()} resultOnly/>; }
+export function GenerationResult({state,go}:{state:string;go:(page:string)=>void}) { return <PcGeneration key={state} state={state} go={go} rows={readGenerationHistory(true)} resultOnly/>; }

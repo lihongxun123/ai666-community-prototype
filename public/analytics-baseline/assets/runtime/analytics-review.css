@@ -18,3 +18,59 @@
 .analytics-report-dialog figure{margin:8px 0 14px}.analytics-report-dialog canvas{display:block;width:100%;height:auto;border-radius:7px}
 .analytics-report-dialog summary{cursor:pointer}.analytics-report-exact{width:100%;border-collapse:collapse}.analytics-report-exact td{padding:5px;border-top:1px solid #e6edf5}.analytics-report-dialog .btn:focus-visible{outline:2px solid #1677ff;outline-offset:2px}
 @media(max-width:620px){.analytics-stock-grid{grid-template-columns:1fr}.analytics-report-dialog{padding:12px}}
+
+.view[data-view^="analytics-"] {
+  --ant-primary: #0b59bd;
+}
+.view[data-view^="analytics-"] .btn.link,
+.view[data-view^="analytics-"] .analytics-overview-quick-ranges .btn.is-selected {
+  color: #0b59bd;
+}
+.view[data-view^="analytics-"] .btn.primary {
+  border-color: #0b59bd;
+  background: #0b59bd;
+  color: #fff;
+}
+.view[data-view^="analytics-"] .growth-legend-current,
+.view[data-view^="analytics-"] .growth-legend-previous,
+.view[data-view^="analytics-"] .domain-comparison,
+.view[data-view^="analytics-"] .analytics-trend-range {
+  color: #49586d;
+}
+.view[data-view^="analytics-"] .growth-legend-current:before {
+  border-color: #0b59bd;
+}
+.view[data-view^="analytics-"] .growth-legend-previous:before {
+  border-color: #596b83;
+}
+.white-analytics-summary,
+.white-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  color: #49586d;
+  font-size: 13px;
+}
+.white-analytics-summary {
+  padding: 9px 0;
+  border-top: 1px solid #e5eaf0;
+}
+.white-analytics-summary b {
+  color: #253753;
+  font-weight: 600;
+}
+.white-chart-legend .growth-legend-current,
+.white-chart-legend .growth-legend-previous {
+  margin-inline-end: 0;
+}
+.white-chart-legend [hidden] {
+  display: none;
+}
+.view[data-view="analytics-overview"] .analytics-overview-quality-grid .analytics-stat-card {
+  min-height: 0;
+  padding: 10px 12px;
+}
+.view[data-view="analytics-overview"] .analytics-overview-trend-panel {
+  margin-top: 9px;
+}

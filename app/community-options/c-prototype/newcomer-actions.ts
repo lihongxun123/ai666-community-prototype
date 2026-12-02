@@ -1,6 +1,5 @@
 'use client';
 import {readPublishedEventConfigs} from '../b-prototype/retained-event-config';
-import {membership} from '../membership/state';
 import {newcomerAwards,newcomerIncomplete,prototypeStore} from './storage';
 import {currentAccountId} from '../active-account';
 import {recordInviteStage} from '../invite-rewards';
@@ -14,7 +13,7 @@ export function finishNewcomerAction(code:string){
   const earned=newcomerAwards();
   if(earned.some(row=>row.code===code))return;
   const now=Date.now();
-  earned.push({code,title:task.name,points:membership.reward(task.reward_points,'task'),at:now,expires:now+task.expire_days*86400000});
+  earned.push({code,title:task.name,points:task.reward_points,at:now,expires:now+task.expire_days*86400000});
   prototypeStore.setItem('cp-newcomer-awards',JSON.stringify(earned));
   if(campaign.tasks.every(t=>earned.some(row=>row.code===t.task_code))){
     prototypeStore.setItem('cp-newcomer-incomplete','0');

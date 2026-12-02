@@ -1,0 +1,96 @@
+.restoration-comparison {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+}
+
+.restoration-comparison-full {
+  position: relative;
+}
+
+.restoration-comparison-full[hidden] {
+  display: none;
+}
+
+.restoration-comparison-label {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  z-index: 1;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: #24201de8;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.restoration-comparison-label.after {
+  left: calc(50% + 12px);
+}
+
+.restoration-comparison-detail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #eae7e3;
+}
+
+.restoration-comparison-crop {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+}
+
+.cp-root .restoration-comparison-crop img {
+  position: absolute;
+  display: block;
+  max-width: none;
+  height: auto !important;
+  max-height: none !important;
+}
+
+.restoration-comparison figcaption {
+  padding: 12px;
+  border-bottom: 1px solid #e6e1db;
+  background: #f7f5f2;
+}
+
+.restoration-comparison-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+}
+
+.restoration-comparison-options button {
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: #5e5750;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.restoration-comparison-options button[aria-pressed=true] {
+  border-bottom-color: #594235;
+  color: #292624;
+  font-weight: 650;
+}
+
+.restoration-comparison-options button:focus-visible {
+  outline: 2px solid #594235;
+  outline-offset: 2px;
+}
+
+.restoration-comparison figcaption p {
+  margin: 0;
+  color: #5e5750;
+  font-size: 12px;
+  line-height: 1.55;
+}

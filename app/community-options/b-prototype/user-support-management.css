@@ -32,6 +32,17 @@
   font-weight: 400;
   line-height: 20px;
 }
+.bp-shell[data-page="op-points"] .us-sub,
+.us-root .us-ledger-id {
+  color: #596579;
+  overflow-wrap: anywhere;
+}
+.us-root .us-ledger-id,
+.bp-shell[data-page="op-points"] .us-positive,
+.bp-shell[data-page="op-points"] .us-negative {
+  font-variant-numeric: tabular-nums;
+}
+.bp-shell[data-page="op-points"] .us-positive { color: #146746; }
 .us-root .ant-table-cell {
   font-size: 13px;
 }
@@ -108,4 +119,13 @@
   .us-filter .ant-space {
     gap: 8px !important;
   }
+}
+
+.us-level-heading {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+.us-level-description {
+  margin: 0 0 12px;
+  color: #596579;
 }

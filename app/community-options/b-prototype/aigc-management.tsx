@@ -2,10 +2,13 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   App,
+  Alert,
+
   Button,
   Collapse,
   Descriptions,
   Drawer,
+  Dropdown,
   Empty,
   Form,
   Image,
@@ -21,6 +24,7 @@ import {
   Tabs,
   Tag,
   Tooltip,
+  Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -647,14 +651,7 @@ export function AigcManagement({
       dataIndex: 'code',
       width: 170,
       render: (value: string) => (
-        <Button
-          type="link"
-          onClick={() =>
-            go(`aigc-runtime-detail?code=${encodeURIComponent(value)}`)
-          }
-        >
-          {value}
-        </Button>
+        <Typography.Text copyable={{text:value}}>{value}</Typography.Text>
       ),
     },
     { title: '模型名称', dataIndex: 'name', width: 160 },
@@ -699,21 +696,24 @@ export function AigcManagement({
     {
       title: '操作',
       fixed: 'right',
-      width: 190,
+      width: 226,
       render: (_, row) => (
-        <Space size={0}>
+        <Space size={0} wrap>
+          <Button type="link" size="small" onClick={()=>go('aigc-runtime-detail?code='+encodeURIComponent(row.code))}>运行详情</Button>
           <Button
             type="link"
+            size="small"
             onClick={() =>
               go(`aigc-model-detail?code=${encodeURIComponent(row.code)}`)
             }
           >
-            配置
+            协议配置
           </Button>
           {canEdit && (
             <>
               <Button
                 type="link"
+                size="small"
                 disabled={busy}
                 onClick={() => openModel(row)}
               >
@@ -721,6 +721,7 @@ export function AigcManagement({
               </Button>
               <Button
                 type="link"
+                size="small"
                 danger
                 disabled={busy || !['0', '1'].includes(row.status)}
                 onClick={() => setDeleting(row)}
@@ -733,11 +734,29 @@ export function AigcManagement({
       ),
     },
   ];
+  const outputSummary=(row:Generation)=>{
+    if(row.status!=='1')return '';
+    const results=[row.result_images.length?row.result_images.length+' 张图片':'',row.result_videos.length?row.result_videos.length+' 段视频':'',row.result_text?'文本已保存':''].filter(Boolean);
+    return results.join(' · ')||'未保存产物';
+  };
+  const generationStatusColors: Record<string,string> = {'0':'blue','1':'green','2':'red','3':'gold'};
   const generationColumns: ColumnsType<Generation> = [
-    { title: '生成单号', dataIndex: 'generation_no', width: 190 },
+    { title: '生成单号', dataIndex: 'generation_no', width: 166, fixed: 'left', ellipsis: true },
+    {
+      title: '生成状态',
+      dataIndex: 'status',
+      width: 110,
+      fixed: 'left',
+      render: (v,row) => (
+        <>
+          <Tag color={generationStatusColors[v] || 'orange'}>{generationStatusText(v)}</Tag>
+          {outputSummary(row)&&<div className="am-output-caption">{outputSummary(row)}</div>}
+        </>
+      ),
+    },
     {
       title: '模型',
-      width: 180,
+      width: 166,
       render: (_, row) => (
         <>
           {row.model_code}
@@ -745,40 +764,18 @@ export function AigcManagement({
         </>
       ),
     },
+    { title: '消耗积分', dataIndex: 'cost_points', width: 96 },
     {
       title: '用户 ID',
-      width: 210,
+      width: 185,
       render: (_, row) => userIdentity(row.user_no),
     },
     {
       title: '输出类型',
       dataIndex: 'output_type',
-      width: 100,
+      width: 92,
       render: outputText,
     },
-    {
-      title: '生成状态',
-      dataIndex: 'status',
-      width: 110,
-      render: (v) => (
-        <Tag
-          color={
-            v === '1'
-              ? 'green'
-              : v === '0'
-                ? 'blue'
-                : v === '2'
-                  ? 'red'
-                  : v === '3'
-                    ? 'gold'
-                    : 'orange'
-          }
-        >
-          {generationStatusText(v)}
-        </Tag>
-      ),
-    },
-    { title: '消耗积分', dataIndex: 'cost_points', width: 100 },
     { title: '提示词', dataIndex: 'prompt', width: 270, ellipsis: true },
     {
       title: '作品 ID',
@@ -790,21 +787,18 @@ export function AigcManagement({
     {
       title: '操作',
       fixed: 'right',
-      width: 170,
+      width: 118,
       render: (_, row) => (
         <Space size={0}>
-          <Button type="link" onClick={() => setDetail(row)}>
+          <Button type="link" size="small" onClick={() => setDetail(row)}>
             详情
           </Button>
           {canEdit && row.status === '0' && (
-            <Button
-              type="link"
-              danger
-              disabled={busy}
-              onClick={() => openFailure(row)}
-            >
-              标记失败并退还积分
-            </Button>
+            <Dropdown trigger={['click']} menu={{items:[{
+              key:'fail',label:'标记失败并退还积分',danger:true,disabled:busy,onClick:()=>openFailure(row),
+            }]}}>
+              <Button type="text" size="small" aria-label={'更多生成操作 '+row.generation_no}>更多 ▾</Button>
+            </Dropdown>
           )}
         </Space>
       ),
@@ -977,7 +971,7 @@ export function AigcManagement({
               columns={generationColumns}
               dataSource={generations}
               loading={!data || localState === 'loading'}
-              scroll={{ x: 1570 }}
+              scroll={{ x: 1523 }}
               pagination={pagination(generations.length)}
             />
           )}
@@ -1018,6 +1012,11 @@ export function AigcManagement({
             <Empty description={!code ? '缺少模型编码' : '未找到该模型'} />
           ) : (
             <>
+              <div className="am-model-summary">
+                <h2>{selected.name}</h2>
+                <Typography.Text type="secondary">{selected.code}</Typography.Text>
+                <Tag>{canEdit?(invokeLoaded?'已加载调用协议':'调用协议按需查看'):'调用协议需配置权限'}</Tag>
+              </div>
               {page === 'aigc-runtime-detail' && (
                 <Descriptions
                   className="am-description"
@@ -1097,6 +1096,7 @@ export function AigcManagement({
                 />
                 {tab === 'invoke' && !invokeLoaded ? (
                   <div className="am-load">
+                    <p>请求方式、结果映射与脱敏鉴权在此查看。</p>
                     <Button type="primary" onClick={() => loadConfig('invoke')}>
                       加载调用与鉴权
                     </Button>
@@ -1420,6 +1420,15 @@ export function AigcManagement({
       >
         {detail && (
           <>
+            <dl className="am-generation-summary" aria-label="生成结果概览">
+              <div>
+                <dt>生成状态</dt>
+                <dd><Tag color={generationStatusColors[detail.status] || 'orange'}>{generationStatusText(detail.status)}</Tag></dd>
+              </div>
+              <div><dt>输出类型</dt><dd>{outputText(detail.output_type)}</dd>{outputSummary(detail)&&<small className="am-output-caption">{outputSummary(detail)}</small>}</div>
+              <div><dt>记录消耗</dt><dd>{stringValue(detail.cost_points)||'—'}<small> 积分</small></dd></div>
+            </dl>
+            {detail.fail_reason&&<Alert className="am-generation-failure" type="error" showIcon title="失败原因" description={detail.fail_reason}/>}
             <Descriptions
               bordered
               column={2}
@@ -1436,18 +1445,11 @@ export function AigcManagement({
                   label: '用户 ID',
                   children: userIdentity(detail.user_no),
                 },
-                {
-                  key: 'status',
-                  label: '生成状态',
-                  children: generationStatusText(detail.status),
-                },
                 ...(
                   [
                     ['series_code', '系列编码'],
                     ['model_code', '模型编码'],
                     ['model_name_snapshot', '生成时的模型名称'],
-                    ['output_type', '输出类型'],
-                    ['cost_points', '消耗积分'],
                     ['aspect_ratio', '输入比例'],
                     ['mapped_ratio', '实际比例'],
                     ['resolution', '分辨率'],
@@ -1462,10 +1464,7 @@ export function AigcManagement({
                 ).map(([key, label]) => ({
                   key,
                   label,
-                  children:
-                    key === 'output_type'
-                      ? outputText(detail[key])
-                      : stringValue(detail[key]) || '—',
+                  children: stringValue(detail[key]) || '—',
                 })),
                 {
                   key: 'prompt',
@@ -1475,24 +1474,14 @@ export function AigcManagement({
                   ),
                   span: 2,
                 },
-                ...(detail.fail_reason
-                  ? [
-                      {
-                        key: 'fail',
-                        label: '失败原因',
-                        children: detail.fail_reason,
-                        span: 2,
-                      },
-                    ]
-                  : []),
-                {
+                ...(detail.output_type==='text' && detail.status==='1' ? [{
                   key: 'text',
                   label: '文本结果',
                   children: (
-                    <pre className="am-pre">{detail.result_text || '—'}</pre>
+                    <pre className="am-pre">{detail.result_text || '未保存文本'}</pre>
                   ),
                   span: 2,
-                },
+                }] : []),
               ]}
             />
             {detail.input_images.length > 0 && (
@@ -1514,12 +1503,12 @@ export function AigcManagement({
                       controls
                       preload="metadata"
                     >
-                      <track
+                      {url==='/home-prototype/sea-sample.mp4'&&<track
                         kind="captions"
                         src="/home-prototype/sea-sample.vtt"
                         srcLang="zh"
                         label="中文"
-                      />
+                      />}
                     </video>
                   ))}
               </>

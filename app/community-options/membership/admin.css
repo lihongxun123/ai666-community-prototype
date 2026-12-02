@@ -1,12 +1,12 @@
 [data-membership-admin] .member-admin-tabs .tabs { margin: 0; border-bottom: 0; }
-[data-membership-admin] .member-table td { vertical-align: middle; }
+[data-membership-admin] .member-table td { vertical-align: middle; font-variant-numeric: tabular-nums; }
 [data-membership-admin] .member-table td:last-child { white-space: nowrap; }
 [data-membership-admin] .table-muted { display: block; margin-top: 4px; color: var(--ant-subtle); font-size: 12px; }
 [data-membership-admin] .panel-head p { margin: 3px 0 0; }
 [data-membership-admin] .panel-title { margin: 0; font-size: 14px; }
 [data-membership-admin] .tag + .tag { margin-left: 4px; }
-[data-membership-admin] .member-filters { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; padding: 14px 16px; }
-[data-membership-admin] .member-filters label { display: grid; gap: 5px; color: var(--ant-subtle); }
+[data-membership-admin] .member-filters { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; padding: 12px 16px; }
+[data-membership-admin] .member-filters label { display: grid; gap: 4px; color: var(--ant-subtle); }
 [data-membership-admin] .member-filters input { width: 240px; }
 [data-membership-admin] .member-filters select { min-width: 144px; }
 [data-membership-admin] .log-message { white-space: normal; min-width: 220px; overflow-wrap: anywhere; }
@@ -14,8 +14,8 @@
 [data-membership-admin] [data-appearance="month"] { color: #0b5f9b; background: #e8f6ff; }
 [data-membership-admin] [data-appearance="quarter"] { color: #683aba; background: #f3edff; }
 [data-membership-admin] [data-appearance="year"] { color: #834701; background: #fff5dd; }
-[data-membership-admin] .member-dialog { padding: 0; border: 0; color: var(--ant-text); background: #fff; box-shadow: 0 18px 54px #0b213044; overflow: auto; }
-[data-membership-admin] .member-dialog::backdrop { background: #00152967; }
+[data-membership-admin] .member-dialog { padding: 0; border: 1px solid #e4e7ec; color: var(--ant-text); background: #fff; box-shadow: 0 8px 24px #20273324; overflow: auto; }
+[data-membership-admin] .member-dialog::backdrop { background: #20273355; }
 [data-membership-admin] .member-editor { width: min(630px, calc(100vw - 28px)); max-height: 90vh; border-radius: 8px; }
 [data-membership-admin] .member-drawer { position: fixed; inset: 0 0 0 auto; width: min(565px, 100%); height: 100%; max-width: none; max-height: none; margin: 0; }
 [data-membership-admin] .member-dialog-head,
@@ -58,3 +58,50 @@
 .member-admin-art { display: flex; align-items: center; gap: 8px; padding: 5px; }
 .member-admin-art .member-art-avatar, .appearance-field .member-art-avatar { width: 27px; height: 27px; --charm-size: 12px; }
 .appearance-field .member-art-avatar { margin: 3px 10px 3px 4px; }
+
+.white-member-admin[data-membership-admin] .member-admin-tabs {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid #e6e9ee;
+  border-radius: 0;
+  background: transparent;
+}
+.white-member-admin[data-membership-admin] .member-admin-tabs .tabs {
+  gap: 22px;
+}
+.white-member-admin[data-membership-admin] .member-admin-tabs .tab {
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+}
+.white-member-admin[data-membership-admin] .member-admin-tabs .tab.is-active {
+  border-color: #0b59bd;
+  color: #0b59bd;
+}
+.white-member-admin[data-membership-admin] .member-table {
+  padding: 0;
+  margin-bottom: 0;
+  border: 0;
+  border-radius: 4px;
+}
+.white-member-admin[data-membership-admin] .panel {
+  border-color: var(--bp-hairline, #e4e7ec);
+  border-radius: 4px;
+}
+.white-member-admin[data-membership-admin] .member-table th {
+  background: #f5f7fa;
+  color: #404957;
+}
+.white-member-admin[data-membership-admin] .member-table tbody tr:hover td {
+  background: #f5f8fc;
+}
+.white-member-admin[data-membership-admin] .btn.link:not(:disabled):hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.white-member-admin[data-membership-admin] .btn.primary {
+  background: #0b59bd;
+  border-color: #0b59bd;
+}

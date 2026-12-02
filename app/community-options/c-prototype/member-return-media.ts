@@ -56,3 +56,24 @@ export async function restoreMemberReturnMedia(accept:(images:Reference[],video:
   prototypeStore.removeItem(key);
   await operate('readwrite',store=>store.delete(id));
 }
+
+// Keep reusable template references out of the task ledger, which is also copied
+// to sessionStorage. Uploaded blob URLs remain valid only in their live editor.
+const templateImages=new Map<string,Reference[]>();
+export function rememberTaskImages(images:Reference[]) {
+  if(!images.length)return undefined;
+  const id='generation-images:'+crypto.randomUUID();
+  templateImages.set(id,images);
+  void operate('readwrite',store=>store.put(images,id)).catch(()=>{});
+  return id;
+}
+export async function taskImages(id?:string):Promise<Reference[]> {
+  if(!id?.startsWith('generation-images:'))return [];
+  const cached=templateImages.get(id);
+  if(cached)return cached;
+  try {
+    const images=await operate<Reference[]|undefined>('readonly',store=>store.get(id))||[];
+    templateImages.set(id,images);
+    return images;
+  } catch { return []; }
+}

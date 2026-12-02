@@ -23,7 +23,7 @@
   margin-bottom: 20px;
 }
 .activity-muted {
-  color: #8c8c8c;
+  color: var(--bp-muted, #596579);
   font-size: 12px;
   line-height: 1.7;
   overflow-wrap: anywhere;
@@ -64,4 +64,42 @@
   .activity-filters {
     grid-template-columns: 1fr;
   }
+}
+
+.activity-cover-empty {
+  display: grid;
+  min-width: 48px;
+  min-height: 48px;
+  place-items: center;
+  border: 1px solid #e5e9f0;
+  border-radius: 4px;
+  color: #596579;
+  font-size: 11px;
+}
+.activity-management .activity-muted {
+  color: #596579;
+}
+.activity-editor-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.activity-editor-nav .ant-btn {
+  padding-inline: 8px;
+  color: #404957;
+}
+.activity-editor-nav .ant-btn:not(:disabled):hover {
+  background: #edf2f8;
+  color: #0b59bd;
+}
+.activity-editor-anchor {
+  scroll-margin-top: 20px;
+}
+.activity-editor-short-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+}
+.activity-editor-short-fields > .ant-form-item:last-child {
+  grid-column: 1 / -1;
 }

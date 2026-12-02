@@ -6,12 +6,12 @@ import {previewMerge,type MergePlan} from './account-merge';
 import type {ManagedUser} from './user-management';
 import {allowsDemoAdminAction,userAccountActions} from './account-action-permissions';
 
-export function DeliveryHistory({filter='',state='normal'}:{filter?:string;state?:string}){
+export function DeliveryHistory({filter='',state='normal',showTitle=true}:{filter?:string;state?:string;showTitle?:boolean}){
   const all=useDeliveries(),[query,setQuery]=useState(filter);
   if(!allowsDemoAdminAction(userAccountActions.history,state))return <Result status="403" title="暂无查看通知发送记录权限"/>;
-  return <section className="cw-admin-history"><h2>通知发送记录</h2><Input.Search aria-label="查询收件人" placeholder="按收件人编号或昵称查找" value={query} onChange={e=>setQuery(e.target.value)} allowClear/>
+  return <section className="cw-admin-history">{showTitle&&<h2>通知发送记录</h2>}<Input.Search aria-label="查询收件人" placeholder="按收件人编号或昵称查找" value={query} onChange={e=>setQuery(e.target.value)} allowClear/>
     <Table size="small" rowKey="id" pagination={{pageSize:8}} locale={{emptyText:'暂无发送记录'}} dataSource={all.filter(d=>d.recipients.some(r=>(r.id+' '+r.name).includes(query.trim())))} columns={[
-      {title:'标题',dataIndex:'title'},{title:'操作人',render:()=>'内容运营'},{title:'发送时间',render:(_,r)=>new Date(r.at).toLocaleString('zh-CN')},{title:'标记已读 / 收件人',render:(_,r)=>r.recipients.filter(u=>u.readAt).length+' / '+r.recipients.length}
+      {title:'标题',dataIndex:'title'},{title:'操作人',render:()=>'内容运营'},{title:'发送时间',render:(_,r)=>new Date(r.at).toLocaleString('zh-CN')},{title:'打开全文人数 / 收件人数',render:(_,r)=>r.recipients.filter(u=>u.readAt).length+' / '+r.recipients.length}
     ]} expandable={{expandedRowRender:d=><div><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{d.body}</p>{d.recipients.map(r=><p key={r.id}>{r.name} · {r.id}　<Tag color={r.readAt?'green':'default'}>{r.readAt?'已标记已读':'未读'}</Tag>{r.readAt&&new Date(r.readAt).toLocaleString('zh-CN')}</p>)}</div>}}/>
   </section>;
 }

@@ -1,4 +1,5 @@
-import {currentAccountId,isAccountSessionActive} from '../active-account';
+import type {GenerationOutput} from './generation-output';
+import {currentAccountId,defaultAccountId,isAccountSessionActive,readActiveAccount} from '../active-account';
 import {allSignIns} from '../sign-in';
 import {pointAccount} from './point-account';
 // Isolate review frames from each other and from the interactive prototype tab.
@@ -21,6 +22,21 @@ function storedAccountItem(account:string,key:string){
   if(typeof window==='undefined')return null;
   try{return localStorage.getItem(sharedPointKey(account,key))||(account===currentAccountId()?sessionStorage.getItem(prefix()+accountPrefix(key)+key):null);}
   catch{return account===currentAccountId()?sessionStorage.getItem(prefix()+accountPrefix(key)+key):null;}
+}
+// Count only public reactions. Account-specific private records stay outside this read.
+export function sessionLikeVotes(keys:string[]) {
+  if(typeof window==='undefined')return 0;
+  const scope=prefix(), votes=new Map<string,{order:number;on:boolean}>();
+  for(const key of Object.keys(window.sessionStorage)){
+    if(!key.startsWith(scope))continue;
+    const match=/^(?:account:([^:]+):)?(cp-(?:work-liked|post-liked|like):.*)$/.exec(key.slice(scope.length));
+    if(!match)continue;
+    const order=keys.indexOf(match[2]);
+    if(order<0)continue;
+    const account=match[1]||defaultAccountId, previous=votes.get(account);
+    if(!previous||order<previous.order)votes.set(account,{order,on:window.sessionStorage.getItem(key)==='1'});
+  }
+  return [...votes.values()].filter(vote=>vote.on).length;
 }
 export const prototypeStore = {
   getItem(key: string) {
@@ -61,25 +77,44 @@ export const prototypeStore = {
   },
 };
 
+export function profileName(){return prototypeStore.getItem('cp-profile-name')||readActiveAccount()?.name||'社区成员';}
+export function profileAvatar(){return prototypeStore.getItem('cp-profile-avatar')||(currentAccountId()===defaultAccountId?'/home-prototype/portrait.png':'');}
+export function profileFanCount(){return currentAccountId()===defaultAccountId?36:0;}
+
 export type Favorite = { target: string; title: string; type: string };
 const initialFollowedAuthors=['林间','温白'];
-export function followedAuthor(name:string){const value=prototypeStore.getItem('cp-following:'+name);return value===null?initialFollowedAuthors.includes(name):value==='1';}
+export function followedAuthor(name:string){const value=prototypeStore.getItem('cp-following:'+name);return value===null?currentAccountId()===defaultAccountId&&initialFollowedAuthors.includes(name):value==='1';}
 export function followedAuthors(){
-  const names=new Set(initialFollowedAuthors);
+  const names=new Set(currentAccountId()===defaultAccountId?initialFollowedAuthors:[]);
   for(let i=0;i<prototypeStore.length;i++){const key=prototypeStore.key(i);if(key?.startsWith('cp-following:'))names.add(key.slice('cp-following:'.length));}
   return [...names].filter(followedAuthor);
 }
-export function followingCount(){return 24-initialFollowedAuthors.length+followedAuthors().length;}
+export function followingCount(){return (currentAccountId()===defaultAccountId?24-initialFollowedAuthors.length:0)+followedAuthors().length;}
 export function setAuthorFollowing(name:string,following:boolean){prototypeStore.setItem('cp-following:'+name,following?'1':'0');window.dispatchEvent(new Event('cp-following-change'));}
 export function subscribeAuthorFollowing(fn:()=>void){window.addEventListener('cp-following-change',fn);return()=>window.removeEventListener('cp-following-change',fn);}
+function favoriteIdentity(target:string) {
+  const [page,query='']=target.split('?');
+  if(page!=='tutorial'&&page!=='work')return target;
+  const params=new URLSearchParams(query);
+  if(params.has('id')?params.get('id')!==page+'-1':params.get('item')!=='restore')return target;
+  return page+'?item=restore';
+}
+
 export function getFavorites(): Favorite[] {
   try {
-    return JSON.parse(prototypeStore.getItem('cp-favorites') || '[]');
+    const items:Favorite[]=JSON.parse(prototypeStore.getItem('cp-favorites') || '[]');
+    const favorites=new Map<string,Favorite>();
+    for(const item of items){
+      const target=favoriteIdentity(item.target);
+      if(!favorites.has(target))favorites.set(target,{...item,target});
+    }
+    return Array.from(favorites.values());
   } catch {
     return [];
   }
 }
 export function toggleFavorite(item: Favorite) {
+  item={...item,target:favoriteIdentity(item.target)};
   const list = getFavorites(),
     exists = list.some((x) => x.target === item.target);
   prototypeStore.setItem(
@@ -100,7 +135,7 @@ export function currentTarget({preserveState=false}={}) {
   return page + (q.size ? '?' + q.toString() : '');
 }
 
-export type PrototypeTask={model?:string;ratio?:string;demoFailure?:boolean;referenceName?:string;activityTask?:string;id?:string;status:string;createdAt?:number;completedAt?:number;item?:string;input?:string;purpose?:string;tone?:string;points?:number;settledPoints?:number;count?:number;activityCode?:string;activityName?:string};
+export type PrototypeTask={output?:GenerationOutput;referenceSet?:string;referenceCount?:number;model?:string;ratio?:string;demoFailure?:boolean;referenceName?:string;activityTask?:string;id?:string;status:string;createdAt?:number;completedAt?:number;item?:string;input?:string;purpose?:string;tone?:string;points?:number;settledPoints?:number;count?:number;activityCode?:string;activityName?:string};
 export function taskHistory(account=currentAccountId()):PrototypeTask[] {
   try {const rows=JSON.parse(storedAccountItem(account,'cp-tasks')||'[]');if(Array.isArray(rows)&&rows.length){const settled=rows.map((t:PrototypeTask)=>t.item?.startsWith('light-') && ['queued','running'].includes(t.status) && Date.now()-(t.createdAt||Date.now())>4000 ? {...t,status:t.demoFailure?'failed':'completed',completedAt:t.demoFailure?undefined:(t.createdAt||Date.now())+4000}:t);if(account===currentAccountId()&&JSON.stringify(rows)!==JSON.stringify(settled))prototypeStore.setItem('cp-tasks',JSON.stringify(settled));return settled;}const old=JSON.parse(storedAccountItem(account,'cp-task')||'null');return old?[{...old,id:old.id||'task-'+String(old.createdAt||'legacy')}]:[];}catch{return [];}
 }

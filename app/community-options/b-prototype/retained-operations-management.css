@@ -37,7 +37,7 @@
 }
 .rom-muted {
   display: block;
-  color: #8c8c8c;
+  color: var(--bp-muted, #596579);
   font-size: 12px;
 }
 .rom-cost {
@@ -47,4 +47,22 @@
 }
 .rom-hidden {
   display: none;
+}
+
+.rom-popup-settings {
+  margin-bottom: 20px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #e6e9ee;
+  border-radius: 4px;
+}
+.rom-popup-settings small {
+  display: block;
+  margin-top: 8px;
+  color: #596579;
+}
+.rom-section-title {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
 }

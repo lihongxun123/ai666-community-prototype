@@ -131,7 +131,7 @@ export function mountMemberAdmin(root) {
 
   function renderPlans(state) {
     return box("在售档位", "", table(
-      ["升档顺序", "档位和时长", "常规售价", "开通积分", "商城折扣", "活动奖励", "每日签到", "装扮", "赠礼", "操作"],
+      ["升档顺序", "档位和时长", "常规售价", "购买赠分", "商城折扣", "任务加成", "每日签到", "装扮", "赠礼", "操作"],
       planRows(state)
     ), button("新增会员档位", "new-plan", "", "primary"));
   }
@@ -148,7 +148,7 @@ export function mountMemberAdmin(root) {
     const firstRows = state.plans.map((plan) => `<tr>
       <td><strong>${escape(plan.name)}</strong></td><td>${money(plan.price)}</td><td>${money(plan.firstPrice)}</td>
       <td>${tags([plan.firstPrice == null ? "未配置" : "已启用"], plan.firstPrice == null ? "" : "ok")}</td>
-      <td>${button("设置首充价", "edit-first", plan.id)}</td></tr>`);
+      <td>${button("设置首购价", "edit-first", plan.id)}</td></tr>`);
     const names = Object.fromEntries(state.plans.map((plan) => [plan.id, plan.name]));
     const campaignRows = state.campaigns.map((campaign) => `<tr>
       <td><strong>${escape(campaign.name)}</strong></td>
@@ -157,9 +157,9 @@ export function mountMemberAdmin(root) {
       <td><strong>${money(campaign.price)}</strong></td>
       <td>${date(campaign.start)}<span class="table-muted">至 ${date(campaign.end)}</span></td>
       <td>${campaignTag(campaign)}</td><td>${button("编辑活动", "edit-campaign", campaign.id)}</td></tr>`);
-    return box("首充优惠", "每个社区账号一次，以首笔会员订单支付成功为准。", table(
-      ["适用档位", "常规售价", "首充价", "状态", "操作"], firstRows
-    )) + box("限时活动", "", table(
+    return box("首购优惠", "首发按常规价。每个社区账号首笔会员订单支付成功即用掉首购资格。", table(
+      ["适用档位", "常规售价", "首购价", "状态", "操作"], firstRows
+    )) + box("限时活动", "首发暂无活动。发布时可配置适用档位、购买方式和时间。", table(
       ["活动名称", "参加档位", "购买方式", "活动价", "起止时间（北京时间）", "状态", "操作"],
       campaignRows, "暂无限时活动"
     ), button("新建限时活动", "edit-campaign", "", "primary"));
@@ -212,7 +212,7 @@ export function mountMemberAdmin(root) {
     const rows = state.logs.map((record) => `<tr>
       <td>${date(record.at)}</td><td>${escape(record.actor || "—")}</td>
       <td class="log-message">${escape(record.text)}</td></tr>`);
-    return box("最近操作", "", table(["时间（北京时间）", "操作人", "操作内容"], rows, "暂无操作记录"));
+    return box("会员处理记录", "会员购买、权益到账、赠码和客服处理记录在此核对。其他后台操作见系统操作日志。", table(["时间（北京时间）", "操作人", "操作内容"], rows, "暂无操作记录"));
   }
 
   function render() {
@@ -368,12 +368,12 @@ export function mountMemberAdmin(root) {
 
   function editFirst(plan) {
     if (!plan) return;
-    showEditor(`设置 ${plan.name} 首充价`, `<div class="field-grid">
-      ${field("firstPrice", "首充价（元）", plan.firstPrice, { ...priceFields, max: plan.price, wide: true,
-        required: false, help: `常规售价为 ${money(plan.price)}。留空后保存即可停用该档首充优惠。` })}
+    showEditor(`设置 ${plan.name} 首购价`, `<div class="field-grid">
+      ${field("firstPrice", "首购价（元）", plan.firstPrice, { ...priceFields, max: plan.price, wide: true,
+        required: false, help: `常规售价为 ${money(plan.price)}。留空后保存即可停用该档首购优惠。` })}
     </div>`, (data) => {
       store.updatePlan(plan.id, { firstPrice: formValue(data, "firstPrice") ? number(data, "firstPrice") : null });
-      return "首充价已保存";
+      return "首购价已保存";
     });
   }
 
@@ -438,7 +438,6 @@ export function mountMemberAdmin(root) {
       return;
     }
     const stock = state.codes.filter((code) => code.status === "available").length;
-    const isYear = order.planId === "year";
     const canSupply = order.status === "paid" && order.giftStatus === "pending";
     const noteButton = order.status === "paid" ? button("登记客服处理", "service-note", id, "") : "";
     const offer = typeof order.offer === "string" ? order.offer : order.offer?.label;
@@ -459,8 +458,9 @@ export function mountMemberAdmin(root) {
     ].filter(Boolean);
     const repairControls = repairActions.length ? `<div class="action-row order-actions">${repairActions.join("")}</div>` : "";
     let giftDetails = "";
-    if (isYear) {
+    if (order.gift) {
       giftDetails = detailGroup("MakeNow 年卡赠礼", [
+        ["订单赠礼", escape(order.gift)],
         ["发放状态", tags([giftLabels[order.giftStatus] || "—"], canSupply ? "warn" : order.giftStatus === "sent" ? "ok" : "")],
         ["兑换码", maskedCode(order.code)],
         ...(canSupply ? [["剩余库存", `${stock} 份`]] : [])
@@ -478,7 +478,7 @@ export function mountMemberAdmin(root) {
       ["购买时长", escape(periodLabel(order))],
       ["应付金额", money(order.amount)], ["实付金额", order.status === "paid" ? money(order.amount) : "—"],
       ["优惠", escape(offer || "—")], ["下单时间", date(order.createdAt)],
-      ["收款时间", date(received)], ["付款截止", date(order.payBy)],
+      ["收款时间", date(received)], ["保价截止", date(order.payBy)],
       ...(order.invalidReason ? [["失效原因", escape(order.invalidReason)]] : [])
     ]) + detailGroup("会员和积分到账", [
       ["会员权益", tags([memberLabel], canRepairMember ? "warn" : isPaid ? "ok" : "")],
@@ -487,7 +487,7 @@ export function mountMemberAdmin(root) {
       ["积分状态", tags([pointsLabel(order)], canRepairPoints ? "warn" : isPaid ? "ok" : "")],
       ...(order.failureReason && hasDeliveryIssue(order) ? [["异常原因", escape(order.failureReason)]] : [])
     ]) + repairControls + giftDetails + `<section class="detail-group"><h3>客服处理</h3>
-      <p class="muted">退款和赠礼异常按原订单核对后由客服处理。</p>
+      <p class="muted">退款由客服核对原订单、权益使用和后续订单后按原路办理。本页可记录处理结果。</p>
       ${request}
       ${notes.length ? `<ul class="order-notes">${notes.map((note) => `<li>${note}</li>`).join("")}</ul>` : ""}
       <div class="action-row order-actions">${noteButton}</div></section>`;

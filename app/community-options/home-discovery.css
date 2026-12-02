@@ -1,0 +1,123 @@
+/* The campaign, navigation and gallery each have a different reading rhythm. */
+.hp-root .hp-main { padding: 16px clamp(24px,3.3vw,64px) 100px; }
+.hp-root .hp-main .hp-shortcuts {
+  margin: 12px 0 0;
+  gap: 0;
+  border-block: 1px solid #e8e5dd;
+}
+.hp-root .hp-main .hp-shortcuts button {
+  min-height: 64px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 12px clamp(8px,1.4vw,24px);
+  gap: 14px;
+}
+.hp-root .hp-main .hp-shortcuts button:not(:first-child) { border-left: 1px solid #e8e5dd; }
+.hp-root .hp-main .hp-shortcuts button > .hp-icon:first-child { width: 24px; height: 24px; }
+.hp-root .hp-main .hp-shortcuts button > .hp-icon:last-child { width: 16px; height: 16px; }
+.hp-root .hp-main .hp-shortcuts small { color: #666761; }
+.hp-root .hp-main .hp-shortcuts button:focus-visible { outline-offset: -3px; }
+.hp-root .hp-discovery { padding: 24px 0 8px; }
+.hp-root .hp-discovery h1 { font-size: clamp(25px,2.2vw,35px); letter-spacing: 0; }
+.hp-root .hp-main .hp-discovery nav button { display: inline-flex; align-items: center; gap: 3px; padding: 8px; color: #4f544c; }
+.hp-discovery nav .hp-icon { width: 14px; height: 14px; opacity: .7; }
+.hp-root .hp-main .hp-categories { margin-top: 6px; }
+.hp-root .hp-categories { height: auto; min-height: 44px; margin: 0 0 12px; gap: clamp(16px,2.4vw,40px); }
+.hp-root .hp-waterfall { gap: 16px; }
+.hp-root .hp-column { gap: 20px; }
+.hp-root .hp-topic-stack { gap: 12px; }
+.hp-root .hp-topic {
+  display: grid;
+  grid-template-columns: minmax(48px,33%) 1fr;
+  align-items: stretch;
+  min-height: clamp(88px,7.6vw,122px);
+  aspect-ratio: auto;
+  border: 0;
+  border-bottom: 1px solid #e7e5dd;
+  border-radius: 0;
+  background: #faf9f5;
+}
+.hp-root .hp-topic > img { min-width: 0; position: absolute; inset: 0 auto 0 0; width: 33%; height: 100%; object-fit: cover; transform: none; filter: none; }
+.hp-topic-copy { grid-column: 2; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-width: 0; gap: 8px; padding: 10px 12px; }
+.hp-root .hp-topic-copy strong { position: static; color: #232620; text-shadow: none; font-family: "Songti SC","STSong",serif; font-size: clamp(15px,1.26vw,21px); line-height: 1.4; font-weight: 650; }
+.hp-topic-copy > span { color: #66685e; font-size: 11px; font-variant-numeric: tabular-nums; }
+.hp-root button.hp-floating-create { left: auto; right: clamp(24px,3.3vw,64px); bottom: 24px; transform: none; width: auto; padding: 0 18px; min-height: 44px; gap: 8px; background: #222820; color: #fff; border-radius: 24px; border: 1px solid #353b32; }
+.hp-root button.hp-floating-create > .hp-icon { width: 16px; height: 16px; filter: invert(1); }
+.hp-root button.hp-floating-create > span:first-of-type { color: inherit; font-weight: 550; font-size: 14px; }
+.mh-root[data-page=home] main { padding-inline: 16px; }
+.community-mobile-home .community-mobile-actions button { width: 44px; height: 44px; }
+.mh-root[data-page=home] .wq-entries {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(64px,25%),1fr));
+  gap: 4px;
+  margin: 8px 0 10px;
+  border-bottom: 1px solid #e9e6de;
+}
+.mh-root[data-page=home] .wq-entries > button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  position: relative;
+  min-width: 0;
+  min-height: 72px;
+  gap: 4px;
+  background: none;
+  border: 0;
+  border-radius: 3px;
+  padding: 8px 2px;
+  text-align: center;
+}
+.mh-root[data-page=home] .wq-action { grid-column: auto; }
+.mh-root .wq-entries .wq-art,.mh-root .wq-entries .wq-act-icon {
+  width: 30px; height: 30px; padding: 4px; opacity: 1; display: block;
+}
+.mh-root .wq-entries .wq-act-icon { background: #f5eee1; border-radius: 7px; }
+.mh-root .wq-act-icon img { width: 100%; height: 100%; }
+.mh-root .wq-entries strong { font-weight: 550; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.wq-entries .wq-description { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.mh-root .mh-topics-heading { margin: 0 0 2px; }
+.mh-root .mh-topics-heading h2 { font-family: "Songti SC","STSong",serif; font-size: 21px; line-height: 1.36; font-weight: 650; }
+.mh-root .mh-topics-heading button { min-width: 44px; min-height: 44px; justify-content: flex-end; color: #555a50; font-size: 12px; }
+.mh-root .mh-topics { gap: 10px; padding: 2px 0; scroll-snap-type: x proximity; }
+.mh-root .mh-topics button {
+  display: grid; grid-template-columns: 36% 1fr; align-items: center; align-self: stretch;
+  flex: 0 0 clamp(148px,42vw,198px); min-height: 76px; height: auto; padding: 0;
+  background: #f7f6f1; text-align: left; border-radius: 4px; overflow: hidden; scroll-snap-align: start;
+}
+.mh-root .mh-topics img { position: static; display: block; width: 100%; height: 100%; min-height: 76px; aspect-ratio: auto; object-fit: cover !important; border-radius: 0; filter: none; }
+.mh-root .mh-topics .topic-caption { grid-column: 2; position: static; display: grid; gap: 4px; padding: 8px; margin: 0; color: #282a23; text-shadow: none; }
+.topic-caption strong { text-wrap: balance; font-size: 13px; line-height: 1.4; font-weight: 600; }
+.topic-caption small { font-size: 11px; color: #62645b; }
+.mh-root .mh-works-heading { margin: 16px 0 0; }
+.mh-root .mh-categories { margin: 0 0 8px; padding-top: 2px; height: auto; gap: 6px; }
+.mh-root .mh-categories button { min-width: 44px; min-height: 44px; padding-inline: 3px; color: #68686e; }
+.mh-root .mh-categories button[aria-pressed=true] { color: #171717; }
+.mh-root .gallery-mobile-grid { columns: auto; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 16px 10px; }
+.mh-root .gallery-mobile-grid .gallery-work { width: 100%; margin: 0; padding: 0; overflow: visible; color: #20231f; border: 0; border-radius: 0; background: transparent; text-align: left; }
+.gallery-media { display: block; position: relative; overflow: hidden; min-width: 0; border-radius: 5px; background: #f2f0ea; }
+.gallery-media > img { width: 100%; height: auto; object-fit: cover; display: block; }
+.gallery-media[style] > img { height: 100%; }
+.gallery-missing,.gallery-excerpt { display: grid; align-content: center; padding: 16px; min-height: 100px; color: #484c43; font-size: 13px; }
+.gallery-excerpt { font-family: "Songti SC",serif; line-height: 1.7; white-space: pre-line; max-height: 250px; overflow: hidden; }
+.gallery-format { position: absolute; top: 8px; right: 8px; color: white; background: #282b26dd; border-radius: 3px; padding: 2px 6px; font-size: 11px; }
+.gallery-work .gallery-caption { display: block; padding: 7px 0 0; text-align: left; color: #22271e; }
+.gallery-caption > strong { overflow-wrap: anywhere; font-weight: 550; font-size: 14px; line-height: 1.42; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gallery-caption > .gallery-phrase-title { word-break: keep-all; }
+.gallery-caption .gallery-credit { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; line-height: 1.6; }
+.gallery-work .gallery-credit { color: #5c6155; margin-top: 3px; }
+.gallery-credit > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gallery-credit > span:last-child { display: flex; align-items: center; gap: 4px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.gallery-credit img { width: 12px; height: 12px; }
+.hp-root .gallery-work { display: block; padding: 0; position: relative; height: auto; aspect-ratio: auto; background: transparent; border-radius: 0; text-align: left; }
+.hp-root .gallery-caption > strong { font-size: clamp(14px,1.1vw,17px); line-height: 1.45; color: #21251f; font-weight: 600; }
+.hp-root .gallery-caption .gallery-credit { font-size: 12px; }
+.hp-root .gallery-media { border-radius: 4px; }
+.hp-root .gallery-work:focus-visible { outline-offset: 3px; }
+@media (hover: hover) {
+  .gallery-work:hover .gallery-caption > strong { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+}
+@media (hover:hover) {
+  .hp-root .hp-main .hp-shortcuts button:hover,.hp-root .hp-topic:hover { background: #eeeee7; }
+}

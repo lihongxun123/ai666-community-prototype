@@ -1,5 +1,5 @@
 export function alignAnalyticsBehavior(input) {
-  if (input.includes('function durationCoverageText(')) return input;
+  if (input.includes('function durationCoverageText(')) return alignAnalyticsReview(input);
   let code=input;
   const replace=(from,to)=>{
     if(!code.includes(from))throw new Error('统计源已变更，需检查：'+from.slice(0,112));
@@ -106,5 +106,61 @@ export function alignAnalyticsBehavior(input) {
         duration:durationCoverageText(traffic),points:[...points.values()]
       };
       view.querySelector('[data-export-analytics-report]')?.removeAttribute('disabled');`);
+  return alignAnalyticsReview(code);
+}
+
+function alignAnalyticsReview(input) {
+  if(input.includes('function renderWhiteAnalyticsSummary('))return input;
+  let code=input;
+  const replace=(from,to)=>{
+    if(!code.includes(from))throw new Error('统计视觉源已变更：'+from.slice(0,112));
+    code=code.replace(from,to);
+  };
+  replace("    function creationAnalysisPresentation(state,current,previous,compare,diff) {", `    function renderWhiteAnalyticsSummary(state) {
+      const target=state.view.querySelector('[data-white-analytics-summary]');
+      if(!target)return;
+      const measure=key=>{
+        const metric=state.spec.metrics.find(row=>row[1]===key);
+        return metric?domainFormat(domainMeasure(state,state.start,state.end,metric),metric):'—';
+      };
+      const item=(label,value)=>'<span><b>'+escapeHtml(label)+'</b> '+escapeHtml(value)+'</span>';
+      if(state.kind==='creation'){
+        target.innerHTML=item('成功主单',measure('success'))+item('失败主单',measure('failure'))+item('成功率',measure('successRate'))+'<a class="btn link" href="generation-records.html">查看生成记录</a>';
+      }else if(state.kind==='content'){
+        target.innerHTML=item('作品提交',measure('submitted'))+item('正式发布',measure('published'))+'<small>提交与首次正式发布分别计数</small>';
+      }else if(state.kind==='activity'){
+        target.innerHTML=item('活动参与用户',measure('participants'))+item('任务完成用户',measure('taskUsers'))+item('积分到账用户',measure('pointsUsers'))+'<small>同一日期范围内分别去重</small>';
+      }else{
+        const samples=state.metric==='reviewBacklog'?state.buckets.filter(row=>row.current.value!==null):[];
+        const peak=samples.reduce((best,row)=>!best||row.current.value>best.current.value?row:best,null);
+        target.innerHTML=(peak?item('最高积压',peak.current.value+' 轮 · '+formatAnalyticsDate(peak.end)):'')+'<a class="btn link" href="review-workbench.html">打开审核工作台</a>';
+      }
+    }
+    function creationAnalysisPresentation(state,current,previous,compare,diff) {`);
+  replace("      state.buckets=buckets;","      state.buckets=buckets;\n      renderWhiteAnalyticsSummary(state);");
+  replace("        chart.insertAdjacentHTML('beforebegin','<div class=\"muted small\"><span style=\"color:#1677ff\">本期</span> / <span data-domain-legend>前一等长周期</span></div>');",
+    "        chart.insertAdjacentHTML('beforebegin','<div class=\"white-analytics-summary\" data-white-analytics-summary></div><div class=\"white-chart-legend\"><span class=\"growth-legend-current\">本期</span><span class=\"growth-legend-previous\" data-domain-legend>前一等长周期</span></div>');");
+  replace("if(compare)draw('previous','#bfbfbf');draw('current','#1677ff');",
+    `if(compare)draw('previous','#596b83');draw('current','#0b59bd');
+      if(state.kind==='quality'&&state.metric==='reviewBacklog'){
+        const peak=buckets.reduce((best,row,index)=>row.current.value!==null&&(best===-1||row.current.value>buckets[best].current.value)?index:best,-1);
+        if(peak>=0){
+          const x=42+peak*(width-60)/Math.max(1,buckets.length-1),y=170-buckets[peak].current.value/max*150;
+          ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.strokeStyle='#9d4c0c';ctx.lineWidth=2;ctx.stroke();
+        }
+      }`);
+  replace("ctx.font='11px Arial';ctx.fillStyle='#8c8c8c';ctx.strokeStyle='#f0f0f0';","ctx.font='12px Arial';ctx.fillStyle='#526176';ctx.strokeStyle='#e8edf2';");
+  replace("ctx.fillStyle='#8c8c8c';buckets.forEach","ctx.fillStyle='#526176';buckets.forEach");
+  replace("if (ranges.compare) draw('previous', '#9aa9bc', true);\n      draw('current', '#1677ff', false);",
+    "if (ranges.compare) draw('previous', '#596b83', true);\n      draw('current', '#0b59bd', false);");
+  replace("[0, .5, 1].forEach((fraction) => { const yy = y(max * fraction);","[0, .25, .5, .75, 1].forEach((fraction) => { const yy = y(max * fraction);");
+  replace('满 7 天 ${growthValue(current.mature)} 人 · 未满','满 7 天 ${growthValue(current.mature)} / 本期注册 ${growthValue(current.registered)} 人 · 未满');
+  replace('<span class="growth-legend-current">${formatAnalyticsDate(start)} 至 ${formatAnalyticsDate(end)}</span>${compare ? `<span class="growth-legend-previous">${formatAnalyticsDate(previousStart)}',
+    '<span class="growth-legend-current">本期 ${formatAnalyticsDate(start)} 至 ${formatAnalyticsDate(end)}</span>${compare ? `<span class="growth-legend-previous">前期 ${formatAnalyticsDate(previousStart)}');
+  replace("      view.querySelector('.analytics-overview-journey-panel .panel-title').textContent = '注册与首次创作';",
+    `      const journeyPanel=view.querySelector('.analytics-overview-journey-panel');
+      const trendPanel=view.querySelector('.analytics-overview-trend-panel');
+      if(trendPanel&&journeyPanel.previousElementSibling!==trendPanel)journeyPanel.before(trendPanel);
+      journeyPanel.querySelector('.panel-title').textContent = '注册与首次创作';`);
   return code;
 }

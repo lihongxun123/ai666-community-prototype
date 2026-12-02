@@ -1,3 +1,4 @@
+import {matchesSeed} from './seed-match';
 import {initialTaxonomyRows} from './taxonomy-adapter';
 import { prototypeStore, shopRecords, checkinRecords } from '../c-prototype/storage';
 import { readEventConfigs, readPublishedEventConfigs, saveEventDraft, publishEventConfig, type EventConfig } from './retained-event-config';
@@ -34,13 +35,16 @@ export function saveActivityGrantReceipt(code:string,receipt:ActivityGrantReceip
 }
 const row=(id:string,name:string,type:string,status='已发布',extra:Partial<OpRow>={}):OpRow=>({id,name,type,status,order:10,...extra});
 export const eventRow=(config:EventConfig):OpRow=>row(config.code,config.name,config.type,config.status,{order:config.sort_order,config,count:config.tasks.length,published:true});
+const launchTopicSeed=()=>row('tp-launch','商品上新内容指南','专题','已发布',{summary:'从卖点梳理到商品套图，再到视频表达',cover:'/community-design/perfume.png',refs:['app-selling','tutorial-selling','app-suite','tutorial-suite','app-storyboard','tutorial-storyboard'],sections:[{id:'selling',title:'卖点梳理',summary:'把产品特点整理成清晰的表达。',refs:['app-selling','tutorial-selling']},{id:'images',title:'商品套图',summary:'为同一件商品准备一致的展示图片。',refs:['app-suite','tutorial-suite']},{id:'video',title:'视频表达',summary:'把静态素材延展为有节奏的展示短片。',refs:['app-storyboard','tutorial-storyboard']}],published:true});
+
+export {matchesSeed} from './seed-match';
 export function seedOperations():OperationsData {
  const events=readEventConfigs().map(eventRow);
  const imported=readActivitySubmissions().map(s=>row(s.id,s.title,s.kind==='post'?'帖子':'作品','已接受',{activity:s.activityCode,activityName:s.activityName,submittedAt:s.submittedAt,contentStatus:s.contentStatus,eligibility:s.eligibility==='valid'?'通过':'待核验',review:'待评审',reward:s.reward==='success'?'已到账':'待判定',reason:s.reviewReason||'',material:s.body||s.title}));
  const sample=defaultActivitySubmission;
  return {revision:0,logs:[],rows:{
  circles:[row('ci-image','影像练习圈','圈子','开放',{summary:'照片修复与构图讨论',announcement:'分享过程，也欢迎提出问题。',cover:'restore',pins:['post-1'],postIds:['post-1'],count:24,published:true}),row('ci-visual','视觉创作圈','圈子','关闭',{summary:'产品视觉、光线与配色',announcement:'暂时关闭新发帖，历史内容仍可浏览。',cover:'perfume',pins:[],postIds:[],count:16,published:true})],
- topics:[row('tp-perfume','电商营销','专题','已发布',{summary:'从产品图片到展示短片',cover:'perfume',refs:['work-sea'],published:true}),row('tp-launch','商品上新内容指南','专题','已发布',{summary:'从卖点梳理到商品套图，再到视频表达',cover:'perfume',refs:['app-selling','tutorial-selling','app-suite','tutorial-suite','app-storyboard','tutorial-storyboard'],sections:[{id:'selling',title:'卖点梳理',summary:'把产品特点整理成清晰的表达。',refs:['app-selling','tutorial-selling']},{id:'images',title:'商品套图',summary:'为同一件商品准备一致的展示图片。',refs:['app-suite','tutorial-suite']},{id:'video',title:'视频表达',summary:'把静态素材延展为有节奏的展示短片。',refs:['app-storyboard','tutorial-storyboard']}],published:true}),row('tp-restore','图像修复','专题','已发布',{summary:'修复方法与案例',cover:'restore',refs:['work-1','tutorial-1'],published:true})],
+ topics:[row('tp-perfume','电商营销','专题','已发布',{summary:'从产品图片到展示短片',cover:'perfume',refs:['work-sea'],published:true}),launchTopicSeed(),row('tp-restore','图像修复','专题','已发布',{summary:'修复方法与案例',cover:'restore',refs:['work-1','tutorial-1'],published:true})],
  taxonomy:[...initialTaxonomyRows().map(t=>row(t.id,t.name,t.type,t.status,{...t,count:0})),row('tag-new','新手友好','教程标签','启用',{count:6,order:30})],
  features:[row('ft-work','首页爆款作品','作品推荐','已发布',{refs:['work-1'],published:true}),row('ft-post','PC交流推荐','帖子推荐','已发布',{refs:['post-1'],published:true}),row('ft-banner','精选应用Banner','应用推荐','草稿',{refs:[],published:false}),row('ft-search-topic','搜索默认专题','专题推荐','草稿',{refs:[]}),row('ft-search-app','搜索默认应用','应用推荐','草稿',{refs:[]}),row('ft-hotwords','搜索推荐词','推荐词','已发布',{words:['旧照修复','产品海报'],refs:[],published:true})],
  slots:defaultSlots.map((s,i)=>row(s.id,s.title,s.type,s.status,{...s,order:i+1,published:true})),events,
@@ -89,9 +93,13 @@ export function readOperations():OperationsData {
   const aliases:Record<string,[string,string]>={'app-background':['app-suite','电商套图'],'app-video':['app-weekly','周报总结'],'app-repair-color':['app-storyboard','分镜一致性质检']};
   for(const slot of data.rows.slots){const next=aliases[String(slot.targetId)];if(slot.id.startsWith('search-demo-')&&next){slot.targetId=next[0];slot.name=next[1];}}
  }
+ const launchTopic=launchTopicSeed();
+ const storedLaunch=data.rows.topics.find(topic=>topic.id===launchTopic.id);
+ if(!storedLaunch)data.rows.topics.push(launchTopic);
+ else if(!data.logs.some(log=>log.object===launchTopic.id)&&matchesSeed(storedLaunch,{...launchTopic,cover:'perfume'})){
+  storedLaunch.cover=launchTopic.cover;
+ }
  for(const feature of data.rows.features){if(feature.type==='热门词')feature.type='推荐词';if(feature.id==='ft-hotwords')feature.name='搜索推荐词';}for(const circle of [...data.rows.circles,...data.rows.topics]){delete circle.owner;if(circle.publicSnapshot)delete (circle.publicSnapshot as OpRow).owner;}for(const base of initialTaxonomyRows())if(!data.rows.taxonomy.some(x=>x.id===base.id||x.name===base.name&&x.type===base.type))data.rows.taxonomy.push(row(base.id,base.name,base.type,base.status,{...base,count:0}));
- // Add the new composition example without rewriting existing topic configurations.
- const launchTopic=seedOperations().rows.topics.find(x=>x.id==='tp-launch');if(launchTopic&&!data.rows.topics.some(x=>x.id===launchTopic.id))data.rows.topics.push(launchTopic);
  // Repair only the untouched legacy demonstration topic, never an edited composition.
  const demoTopic=data.rows.topics.find(x=>x.id==='tp-perfume');if(demoTopic&&!demoTopic.publicSnapshot&&!demoTopic.draftPending&&!data.logs.some(x=>x.object==='tp-perfume')&&demoTopic.name==='电商营销'&&demoTopic.summary==='从产品图片到展示短片'&&JSON.stringify(demoTopic.refs)==='["work-perfume"]')demoTopic.refs=['work-sea'];
  for(const item of data.rows.taxonomy)if(item.type==='作品标签')item.type='内容话题';

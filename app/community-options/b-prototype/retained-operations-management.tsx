@@ -4,6 +4,7 @@ import {
   App,
   Button,
   Drawer,
+  Dropdown,
   Form,
   Image,
   Input,
@@ -151,6 +152,10 @@ function readPopup(): PopupStore {
     throw new Error('登录弹窗配置无法读取，请重试');
   return parsed;
 }
+const originalTemplateOrders = new Map<string,number>([
+  ['work-sea', 10], ['work-1005', 50], ['work-1009', 90],
+  ['work-1013', 130], ['work-1017', 170],
+] as const);
 export function readTemplates(): Template[] {
   const works = readAdminWorks();
   return works
@@ -159,9 +164,9 @@ export function readTemplates(): Template[] {
       return {
         ...w,
         templateConfigured:
-          stored.templateConfigured ?? (w.official && i < 17 && i % 4 === 0),
+          stored.templateConfigured ?? (w.official && originalTemplateOrders.has(w.id)),
         hotTemplate: stored.hotTemplate ?? true,
-        templateSortOrder: stored.templateSortOrder ?? (i + 1) * 10,
+        templateSortOrder: stored.templateSortOrder ?? originalTemplateOrders.get(w.id) ?? (i + 1) * 10,
         updatedAt: stored.updatedAt || w.created,
         templateModel:
           stored.templateModel ||
@@ -830,6 +835,10 @@ export function RetainedOperationsManagement({
         <>
           {r.title}
           <small className="rom-muted">{r.mediaType}</small>
+          <Space size={4} wrap>
+            <Tag color={r.hotTemplate && r.status === '已公开' ? 'green' : 'default'}>{r.hotTemplate && r.status === '已公开' ? '展示中' : '停用'}</Tag>
+            {r.hotTemplate&&<Tag color="gold">爆款模板</Tag>}
+          </Space>
         </>
       ),
     },
@@ -850,50 +859,20 @@ export function RetainedOperationsManagement({
           '—') + ' 积分 / 次',
     },
     { title: '模板排序', dataIndex: 'templateSortOrder', width: 100 },
-    {
-      title: '展示状态',
-      width: 100,
-      render: (_, r) => (
-        <Tag
-          color={r.hotTemplate && r.status === '已公开' ? 'green' : 'default'}
-        >
-          {r.hotTemplate && r.status === '已公开' ? '展示中' : '停用'}
-        </Tag>
-      ),
-    },
     { title: '更新时间', dataIndex: 'updatedAt', width: 170 },
     {
       title: '操作',
       fixed: 'right',
-      width: 280,
+      width: 150,
       render: (_, r) => (
         <Space size={0}>
           <Button type="link" onClick={() => open(r)}>
             编辑
           </Button>
-          <Button
-            type="link"
-            onClick={() =>
-              setAction({
-                row: r,
-                label: r.hotTemplate ? '取消爆款模板' : '设置爆款模板',
-              })
-            }
-          >
-            {r.hotTemplate ? '取消爆款模板' : '设置爆款模板'}
-          </Button>
-          <Button
-            type="link"
-            danger={r.status === '已公开'}
-            onClick={() =>
-              setAction({
-                row: r,
-                label: r.status === '已公开' ? '下架' : '上架',
-              })
-            }
-          >
-            {r.status === '已公开' ? '下架' : '上架'}
-          </Button>
+          <Dropdown trigger={['click']} menu={{items:[
+            {key:'feature',label:r.hotTemplate?'取消爆款模板':'设置爆款模板',onClick:()=>setAction({row:r,label:r.hotTemplate?'取消爆款模板':'设置爆款模板'})},
+            {key:'publish',label:r.status==='已公开'?'下架':'上架',danger:r.status==='已公开',onClick:()=>setAction({row:r,label:r.status==='已公开'?'下架':'上架'})},
+          ]}}><Button type="text" size="small" aria-label={'更多模板操作 '+r.id}>更多 ▾</Button></Dropdown>
         </Space>
       ),
     },
@@ -920,7 +899,7 @@ export function RetainedOperationsManagement({
       title: '跳转配置',
       width: 230,
       render: (_, r) =>
-        r.jumpType === 'platform' ? '平台互通 · ' + r.targetPlatform : r.link,
+        r.jumpType === 'platform' ? <Space direction="vertical" size={3}><span>平台互通 · {r.targetPlatform}</span>{r.targetPlatform==='MakeNow'&&<Tag>二期评审</Tag>}</Space> : r.link,
     },
     {
       title: '状态',
@@ -994,6 +973,7 @@ export function RetainedOperationsManagement({
   return (
     <section className="rom-root">
       {!templatePage && (
+        <section className="rom-popup-settings" aria-label="弹窗总开关">
         <Form layout="inline" className="rom-settings">
           <Form.Item label="弹窗标题" required>
             <Input
@@ -1006,8 +986,9 @@ export function RetainedOperationsManagement({
               }}
             />
           </Form.Item>
-          <Form.Item label="是否弹出">
+          <Form.Item label="总开关">
             <Switch
+              aria-label="弹窗总开关"
               checked={popup.enabled}
               onChange={(enabled) => {
                 setPopup((p) => ({ ...p, enabled }));
@@ -1048,7 +1029,10 @@ export function RetainedOperationsManagement({
             保存设置
           </Button>
         </Form>
+        {settingsDirty&&<small>保存后更新总开关</small>}
+        </section>
       )}
+      {!templatePage&&<h2 className="rom-section-title">弹窗子项</h2>}
       <div className="rom-toolbar">
         <Form
           layout="inline"

@@ -18,6 +18,7 @@ import {
   Table,
   Tag,
   Tree,
+  Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { DataNode } from 'antd/es/tree';
@@ -806,25 +807,24 @@ export function SystemManagement({
           ]
         : page === 'system-permissions'
           ? [
+              { title: '权限名称', dataIndex: 'name', width: 150, fixed:'left' },
+              {
+                title: '类型',
+                width: 86,
+                fixed:'left',
+                render: (_, r) => typeOptions.find((t) => t.value === r.type)?.label || '类型待核对',
+              },
               {
                 title: '权限编码',
                 dataIndex: 'code',
                 width: 230,
-                ellipsis: true,
-              },
-              { title: '权限名称', dataIndex: 'name', width: 150 },
-              {
-                title: '类型',
-                width: 85,
-                render: (_, r) =>
-                  typeOptions.find((t) => t.value === r.type)?.label ||
-                  '类型待核对',
+                render:(value:string)=><Typography.Text className="sm-technical-id" copyable={{text:value}} ellipsis={{tooltip:value}}>{value||'—'}</Typography.Text>,
               },
               {
                 title: '前端标识',
                 dataIndex: 'front_key',
                 width: 200,
-                ellipsis: true,
+                render:(value:string)=>value?<Typography.Text className="sm-technical-id" copyable={{text:value}} ellipsis={{tooltip:value}}>{value}</Typography.Text>:'—',
               },
               {
                 title: '接口绑定',
@@ -837,15 +837,16 @@ export function SystemManagement({
               { title: '更新时间', dataIndex: 'date', width: 170 },
             ]
           : [
-              { title: '日志 ID', dataIndex: 'id', width: 170, ellipsis: true },
               { title: '动作', dataIndex: 'name', width: 180 },
+              { title: '来源模块', dataIndex: 'kind', width: 130 },
+              { title: '结果', dataIndex: 'status', width: 90, render:value=><Tag color={value==='成功'?'green':'default'}>{value||'—'}</Tag> },
               {
                 title: '对象 ID',
                 dataIndex: 'target',
                 width: 190,
                 ellipsis: true,
               },
-              { title: '来源模块', dataIndex: 'kind', width: 130 },
+              { title: '日志 ID', dataIndex: 'id', width: 135, ellipsis: true, className:'sm-log-id' },
               { title: '操作人', dataIndex: 'actor', width: 140 },
               {
                 title: '变更说明',
@@ -1557,6 +1558,7 @@ export function SystemManagement({
               items={[
                 { key: 'id', label: '日志 ID', children: logDetail.id },
                 { key: 'action', label: '动作', children: logDetail.name },
+                { key: 'status', label: '结果', children: logDetail.status || '—' },
                 {
                   key: 'target',
                   label: '对象 ID',

@@ -1,3 +1,4 @@
+import type {AdminContent} from '../b-prototype/content-model';
 import {prototypeStore} from './storage';
 // Fictional local examples. IDs and routes are shared by cards, search and details.
 export type SamplePost = { id:string; title:string; author:string; date:string; summary:string; body:string[]; image:string; circle?:string; circleId?:string; reference?:string; recommended?:boolean };
@@ -57,3 +58,10 @@ export function publicPostRows(records:import('../b-prototype/store').Content[])
 export const circleTarget=(id:string)=>'circle?item='+id;
 
 export function postDateOrder(value:string){const parts=(value.match(/\d+/g)||[]).map(Number);return parts.length>=3?parts[0]*10000+parts[1]*100+parts[2]:20260000+(parts[0]||0)*100+(parts[1]||0);}
+
+export function postMetrics(id:string,managed:AdminContent[]) {
+  const record=managed.find(r=>r.kind==='post'&&r.id===id);
+  if(record)return record.visibility==='已公开'&&record.published?record.interactions:undefined;
+  const index=samplePosts.findIndex(post=>post.id===id);
+  return index<0?undefined:{likes:36+index*17,favorites:8+index*3};
+}

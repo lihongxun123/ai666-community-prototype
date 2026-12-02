@@ -19,7 +19,7 @@ export default function OverlayScrollbars() {
     const resize = new ResizeObserver(schedule);
     function discover() {
       targets = [document.scrollingElement as HTMLElement, ...Array.from(document.body.querySelectorAll<HTMLElement>('*')).filter(el => {
-        if (layer.contains(el)) return false;
+        if (layer.contains(el) || el.hasAttribute('data-native-scroll')) return false;
         const style = getComputedStyle(el);
         return /(auto|scroll)/.test(style.overflowX + style.overflowY);
       })];

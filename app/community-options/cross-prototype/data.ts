@@ -7,7 +7,31 @@ export type Copy = {
   title: string;
 };
 export type ReturnStatus = 'idle' | 'draft-opened' | 'uncertain' | 'duplicate';
+export const crossResults = {
+  poster: { title: '旧照修复前后对照', image: 'restore', project: '旧照修复参考工程' },
+  portrait: { title: '向日葵人像练习', image: 'portrait', project: '人像练习示例' },
+} as const;
+export type CrossResultId = keyof typeof crossResults;
+export type CrossResultSource={
+  title:string;
+  project:string;
+  media:{kind:'image'|'video';src:string;poster?:string};
+};
+export function resultSource(data:CrossData,id:CrossResultId):CrossResultSource{
+  const source=data.resultSources?.[id];
+  if(source)return source;
+  const sample=crossResults[id];
+  return {title:sample.title,project:sample.project,media:{kind:'image',src:'/home-prototype/'+sample.image+'.png'}};
+}
+export type ReturnDraft = {
+  source?: CrossResultSource;
+  attempt: string;
+  result: CrossResultId;
+  version: number | null;
+  origin: string;
+};
 export type CrossData = {
+  resultSources?: Partial<Record<CrossResultId,CrossResultSource>>;
   share: {
     mode: ShareMode;
     publicVersion: number;
@@ -22,9 +46,10 @@ export type CrossData = {
   linked: boolean;
   communityAccount: string;
   makeNowAccount: string;
-  result: 'poster' | 'portrait';
+  result: CrossResultId;
   returnStatus: ReturnStatus;
   returnAttempt: string;
+  returnDraft?: ReturnDraft;
   activity: 'none' | 'active' | 'ended';
   maintenance: {
     qualified: boolean;

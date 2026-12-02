@@ -58,3 +58,26 @@
 }
 
 .um-root .ant-table-cell .ant-tag{max-width:100%;white-space:normal;overflow-wrap:anywhere}.um-root .ant-table-cell .ant-btn-link{padding-inline:5px}.um-root .um-toolbar{padding-block:4px 9px}
+
+.um-user-times {
+  display: grid;
+  gap: 2px;
+  font-size: 11px;
+  color: #596579;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.um-user-times span {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+
+.um-user-times small {
+  font-size: inherit;
+  color: #3e495a;
+}
+
+.um-root .ant-table-cell .um-row-actions .ant-btn {
+  padding-inline: 3px;
+}

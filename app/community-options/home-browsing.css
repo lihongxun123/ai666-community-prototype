@@ -1,0 +1,9 @@
+.mh-root .home-content-categories, .hp-root .home-content-categories {align-items:center;flex-wrap:wrap;overflow:visible;column-gap:18px;row-gap:0;}
+.mh-root .home-content-categories {height:auto;max-height:none;justify-content:flex-start;}
+.mh-root .home-content-categories[data-expanded="true"] {position:static;}
+.home-content-categories .home-category-disclosure {margin-inline-start:auto;display:inline-flex;align-items:center;gap:7px;}
+.home-category-chevron {height:7px;width:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);}
+[aria-expanded="true"]>.home-category-chevron {transform:translateY(2px) rotate(225deg);}
+.home-filter-feedback {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+
+.topic-return-links {display:flex;align-items:center;gap:20px;}

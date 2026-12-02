@@ -1,0 +1,94 @@
+.tutorial-chapter-nav {
+  position: sticky;
+  top: 48px;
+  z-index: 8;
+  margin: 16px 0 20px;
+  border: 1px solid #e2ddd7;
+  border-radius: 8px;
+  background: #fffdfb;
+  color: #292624;
+}
+
+.tutorial-chapter-nav summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.tutorial-chapter-nav summary::-webkit-details-marker { display: none; }
+
+.tutorial-chapter-nav summary > strong { flex: none; font-size: 14px; }
+
+.tutorial-chapter-nav summary > span {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: #5e5750;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tutorial-chapter-nav summary::after {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border: solid #625850;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg) translateY(-2px);
+}
+
+.tutorial-chapter-nav[open] summary::after { transform: rotate(225deg); }
+
+.tutorial-chapter-nav nav {
+  max-height: min(48dvh, 260px);
+  padding: 4px 0;
+  overflow-y: auto;
+  border-top: 1px solid #ece8e4;
+}
+
+.tutorial-chapter-nav nav button,
+.td-directory.tutorial-chapter-sidebar button {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.tutorial-chapter-nav nav button {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: #514b45;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tutorial-chapter-nav nav button > span,
+.tutorial-chapter-sidebar button > span { font-variant-numeric: tabular-nums; }
+
+.tutorial-chapter-nav nav button > strong,
+.tutorial-chapter-sidebar button > strong { font-weight: inherit; overflow-wrap: anywhere; }
+
+.tutorial-chapter-nav nav button[aria-current='location'],
+.tutorial-chapter-sidebar button[aria-current='location'] {
+  background: #f1ede8;
+  color: #292624;
+  font-weight: 650;
+}
+
+.tutorial-chapter-nav summary:focus-visible,
+.tutorial-chapter-nav button:focus-visible,
+.tutorial-chapter-sidebar button:focus-visible {
+  outline: 2px solid #705745;
+  outline-offset: -2px;
+}
+

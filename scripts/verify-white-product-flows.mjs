@@ -23,6 +23,11 @@ const open=async(page,href)=>{
 const has=async(loc)=>{await loc.first().waitFor({state:'visible'});};
 const selected=async(page,selector)=>assert.ok(await page.locator(selector).count(),selector);
 const shot=async(page,name)=>{await page.screenshot({path:path.join(evidence,name+'.png'),animations:'disabled'});};
+async function assertVerticalOrder(page,selectors){
+ for(const selector of selectors)await has(page.locator(selector));
+ const tops=await page.evaluate(selectors=>selectors.map(selector=>document.querySelector(selector).getBoundingClientRect().top),selectors);
+ assert.ok(tops.every((top,index)=>index===0||top>tops[index-1]),JSON.stringify({selectors,tops}));
+}
 async function run(name,work,width=1440){
  const ctx=await browser.newContext({viewport:{width,height:width<500?844:900},permissions:['clipboard-read','clipboard-write'],locale:'zh-CN'});
  const p=await ctx.newPage();p.setDefaultTimeout(10000);
@@ -62,14 +67,110 @@ await run('合并账号、重复奖励与原号停用',async p=>{
 });
 await run('电脑模型筛选与官方模板',async p=>{
  await open(p,url(C,'home'));const modelEntry=p.getByRole('link',{name:'模型广场',exact:true});assert.equal(await modelEntry.getAttribute('href'),'https://duoyuanx.com/pricing');assert.equal(await modelEntry.getAttribute('target'),'_blank');await p.getByRole('button',{name:/模型直通车/}).click();await has(p.getByRole('textbox',{name:'搜索模型'}));await p.getByRole('textbox',{name:'搜索模型'}).fill('midjourney');assert.equal(await p.locator('.cw-model-card').count(),1);assert.match(await p.locator('.cw-model-card a').getAttribute('href'),/pricing\/midjourney$/);
- await p.getByRole('button',{name:/^音频/}).click();await has(p.getByText('没有找到匹配的模型'));await p.getByRole('button',{name:'清空筛选'}).click();assert.equal(await p.locator('.cw-model-card').count(),9);await shot(p,'models-desktop');
+ const types=p.getByRole('navigation',{name:'模型类型'});
+ assert.equal(await types.getByRole('button',{name:/^音频/}).isDisabled(),true);
+ await types.getByRole('button',{name:/^视频/}).click();await has(p.getByText('没有找到匹配的模型'));await p.getByRole('button',{name:'清空筛选'}).click();assert.equal(await p.locator('.cw-model-card').count(),9);await shot(p,'models-desktop');
  await open(p,url(B,'content-templates'));await has(p.getByRole('button',{name:'新增官方模板'}));await open(p,url(C,'official-templates'));await has(p.getByRole('button',{name:'使用模板'}));await p.getByRole('button',{name:'使用模板'}).first().click();await has(p.locator('.pg-toolbar'));assert.ok((await p.locator('textarea').first().inputValue()).length);return '指定模型服务、无结果恢复、9 张样例卡、后台模板入口、使用模板预填创作';
 });
 await run('手机首页、社群和签到回流',async p=>{
- await open(p,url(C,'home','mobile'));await has(p.locator('.wq-art'));assert.deepEqual(await p.locator('.wq-tile strong').allTextContents(),['教程','专题','社群']);await shot(p,'home-mobile');
+ await open(p,url(C,'home','mobile'));
+ await assertVerticalOrder(p,['.mh-banner','.wq-entries','.mh-topics','.mh-categories','.wf-grid']);
+ assert.deepEqual(await p.locator('.wq-tile strong').allTextContents(),['教程','专题','社群']);await shot(p,'home-mobile');
+ await p.getByRole('button',{name:'一起画个夏天',exact:true}).click();
+ await p.waitForURL(value=>value.searchParams.get('page')==='activity'&&value.searchParams.get('item')==='ai_image_challenge');
+ await open(p,url(C,'home','mobile'));
  await p.getByRole('button',{name:'社群',exact:true}).click();await has(p.getByRole('button',{name:'保存二维码'}));await p.getByRole('button',{name:'联系小助手'}).click();await has(p.locator('.cw-contact canvas'));
- await open(p,url(C,'home','mobile'));await p.locator('.wq-action').click();await has(p.locator('.cp-checkin-header'));await p.locator('dialog[open] button').filter({hasText:/签到|领取/}).last().click();await p.getByRole('button',{name:'关闭签到弹层'}).click();await has(p.locator('.wq-action'));assert.doesNotMatch(await p.locator('.wq-action').innerText(),/每日签到/);return '三个正式设计入口、渠道切换、签到返回后下一步随进度更新';
+ await open(p,url(C,'home','mobile'));await p.locator('.wq-action').click();await has(p.locator('.cp-checkin-header'));await p.locator('dialog[open] button').filter({hasText:/签到|领取/}).last().click();await p.getByRole('button',{name:'关闭签到弹层'}).click();await has(p.locator('.wq-action'));assert.doesNotMatch(await p.locator('.wq-action').innerText(),/每日签到/);return 'Banner、金刚区、专题、分类、作品流按序；Banner 打开原活动，社群与签到入口可用';
 },390);
+await run('电脑首页区块、配置素材和发布入口',async p=>{
+ await open(p,url(C,'home'));
+ await assertVerticalOrder(p,['.hp-banner','.hp-shortcuts','.hp-categories','.hp-waterfall']);
+ await has(p.locator('.hp-topic-stack .hp-topic'));
+ await has(p.locator('.hp-waterfall .hp-work'));
+ await p.getByRole('button',{name:/发布帖子/}).first().click();
+ await p.waitForURL(value=>value.searchParams.get('page')==='post-publish');
+ await open(p,url(C,'home'));
+ await p.evaluate(()=>{
+  sessionStorage.setItem('bp-op-slots-live',JSON.stringify([
+   {id:'test-banner',title:'实际发布的 Banner',type:'首页 Banner',status:'已发布',target:'活动 · 生图挑战',device:'全端',cover:'/home-prototype/cat.png'},
+  ]));
+  window.dispatchEvent(new Event('bp-slots-change'));
+ });
+ const banner=p.getByRole('button',{name:'实际发布的 Banner'});
+ await has(banner);
+ assert.equal(await banner.locator('img').getAttribute('src'),'/home-prototype/cat.png');
+ await p.evaluate(()=>{
+  sessionStorage.setItem('bp-op-slots-live','[]');
+  window.dispatchEvent(new Event('bp-slots-change'));
+ });
+ await banner.waitFor({state:'detached'});
+ await has(p.locator('.hp-waterfall .hp-work'));
+ return '运营区域在作品之前；使用实际已发布素材；取消投放时不占位；发布帖子直达帖子表单';
+});
+await run('手机底栏和弹层的浏览器返回',async p=>{
+ await open(p,url(C,'home','mobile'));
+ const nav=p.getByRole('navigation',{name:'底部导航'});
+ const mine=nav.getByRole('button',{name:'我的',exact:true});
+ await mine.click();
+ await has(p.getByRole('button',{name:/积分中心/}));
+ const mineUrl=p.url(),entryCount=await p.evaluate(()=>history.length);
+ await mine.click();
+ assert.equal(await p.evaluate(()=>history.length),entryCount);
+ await p.getByRole('button',{name:'每日签到',exact:true}).first().click();
+ const checkin=p.getByRole('dialog',{name:'每日签到'});
+ await has(checkin);
+ await p.goBack();
+ await p.waitForURL(mineUrl);
+ await checkin.waitFor({state:'hidden'});
+ await p.goForward();
+ await has(checkin);
+ await checkin.getByRole('button',{name:'关闭签到弹层'}).click();
+ await p.waitForURL(mineUrl);
+ await p.setViewportSize({width:390,height:640});
+ const content=p.getByRole('button',{name:'查看夏日海岸',exact:true});
+ await content.scrollIntoViewIfNeeded();
+ const workspace=p.locator('.cp-desktop-workspace');
+ const scrollTop=await workspace.evaluate(element=>element.scrollTop);
+ assert.ok(scrollTop>0);
+ await content.click();
+ await p.waitForURL(value=>value.searchParams.get('page')==='work');
+ await p.getByRole('button',{name:'返回',exact:true}).first().click();
+ await p.waitForURL(mineUrl);
+ await p.waitForFunction(expected=>Math.abs(document.querySelector('.cp-desktop-workspace').scrollTop-expected)<3,scrollTop);
+ await open(p,url(C,'create','mobile'));
+ const create=nav.getByRole('button',{name:'AI创作'});
+ await has(create);
+ assert.equal(await create.getAttribute('aria-current'),'page');
+ return '重复点击当前底栏不新增历史；签到关闭和浏览器返回都留在我的；作品返回恢复原列表位置；创作底栏标记当前页';
+},390);
+await run('访客登录后恢复签到',async p=>{
+ await open(p,url(C,'home','pc','&state=guest'));
+ await has(p.getByRole('button',{name:'登录社区'}));
+ await p.locator('.community-checkin').click();
+ const login=p.getByRole('dialog',{name:'手机验证码登录'});
+ const checkin=p.getByRole('dialog',{name:'每日签到'});
+ await has(login);
+ assert.equal(await checkin.isVisible(),false);
+ await login.getByPlaceholder('请输入手机号').fill('10000000101');
+ await login.getByRole('button',{name:'获取验证码'}).click();
+ await login.getByRole('button',{name:'登录',exact:true}).click();
+ await has(checkin);
+ await checkin.getByRole('button',{name:/^签到 \+\d+ 积分$/}).click();
+ await has(checkin.getByText(/签到成功，到账 \d+ 积分/));
+ await checkin.getByRole('button',{name:'关闭签到弹层'}).click();
+ await p.waitForURL(value=>value.searchParams.get('page')==='home'&&!value.searchParams.has('state'));
+ await has(p.getByRole('button',{name:'我的菜单'}));
+ return '游客无法直接签到，登录后回到原操作，主动签到后才产生积分';
+});
+await run('后台兑换记录深链和刷新',async p=>{
+ await open(p,url(B,'op-redemptions'));
+ await p.waitForURL(value=>value.searchParams.get('page')==='op-shop'&&value.searchParams.get('tab')==='records');
+ await p.reload();
+ await has(p.locator('.shop-management'));
+ assert.match(await p.locator('.bp-header').innerText(),/兑换记录/);
+ assert.equal(await p.getByRole('button',{name:'新增站点'}).count(),0);
+ return '原兑换地址重定向至兑换记录，刷新留在记录页';
+});
 await run('老分享与发布地址',async p=>{
  await open(p,base+'/share/shareIndex?work_no=sea&post_no=restore&device=mobile');await p.waitForURL(/page=work/);await has(p.locator('[data-page="work"]'));await open(p,base+'/share/shareIndex?post_no=restore-color&return_to=community&device=mobile');await p.waitForURL(/page=post/);await has(p.locator('[data-page="post"]'));await open(p,base+'/share/shareIndex?work_no=unknown-test-id');await has(p.getByText('这条内容暂不可查看'));
  await open(p,base+'/works/publish?device=mobile');await has(p.locator('[data-field="title"]'));await open(p,base+'/works/publish/no-such-generation?device=mobile');await has(p.getByText('这次生成暂无可发布的成果'));return '双编号优先作品，帖子按编号返回，错误编号安全退回，手机直接发布与无效生成记录';
@@ -136,8 +237,8 @@ await run('新手从注册到解锁七日成长计划',async p=>{
 },390);
 await run('官方模板下架与恢复跨端同步',async(p,ctx)=>{
  const c=await ctx.newPage();await open(c,url(C,'official-templates'));const title=await c.locator('.cw-template h2').first().innerText();
- await open(p,url(B,'content-templates'));await p.bringToFront();const row=p.locator('tr').filter({hasText:title}).first();await row.getByRole('button',{name:/^下\s*架$/}).click();await p.getByRole('dialog').last().getByRole('button',{name:/^确\s*认$/}).click();await c.waitForFunction(title=>![...document.querySelectorAll('.cw-template h2')].some(n=>n.textContent===title),title);
- await p.getByRole('dialog').last().waitFor({state:'hidden'});await p.bringToFront();await row.getByRole('button',{name:/^上\s*架$/}).click();await p.getByRole('dialog').last().getByRole('button',{name:/^确\s*认$/}).click();await has(c.getByRole('heading',{name:title,exact:true}));
+ await open(p,url(B,'content-templates'));await p.bringToFront();const row=p.locator('tr').filter({hasText:title}).first();await row.getByRole('button',{name:/^更多模板操作/}).click();await p.getByRole('menuitem',{name:'下架',exact:true}).click();await p.getByRole('dialog').last().getByRole('button',{name:/^确\s*认$/}).click();await c.waitForFunction(title=>![...document.querySelectorAll('.cw-template h2')].some(n=>n.textContent===title),title);
+ await p.getByRole('dialog').last().waitFor({state:'hidden'});await p.bringToFront();await row.getByRole('button',{name:/^更多模板操作/}).click();await p.getByRole('menuitem',{name:'上架',exact:true}).click();await p.getByRole('dialog').last().getByRole('button',{name:/^确\s*认$/}).click();await has(c.getByRole('heading',{name:title,exact:true}));
  return '运营下架后原模板从用户模板库消失，重新上架后同一模板恢复，可继续使用';
 });
 await browser.close();

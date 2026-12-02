@@ -6,6 +6,7 @@ import {membershipDestination} from '../membership/page-content';
 /* oxlint-disable next/no-img-element -- These are copied local prototype assets. */
 import { useEffect, useState } from 'react';
 import { CreationEntry } from './creation-entry';
+import { openCreationMenu } from './creation-menu-history';
 import { newcomerAwards,prototypeStore,taskHistory } from './storage';
 import {currentAccountId} from '../active-account';
 import {readAdminWorks} from '../b-prototype/work-management';
@@ -14,7 +15,7 @@ import { readEventStatuses } from '../b-prototype/operations-data';
 import { readStoredEventConfig, readPublishedEventConfigs, type EventConfig, type EventTask } from '../b-prototype/retained-event-config';
 import { defaultEventConfigs } from '../b-prototype/retained-event-defaults';
 import './retained-activities.css';
-import { ActivityDetail, type DetailTask } from './activity-detail';
+import { ActivityDetail, activityTaskButtonId, type DetailTask } from './activity-detail';
 
 type Props = { page: string; state: string; go: (page: string) => void };
 type Task = { code?:string;title: string; description: string; reward: string; progress: string; action?: string; route?: string; eventType?: string; bizType?: string; unlockDay?: number; contentTypes?: number[]; minImages?: number };
@@ -31,6 +32,7 @@ type Activity = {
   publishKind?: 'post' | 'work';
   status: string;
   locked: boolean;
+  featured?: boolean;
 };
 
 const asset = (name: string) => `/retained/activity/${name}`;
@@ -130,11 +132,13 @@ export function readCActivities(): Activity[] {
       const publishedChanged = !defaultConfigs.has(code) || JSON.stringify(config) !== JSON.stringify(defaultConfigs.get(code));
       const configuredStatus = code === 'growth_7day' || hasPublishedStore && publishedChanged ? config.status : legacyStatus || config.status;
       const now = Date.now();
-      const status = configuredStatus === '进行中' && config.type === 'campaign' && config.end_time && Date.parse(config.end_time) <= now ? '已结束'
-        : configuredStatus === '进行中' && config.type === 'campaign' && config.start_time && Date.parse(config.start_time) > now ? '未开始' : configuredStatus;
+      const scheduled = config.type === 'campaign' && ['进行中','未开始'].includes(configuredStatus);
+      const status = scheduled && config.end_time && Date.parse(config.end_time) <= now ? '已结束'
+        : scheduled && config.start_time && Date.parse(config.start_time) > now ? '未开始' : configuredStatus;
       const locked = config.unlock_rule.requires.some(required=>required!=='newbie_task'||!prototypeStore.getItem('cp-newcomer-finished')) || (code==='growth_7day'&&!prototypeStore.getItem('cp-newcomer-finished'));
       const description = config.description.trim().split(/\n+/).map((line) => line.trim()).filter(Boolean);
       const useReferenceCopy = Boolean(reference && config.description === defaultConfigs.get(code)?.description);
+      const descriptionIntro = description[0] && !/^(?:#{1,6}\s|[-*+>|]|\d+[.)]\s)/.test(description[0]) ? description[0] : undefined;
       const tasks = [...config.tasks].sort((a, b) => a.sort_order - b.sort_order).map((task) => taskFromConfig(task, reference?.tasks.find((item) => item.title === task.name)));
       return {
         code,
@@ -142,7 +146,7 @@ export function readCActivities(): Activity[] {
         image: config.cover_url || reference?.image || asset('activity-center-banner-v2.webp'),
         reward: config.max_points > 0 ? `最高可得 ${config.max_points.toLocaleString('zh-CN')} 积分` : reference?.reward || '奖励以活动规则为准',
         period: periodFromConfig(config),
-        summary: useReferenceCopy ? reference?.summary || description[0] : description[0] || reference?.summary || '查看活动规则与参与方式。',
+        summary: (useReferenceCopy ? reference?.summary || descriptionIntro : descriptionIntro || reference?.summary) || '查看活动规则与参与方式',
         description: useReferenceCopy ? reference?.description || description : description.length ? description : reference?.description || [],
         descriptionMarkdown: config.description,
         tasks,
@@ -150,6 +154,7 @@ export function readCActivities(): Activity[] {
         publishKind: config.extra_config.publish_config.biz_type === 'post' ? 'post' as const : 'work' as const,
         status,
         locked,
+        featured: config.is_featured,
       };
     })
     .sort((a, b) => (configs.find((item) => canonicalCode(item.code) === b.code)?.sort_order || 0) - (configs.find((item) => canonicalCode(item.code) === a.code)?.sort_order || 0));
@@ -172,7 +177,7 @@ function MemberRewardExample({code,go}:{code:string;go:(target:string)=>void}){
   const act=(action:()=>unknown)=>{action();refresh(n=>n+1);};
   return <details className="cp-ra-member-reward">
     <summary>会员活动积分示例</summary>
-    <p>本项基础奖励 100 分。{reward?'达标时锁定 '+estimated+' 分。'+(reward.status==='pending'?'当前待发放。':'已到账。'):'按当前身份达标可得 '+estimated+' 分。'}</p>
+    <p>这条演示任务可享会员加成，基础奖励 100 分。{reward?'达标时锁定 '+estimated+' 分。'+(reward.status==='pending'?'当前待发放。':'已到账。'):'按当前身份达标可得 '+estimated+' 分。'}</p>
     {!reward&&<button type="button" onClick={()=>go(membershipDestination('activity','activity?item='+encodeURIComponent(code)))}>查看会员加成</button>}
     <p>待发预算 {snapshot.pending} 分 · 已用预算 {snapshot.used} 分</p>
     {!reward?<button type="button" onClick={()=>act(()=>membership.achieveTask(100,id))}>模拟任务达标</button>:reward.status==='pending'?<>
@@ -186,11 +191,7 @@ export function RetainedActivities({ page, state, go }: Props) {
   const query = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search);
   const [activities, setActivities] = useState(readCActivities);
   const requestedCode = canonicalCode(query?.get('item') || prototypeStore.getItem('cp-activity-code') || 'guoqing_qitianle_20261001');
-  // Initial prototype fixtures share one list; published B-end configuration takes precedence.
-  const listActivities = !readStoredEventConfig() ? activities.map((item,index)=>item.code==='guoqing_qitianle_20261001'?item:({ ...item,
-    status: index === 1 ? '未开始' : index === 3 ? '已结束' : item.status,
-    period: index === 0 ? '2026-10-01 09:00 — 2026-10-15 23:59' : index === 1 ? '2026-10-20 09:00 — 2026-10-31 23:59' : index === 3 ? '2026-09-01 09:00 — 2026-09-30 23:59' : item.period,
-  })) : activities;
+  const listActivities = activities;
   const growth=growthEnrollment();
   const activity = listActivities.find((item) => item.code === requestedCode);
   const selected=activity?.code==='growth_7day'&&growth?.tasks?{...activity,tasks:growth.tasks.map(task=>taskFromConfig(task))}:activity;
@@ -240,7 +241,7 @@ export function RetainedActivities({ page, state, go }: Props) {
     if (!prototypeStore.getItem('cp-joined-at-' + selected.code)) prototypeStore.setItem('cp-joined-at-' + selected.code, String(Date.now()));
     setJoinedCode(selected.code);
   };
-  const [publishChoice, setPublishChoice] = useState<{item: Activity; task?: string} | null>(()=>typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('reviewOverlay')==='activity-choice'&&selected?{item:selected}:null);
+  const [previewPublishChoice, setPreviewPublishChoice] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('reviewOverlay') === 'activity-choice');
   const prepareSubmission = (item: Activity, postKind: 'post' | 'work', task?: string) => {
     ['cp-source', 'cp-result', 'cp-circle', 'cp-activity-task'].forEach(key => prototypeStore.removeItem(key));
     prototypeStore.setItem('cp-activity', '1');
@@ -254,7 +255,7 @@ export function RetainedActivities({ page, state, go }: Props) {
     if (postKind === 'post') {
       prepareSubmission(item, postKind, task);
       go('post-publish?entry=activity-' + Date.now());
-    } else setPublishChoice({item, task});
+    } else openCreationMenu('activity-' + item.code, task, task ? activityTaskButtonId(item.code, task) : undefined);
   };
   const followTask = (item: Activity, task: Task) => {
     const current = readCActivities().find(x=>x.code===item.code);
@@ -288,10 +289,11 @@ export function RetainedActivities({ page, state, go }: Props) {
   };
 
   const openActivity = (item: Activity) => go(item.kind==='invite'?'invite':'activity?item='+item.code+(item.status==='已结束'?'&state=ended':''));
-  const featuredActivity = listActivities.find(item=>item.code==='guoqing_qitianle_20261001' && item.status!=='已停用') || listActivities.find(item=>item.status==='进行中' && !item.locked);
+  const joinableActivity = (item: Activity) => item.status==='进行中' && !item.locked;
+  const featuredActivity = listActivities.find(item=>item.featured && joinableActivity(item)) || listActivities.find(joinableActivity);
   const moreActivities = listActivities.filter(item=>item.status!=='已停用' && item.code!==featuredActivity?.code && (activityFilter==='全部' || item.status===(activityFilter==='即将开始'?'未开始':activityFilter)));
   if (page === 'activities' && device === 'pc') return <section className="cp-retained-activities cp-ra-pc-center" data-device="pc">
-    <header className="cp-ra-pc-heading"><h1>活动中心</h1><p>参与创作，收获灵感与积分。</p></header>
+    <header className="cp-ra-pc-heading"><h1>活动中心</h1><p>查看参与条件、任务和奖励</p></header>
     {state==='failure'?<output className="cp-ra-empty">活动暂时无法加载。<button onClick={()=>go('activities')}>重试</button></output>:state==='empty'?<div className="cp-ra-empty">暂无进行中的活动。<button onClick={()=>go('submissions')}>我的投稿</button></div>:<>
       {featuredActivity && <article className="cp-ra-pc-featured"><button className="cp-ra-pc-featured-art" type="button" aria-label={'查看'+featuredActivity.name} onClick={()=>openActivity(featuredActivity)}><img src={featuredActivity.image} alt={featuredActivity.name} /></button><div className="cp-ra-pc-featured-copy"><span className="cp-ra-status">{featuredActivity.status}</span><h2>{featuredActivity.name}</h2><p className="cp-ra-pc-period">活动时间：{featuredActivity.period}</p>{!/^\s*#/.test(featuredActivity.summary)&&<p>{featuredActivity.summary}</p>}<strong>{featuredActivity.reward}</strong><button type="button" onClick={()=>openActivity(featuredActivity)}>{featuredActivity.status==='进行中'?'参与活动':'查看活动'} <img src="/home-prototype/icons/arrow-right-line.svg" alt="" /></button></div></article>}
       <section className="cp-ra-pc-more" aria-label="更多活动"><header><h2>更多活动</h2><div className="cp-ra-pc-filters" aria-label="活动状态筛选">{['全部','进行中','即将开始','已结束'].map(filter=><button key={filter} type="button" aria-pressed={activityFilter===filter} onClick={()=>setActivityFilter(filter)}>{filter}</button>)}</div></header>
@@ -303,12 +305,12 @@ export function RetainedActivities({ page, state, go }: Props) {
     <section className="cp-retained-activities" data-device={device}>
       <header className="cp-ra-list-head">
         <img src={asset('activity-center-banner-v2.webp')} alt="" />
-        <div><span>✦ 活动中心</span><p>发现正在发生的创作挑战与社区计划</p></div>
+        <div><span>创作挑战与社区任务</span><p>查看参与条件、任务和奖励</p></div>
         <strong>{String(activeCount).padStart(2,'0')} <small>场正在进行</small></strong>
       </header>
       {state === 'failure' ? <output className="cp-ra-empty">活动暂时无法加载。<button onClick={() => go('activities')}>重试</button></output>
         : state === 'empty' ? <div className="cp-ra-empty">暂无进行中的活动。<button onClick={() => go('submissions')}>我的投稿</button></div>
-          : <>{[{title:'当前活动',items:listActivities.filter(item=>item.status!=='已结束' && item.status!=='已停用')},{title:'往期回顾',items:listActivities.filter(item=>item.status==='已结束')}].map(group=><section className="cp-ra-list-section" key={group.title} aria-label={group.title}>
+          : <>{[{title:'当前活动',items:listActivities.filter(item=>item.status!=='已结束'&&item.status!=='已停用')},{title:'往期回顾',items:listActivities.filter(item=>item.status==='已结束')}].map(group=><section className="cp-ra-list-section" key={group.title} aria-label={group.title}>
             <h2>{group.title}</h2>
             {group.items.length ? <div className="cp-ra-grid">{group.items.map(item=><button className="cp-ra-card" type="button" key={item.code} aria-label={'查看'+item.name} onClick={()=>go(item.kind==='invite'?'invite':'activity?item='+item.code+(item.status==='已结束'?'&state=ended':''))}>
               <div className="cp-ra-cover"><img src={item.image} alt="" /></div>
@@ -360,7 +362,7 @@ export function RetainedActivities({ page, state, go }: Props) {
     const dateBlocked=national&&task.unlockDay?task.unlockDay!==nationalDay:taskBlocked(selected,task);
     const disabled=blocked||Boolean(dateBlocked);
     const label=blocked?activityStatusLabel:!task.action?'待判定':national&&task.unlockDay&&task.unlockDay<nationalDay?'已过期':dateBlocked?(task.unlockDay?`第 ${task.unlockDay} 天开放`:'未开放'):'待完成';
-    return {...task,progress:(growthTask?.subjects.length??current)+'/'+total,title:(national||selected.code==='growth_7day')&&task.unlockDay?`第 ${task.unlockDay} 天：${task.title}`:task.title,status:label,disabled,reward:task.reward.replace(/\+(\d+)\s*积分/,(_,n)=>'+'+membership.reward(Number(n),'task')+' 积分')+(national&&!task.unlockDay?' / 条':''),run:()=>followTask(selected,task)};
+    return {...task,progress:(growthTask?.subjects.length??current)+'/'+total,title:(national||selected.code==='growth_7day')&&task.unlockDay?`第 ${task.unlockDay} 天：${task.title}`:task.title,status:label,disabled,reward:task.reward+(national&&!task.unlockDay?' / 条':''),run:()=>followTask(selected,task)};
   });
   // Historical sample completions never override today's availability.
   if(device==='pc' && national && !blocked && !readStoredEventConfig()){
@@ -370,15 +372,15 @@ export function RetainedActivities({ page, state, go }: Props) {
     });
   }
   return <>
-    <ActivityDetail key={selected.code} code={selected.code} name={selected.name} image={selected.image} period={selected.period} reward={selected.reward} status={activityStatusLabel} description={selected.descriptionMarkdown ?? selected.description.join('\n\n')} joined={joined} blocked={blocked} join={join} go={go} tasks={detailTasks} showWorks={showsWorks} notice={selected.locked?'完成前置任务后解锁本活动。':selected.code==='growth_7day'&&growthStart?'第 '+Math.min(day,7)+' 天 · 参与期至 '+communityDate(communityMidnight(communityDate(growthStart))+6*DAY_MS)+' 24:00':stateText[state]}/>
+    <ActivityDetail key={selected.code} code={selected.code} name={selected.name} image={selected.image} period={selected.period} reward={selected.reward} status={activityStatusLabel} desktop={device==='pc'} description={selected.descriptionMarkdown ?? selected.description.join('\n\n')} joined={joined} blocked={blocked} join={join} go={go} tasks={detailTasks} showWorks={showsWorks} notice={selected.locked?'完成前置任务后解锁本活动。':selected.code==='growth_7day'&&growthStart?'第 '+Math.min(day,7)+' 天 · 参与期至 '+communityDate(communityMidnight(communityDate(growthStart))+6*DAY_MS)+' 24:00':stateText[state]}/>
     {!blocked&&!['growth_7day','newbie_task'].includes(selected.code)&&<MemberRewardExample code={selected.code} go={go}/>}
-    <CreationEntry go={go} controlledOpen={Boolean(publishChoice)} onClose={()=>setPublishChoice(null)} onSelect={target=>{
-      if(!publishChoice)return;
-      const current = readCActivities().find(item=>item.code===publishChoice.item.code);
-      const task = (current?.code==='growth_7day'?publishChoice.item.tasks:current?.tasks)?.find(item=>item.code===publishChoice.task||item.title===publishChoice.task);
-      if(!current||statusBlocked(current)||(publishChoice.task&&!task)||(task&&taskBlocked(current,task,Date.now())))return;
-      prepareSubmission(publishChoice.item,'work',publishChoice.task);
-      go(target==='create'?'create?activity='+encodeURIComponent(publishChoice.item.code):'post-edit?entry=activity-'+Date.now());
+    <CreationEntry go={go} owner={'activity-' + selected.code} controlledOpen={previewPublishChoice} onClose={()=>setPreviewPublishChoice(false)} onSelect={(target, taskId)=>{
+      setPreviewPublishChoice(false);
+      const current = readCActivities().find(item=>item.code===selected.code);
+      const task = (selected.code==='growth_7day'?selected.tasks:current?.tasks)?.find(item=>item.code===taskId||item.title===taskId);
+      if(!current||statusBlocked(current)||(taskId&&!task)||(task&&taskBlocked(current,task,Date.now())))return;
+      prepareSubmission(selected,'work',taskId);
+      go(target==='create'?'create?activity='+encodeURIComponent(selected.code):'post-edit?entry=activity-'+Date.now());
     }}/>
   </>;
 }

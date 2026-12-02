@@ -1,8 +1,8 @@
 'use client';
 import {finishNewcomerAction,recordGrowthAction} from './newcomer-actions';
 import {changeContentModel,contentTime,useContentModel} from '../b-prototype/content-model';
-import {currentAccountId} from '../active-account';
-import {commentTargetId} from './comment-identity';
+import {currentAccountId,defaultAccountId,readAccountRecord} from '../active-account';
+import {commentTargetId,sameCommentTarget} from './comment-identity';
 import {MemberAvatar} from '../membership/member-avatar';
 import {deletedTarget,hiddenPublicTarget} from './content-visibility';
 import {SearchHighlight,searchSnippet} from './search-highlight';
@@ -16,20 +16,27 @@ import {SearchSuggestions,rememberSearch} from '../search-suggestions';
 /* eslint-disable next/no-img-element -- Local prototype images are served from the existing public asset set. */
 
 import {
-  prototypeStore as sessionStorage, followedAuthor, setAuthorFollowing,
+  prototypeStore as sessionStorage, followedAuthor, followingCount, setAuthorFollowing, subscribeAuthorFollowing,
 } from './storage';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import './reading.css';
 import './post-image-preview.css';
 import './author-concept.css';
 import {TutorialDesktopList,TutorialDesktopDetail} from './tutorial-desktop';
-import {tutorialRecordId,tutorialImage} from './tutorial-public';
+import {TutorialChapterNav} from './tutorial-chapter-nav';
+import {publicTutorialRows,tutorialRecordId,tutorialImage} from './tutorial-public';
+import {TutorialMaterial,TutorialExample} from './tutorial-material';
+import {discoverableWorks,workAuthors,workVariants,workImage,communityWorkSamples} from './public-work-catalog';
+export {workAuthors} from './public-work-catalog';
 import {ContentBlockPreview} from '../b-prototype/content-media';
 import {CirclesPage,CirclePage,DesktopCircleCommunity,DiscoverCircles,PostCirclePanel} from './circle-pages';
 import {WorkDetailsExtras,WorkMedia,remixWork,workCreationInfo} from './work-details-extras';
-import {WorkFeed,workRatios} from './work-feed';
+import {WorkFeed,summerLetterBody} from './work-feed';
+import {visibleAuthorContent,useReceivedLikes,receivedLikesDescription} from './author-stats';
+import {usePublicTopicDirectory} from './topics';
 import {CommunityLanding,communityTutorials} from './community-landing';
 import { useB } from '../b-prototype/store';
+import {AuthorPortrait,publicAuthorPhoto,publicAuthorTarget,canonicalAuthorId} from './public-author';
 import {samplePosts,sampleCircles,postTarget,circleTarget,contentMediaSrc,publicPostRows} from './content-data';
 const isDeletedTarget=deletedTarget;
 const closedCircle=(id:string)=>{
@@ -112,8 +119,7 @@ export const readingPages: PageMeta[] = [
   },
 ];
 
-const searchWorkCovers:Record<string,string>={'repair-portrait':'portrait','repair-interior':'interior','repair-color':'anime','repair-pet':'cat'};
-const img = (name: string) => contentMediaSrc(searchWorkCovers[name]||name);
+const img = workImage;
 const icon = (name: string) => `/home-prototype/icons/${name}-line.svg`;
 const signedIn = () =>
   typeof window !== 'undefined' && sessionStorage.getItem('cp-auth') === '1';
@@ -148,7 +154,7 @@ function Picture({
     />
   );
 }
-export const postImages = (id:string,cover:string) => ['restore','restore-color'].includes(id)?[cover,'portrait','girl']:[cover];
+export const postImages = (cover:string) => cover ? [cover] : [];
 
 /** Shared local post images: a selected thumbnail opens its position in the full image group. */
 export function PostImageGallery({images,title,compact=false,initialOpen=false}:{images:string[];title:string;compact?:boolean;initialOpen?:boolean}) {
@@ -231,35 +237,37 @@ function Persona({
   go,
   aside,
   name = '林间',
+  account,
   followable = false,
 }: {
   go: (p: string) => void;
   aside?: string;
   followable?: boolean;
   name?: string;
+  account?:string;
 }) {
-  const [following,setFollowing]=useState(false);
-  useEffect(()=>{setFollowing(followedAuthor(name))},[name]);
+  const photo=publicAuthorPhoto(name,useB().records,account);
+  const following=useSyncExternalStore(subscribeAuthorFollowing,()=>signedIn()&&followedAuthor(name),()=>false);
   return (
     <div className="reading-persona">
       <button
         type="button"
         className="reading-avatar"
-        onClick={() => go('author?name=' + encodeURIComponent(name))}
+        onClick={() => go(publicAuthorTarget(name,account))}
       >
-        {name.slice(0, 1)}
+        <AuthorPortrait name={name} photo={photo}/>
       </button>
       <div>
         <button
           type="button"
           className="reading-link strong"
-          onClick={() => go('author?name=' + encodeURIComponent(name))}
+          onClick={() => go(publicAuthorTarget(name,account))}
         >
           {name}
         </button>
-        <small>{aside || '9月24日 · 公开'}</small>
+        {aside&&<small>{aside}</small>}
       </div>
-      {followable&&<button type="button" className="pc-work-follow" aria-pressed={following} onClick={()=>{if(!signedIn()){loginFor(go);return;}const next=!following;setFollowing(next);setAuthorFollowing(name,next)}}>{following?'已关注':'关注'}</button>}
+      {followable&&<button type="button" className="pc-work-follow" aria-pressed={following} onClick={()=>{if(!signedIn()){loginFor(go);return;}setAuthorFollowing(name,!following)}}>{following?'已关注':'关注'}</button>}
     </div>
   );
 }
@@ -311,11 +319,11 @@ export function Comments({
 }) {
   const contentKey=target||interactionTarget()||kind;
   const subject=commentTargetId(contentKey);
-  const moderation=useContentModel().comments.filter(row=>row.contentId===subject&&row.id.startsWith('community-comment-'));
+  const moderation=useContentModel().comments.filter(row=>sameCommentTarget(row.contentId,subject)&&row.id.startsWith('community-comment-'));
   const publicComments=moderation.filter(row=>row.state==='公开');
   const waiting=moderation.filter(row=>row.state==='待审核'&&row.authorId===currentAccountId());
   useEffect(()=>{for(const comment of publicComments){if(comment.authorId===currentAccountId()){finishNewcomerAction('newbie_interact');recordGrowthAction('interaction.like_or_comment',comment.id);}}},[publicComments.map(comment=>comment.id).join('|')]);
-  const circleDemo=kind==='post';
+  const circleDemo=contentKey.startsWith('post?');
   const demoComments=[
     {name:'温白',text:'把尝试过程也记录下来很有帮助，尤其是调整前后的对比。',likes:12},
     {name:'小树影',text:'我之前也遇到过类似的问题。一次只改一个条件，更容易找到真正起作用的地方。',likes:8},
@@ -533,7 +541,7 @@ function Post({ state, go }: Props) {
       <div className="reading-prose">
         {post.body.map(p=><p key={p}>{p}</p>)}
       </div>
-      <PostImageGallery images={postImages(post.id,post.image)} title={post.title} initialOpen={typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('reviewOverlay')==='post-image'}/>
+      <PostImageGallery images={postImages(post.image)} title={post.title} initialOpen={typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('reviewOverlay')==='post-image'}/>
       <div className="reading-post-meta"><time>{post.date}</time>{post.circle&&sampleCircles.some(c=>c.name===post.circle)&&<button
         type="button"
         className="reading-link"
@@ -573,7 +581,6 @@ const getTutorialItem = () => ({ 'work-image':'restore','work-video':'sea','work
 
 function Tutorial({ state, go }: Props) {
   const db=useB();
-  const [section, setSection] = useState('准备素材');
   const item = useSyncExternalStore(
     subscribeWorkItem,
     getTutorialItem,
@@ -586,12 +593,12 @@ function Tutorial({ state, go }: Props) {
   if(record?.public){
     const d=record.public,target='tutorial?id='+record.id,body=<>{d.body.map(b=><ContentBlockPreview key={b.id} block={b} consumer/>)}</>;
     if(params.get('device')==='pc')return <TutorialDesktopDetail id={item} go={go} published={{title:d.title,topic:record.category||d.source||'创作教程',author:d.author,summary:d.summary,cover:d.cover,sections:[],intro:body,target,commentId:record.id}}/>;
-    return <><Tag>教程</Tag><h2 className="reading-title">{d.title}</h2><p className="reading-muted">{d.author} · {record.category||d.source}</p><img className="reading-image" src={tutorialImage(d.cover)} alt={d.title}/><p className="reading-lead">{d.summary}</p><div className="reading-prose">{body}</div><ActionBar kind="tutorial" target={target} title={d.title} go={go} guest={state==='guest'}/><Comments kind={record.id} target={target} go={go} guest={state==='guest'}/></>;
+    return <><Tag>教程</Tag><h2 className="reading-title">{d.title}</h2><p className="reading-muted">{d.author} · {record.category||d.source}</p>{d.cover&&<img className="reading-image" src={tutorialImage(d.cover)} alt={d.title}/>}<p className="reading-lead">{d.summary}</p><div className="reading-prose">{body}</div><ActionBar kind="tutorial" target={target} title={d.title} go={go} guest={state==='guest'}/><Comments kind={record.id} target={target} go={go} guest={state==='guest'}/></>;
   }
   if(!communityTutorials.some(t=>t.id===item))return <Panel title="教程暂不可访问" action="返回教程" onAction={()=>go('tutorials')}/>;
   if(new URLSearchParams(location.search).get('device')==='pc')return <TutorialDesktopDetail id={item} go={go}/>;
   const liveSample=communityTutorials.find(t=>t.id===item&&t.sections.length>0);
-  if(liveSample)return <><Tag>教程</Tag><h2 className="reading-title">{liveSample.title}</h2><p className="reading-muted">多元拾光官方 · {liveSample.topic}</p><Picture name={liveSample.cover} alt={liveSample.title}/><nav className="reading-toc" aria-label="教程目录"><strong>目录</strong>{liveSample.sections.map(([title],i)=><button key={title} type="button" onClick={()=>document.getElementById('tutorial-step-'+i)?.scrollIntoView({behavior:'smooth'})}>{i+1} {title}</button>)}</nav><div className="reading-prose">{liveSample.sections.map(([title,text],i)=><section id={'tutorial-step-'+i} key={title}><h3>{title}</h3><p>{text}</p></section>)}</div><ActionBar kind="tutorial" go={go} guest={state==='guest'} failOnAction={state==='action-error'}/><Comments kind={'tutorial-'+item} go={go} guest={state==='guest'}/></>;
+  if(liveSample)return <><Tag>教程</Tag><h2 className="reading-title">{liveSample.title}</h2><p className="reading-muted">多元拾光官方 · {liveSample.topic}</p>{liveSample.summary&&<p className="reading-lead">{liveSample.summary}</p>}<TutorialMaterial className="tm-reading-cover" kind={liveSample.material} cover={liveSample.cover}/><TutorialChapterNav chapters={liveSample.sections.map(([title],i)=>({id:'tutorial-step-'+i,title}))}/><div className="reading-prose">{liveSample.sections.map(([title,text],i)=><section id={'tutorial-step-'+i} key={title}><h3>{title}</h3><p>{text}</p>{i===0&&<TutorialExample kind={liveSample.material}/>}</section>)}</div><ActionBar kind="tutorial" go={go} guest={state==='guest'} failOnAction={state==='action-error'}/><Comments kind={'tutorial-'+item} go={go} guest={state==='guest'}/></>;
   if (item === 'product')
     return (
       <>
@@ -607,24 +614,7 @@ function Tutorial({ state, go }: Props) {
           <span>准备：产品主体图</span>
           <span>形式：图文</span>
         </div>
-        <div className="reading-toc">
-          <strong>目录</strong>
-          {['准备主体', '匹配光线', '复查边缘'].map((s, i) => (
-            <button
-              key={s}
-              type="button"
-              className={section === s ? 'active' : ''}
-              onClick={() => {
-                setSection(s);
-                document
-                  .getElementById(`reading-step-${i}`)
-                  ?.scrollIntoView({ behavior: 'smooth' });
-              }}
-            >
-              {String(i + 1).padStart(2, '0')} {s}
-            </button>
-          ))}
-        </div>
+        <TutorialChapterNav chapters={['准备主体', '匹配光线', '复查边缘'].map((title,i)=>({id:'reading-step-'+i,title}))}/>
         <div className="reading-prose">
           <h3 id="reading-step-0">01 准备主体</h3>
           <p>
@@ -671,24 +661,7 @@ function Tutorial({ state, go }: Props) {
         <span>准备：原图副本</span>
         <span>操作：部分步骤需电脑</span>
       </div>
-      <div className="reading-toc">
-        <strong>目录</strong>
-        {['准备素材', '判断破损', '逐处修复', '复查结果'].map((s, i) => (
-          <button
-            key={s}
-            type="button"
-            className={section === s ? 'active' : ''}
-            onClick={() => {
-              setSection(s);
-              document
-                .getElementById(`reading-step-${i}`)
-                ?.scrollIntoView({ behavior: 'smooth' });
-            }}
-          >
-            {String(i + 1).padStart(2, '0')} {s}
-          </button>
-        ))}
-      </div>
+      <TutorialChapterNav chapters={['准备素材', '判断破损', '逐处修复', '复查结果'].map((title,i)=>({id:'reading-step-'+i,title}))}/>
       <div className="reading-prose">
         <h3 id="reading-step-0">01 准备素材</h3>
         <p>保留一份未经修改的原图。尽量使用清晰扫描件，不直接覆盖唯一原件。</p>
@@ -737,69 +710,6 @@ function Tutorial({ state, go }: Props) {
   );
 }
 
-export const workAuthors: Record<string, string> = {
- 'repair-portrait':'修复笔记','repair-interior':'鹿与光','repair-color':'修复研究员','repair-pet':'小鹿',
-  girl: '周与斯',
-  cat: '小鹿',
-  perfume: '鹿与光',
-  portrait: '夏目川',
-  anime: 'Tide',
-  sea: '陈屿',
-  cup: '鹿与光',
-  underwater: '拾光',
-  interior: '林间',
-  dog: '小野',
-  restore: '林间',
-  headphones: 'Tide',
-  tram: '她与海',
-  writing: '林间',
-  letter: '林间',
-};
-const workVariants: Record<string, { title: string; description: string }> = {
- 'repair-portrait':{title:'人像修复：保留自然肤色',description:'人像修复练习，比较肤色与明暗，保留原有神态。'},
- 'repair-interior':{title:'空间照片修复练习',description:'修复背景中的杂乱边缘，保留空间光线。'},
- 'repair-color':{title:'角色图像修复与配色',description:'调整图像局部色彩，修复不自然的边缘。'},
- 'repair-pet':{title:'宠物照片细节修复',description:'保留毛发层次与表情，修复局部模糊。'},
-  letter:{title:'写给夏天的一封信',description:'把一个普通的下午，写成自己的故事。'},
-  headphones: {
-    title: '只听见风的声音',
-    description: '在日常声音里找到自己的节奏。',
-  },
-  tram: { title: '下一站，海边', description: '列车穿过城市，慢慢靠近海边。' },
-  restore: {
-    title: '旧照修复练习',
-    description: '保留人物原有神态，修复影响观看的旧照划痕。',
-  },
-  perfume: {
-    title: '一瓶夏日晴光',
-    description: '透明瓶身与暖色光线，让产品成为画面的焦点。',
-  },
-  cup: {
-    title: '柠檬与蓝花杯',
-    description: '清亮的色彩和日常器物，组成一张轻快的静物画面。',
-  },
-  girl: { title: '夏日的转角', description: '在街角留住夏日的光线与人物。' },
-  sea: { title: '日落之前', description: '记录海面与天空交界处的颜色。' },
-  cat: { title: '西瓜味的夏天', description: '一只猫和一个悠闲的夏日午后。' },
-  portrait: {
-    title: '把阳光留在眼睛里',
-    description: '观察光线如何落在人物面部。',
-  },
-  anime: {
-    title: '风从蓝色花间经过',
-    description: '用蓝色花与角色轮廓表现风的方向。',
-  },
-  underwater: {
-    title: '沉入一场蓝色的梦',
-    description: '表现水下光线与层次。',
-  },
-  interior: {
-    title: '在海边住一下午',
-    description: '记录空间里自然形成的秩序。',
-  },
-  dog: { title: '快乐没有理由', description: '捕捉日常散步时的一瞬间。' },
-  writing: { title: '写作时刻', description: '用画面留住一个专注的下午。' },
-};
 const getWorkItem = () => {
   const requested =
     ({ 'work-image':'restore','work-video':'sea','work-text':'letter' } as Record<string,string>)[new URLSearchParams(window.location.search).get('state')||''] || new URLSearchParams(window.location.search).get('item') || 'restore';
@@ -810,7 +720,7 @@ const subscribeWorkItem = (onChange: () => void) => {
   return () => window.removeEventListener('popstate', onChange);
 };
 export function PCWorkLayout({media,info,discussion}:{media:React.ReactNode;info:React.ReactNode;discussion:React.ReactNode}){return <div className="pc-work-detail"><div className="pc-work-main"><section className="pc-work-stage" aria-label="作品内容">{media}</section><section className="pc-work-discussion" aria-label="作品讨论">{discussion}</section></div><aside className="pc-work-aside" aria-label="作品信息与操作"><div className="pc-work-info">{info}</div></aside></div>}
-export function WorkAuthor({name,go,date}:{name:string;go:Props['go'];date?:string}){return <div className="reading-work-pc-author"><Persona followable={name!=='我'} aside={date?date+' · 公开':name==='我'?'我的作品':undefined} name={name} go={go}/></div>}
+export function WorkAuthor({name,go,date,account}:{name:string;go:Props['go'];date?:string;account?:string}){return <div className="reading-work-pc-author"><Persona followable={name!=='我'} aside={date?date+' · 公开':name==='我'?'我的作品':undefined} name={name} account={account} go={go}/></div>}
 function Work({ state: requestedState, go }: Props) {
   const state=({'work-image':'normal','work-video':'video','work-text':'text'} as Record<string,string>)[requestedState]||requestedState;
   const db=useB();
@@ -821,6 +731,7 @@ function Work({ state: requestedState, go }: Props) {
     () => 'restore',
   );
   const publicWork=db.records.find(r=>r.id==='work-'+(workItem==='restore'?'1':workItem))?.public;
+  const counts={likes:communityWorkSamples.find(row=>row.id===workItem)?.likes};
   const work = {...workVariants[workItem],...(publicWork?{title:publicWork.title}:{})};
   const videoMode=state==='video'||workItem==='sea';
   const cover = detailState({
@@ -851,9 +762,9 @@ function Work({ state: requestedState, go }: Props) {
       ) : (
         <WorkMedia image={img(workItem)} title={work.title} images={workItem==='girl'?[img('girl'),img('interior'),img('cup'),img('sea')]:undefined}/>
       )}
-{(state==='text'||workItem==='letter')&&<article className="pc-work-text"><small>文本作品</small><h2>{work.title}</h2><p>海风穿过街角，晒热的石板路渐渐安静下来。我们把一天的好心情留在落日里，等下一次相遇。</p></article>}</>} info={<>      <h2 className="reading-title">{state === 'text' ? '写给夏天的一封信' : work.title}</h2>
+{(state==='text'||workItem==='letter')&&<article className="pc-work-text"><small>文本作品</small><h2>{work.title}</h2><p>{summerLetterBody}</p></article>}</>} info={<>      <h2 className="reading-title">{state === 'text' ? '写给夏天的一封信' : work.title}</h2>
       <div className="reading-work-pc-author"><Persona followable go={go} name={publicWork?.author||workAuthors[workItem] || '林间'} /></div>
-      <ActionBar kind="work" onComment={()=>document.querySelector('.pc-work-discussion')?.scrollIntoView({behavior:'smooth',block:'start'})} go={go} guest={state==='guest'} failOnAction={state==='action-error'}/>
+      <ActionBar kind="work" counts={counts} onComment={()=>document.querySelector('.pc-work-discussion')?.scrollIntoView({behavior:'smooth',block:'start'})} go={go} guest={state==='guest'} failOnAction={state==='action-error'}/>
 
       <p className="reading-prose">{work.description}</p>
       <div className="reading-inline reading-work-meta"><time>9月24日</time>
@@ -916,7 +827,7 @@ function Work({ state: requestedState, go }: Props) {
       <div className="reading-work-pc-author"><Persona go={go} name={publicWork?.author||workAuthors[workItem] || '林间'} /></div>
       {(state === 'text' || workItem === 'letter') && (
         <article className="reading-text-work">
-          <p>海风穿过街角，晒热的石板路渐渐安静下来。我们把一天的好心情留在落日里，等下一次相遇。</p>
+          <p>{summerLetterBody}</p>
         </article>
       )}
       <p className="reading-prose">{work.description}</p>
@@ -951,7 +862,7 @@ function Work({ state: requestedState, go }: Props) {
         </>
       )}
       <ActionBar
-        kind="work" onComment={openComments} primary={workCreationInfo[workItem]?{label:'一键同款',onClick:()=>{remixWork(workItem,state,go)}}:undefined}
+        kind="work" counts={counts} onComment={openComments} primary={workCreationInfo[workItem]?{label:'一键同款',onClick:()=>{remixWork(workItem,state,go)}}:undefined}
         go={go}
         guest={state === 'guest'}
         failOnAction={state === 'action-error'}
@@ -965,55 +876,7 @@ function Work({ state: requestedState, go }: Props) {
   );
 }
 
-const searchTypes = [
- {label:'AI 应用',target:'app?item=repair-color',title:'照片色彩修复',cover:'portrait'},
- {label:'专题',target:'topic?theme=repair',title:'人像修复练习',cover:'portrait'},
-  { label: '作品', target: 'work', title: '旧照修复练习', cover: 'restore' },
-  {
-    label: '帖子',
-    target: 'post',
-    title: '给旧照片修复时，我先做了这三件事',
-    cover: 'restore',
-  },
-  {
-    label: '教程',
-    target: 'tutorial',
-    title: '旧照片修复：从判断破损到复查',
-    cover: 'restore',
-  },
-  {
-    label: '教程',
-    target: 'tutorial?item=product',
-    title: '产品背景与光线的搭配',
-    cover: 'perfume',
-  },
-  {
-    label: 'AI 应用',
-    target: 'app?item=copy',
-    title: '文案改写',
-    cover: 'writing',
-  },
-  {
-    label: 'AI 应用',
-    target: 'app?item=restore',
-    title: '照片修复',
-    cover: 'restore',
-  },
-  {
-    label: 'AI 应用',
-    target: 'app?item=background',
-    title: '产品换背景',
-    cover: 'perfume',
-  },
-  {
-    label: '专题',
-    target: 'topic?theme=restore',
-    title: '图像修复',
-    cover: 'restore',
-  },
-  { label: '圈子', target: 'circle', title: '影像练习圈', cover: 'restore' },
-  { label: '作者', target: 'author', title: '林间', cover: 'girl' },
-];
+const searchTypes = ['作品', '帖子', '教程', '专题', '圈子', '作者'];
 function SearchContinuation({load}:{load:()=>void}) {
   const ref=useRef<HTMLDivElement>(null);
   useEffect(()=>{
@@ -1031,6 +894,7 @@ function Search({ state, go }: Props) {
   const [searchSlot,setSearchSlot]=useState<HTMLElement|null>(null);
   useEffect(()=>{setSearchSlot(document.getElementById('community-search-slot'))},[]);
   const db=useB();
+  const {visibleThemes}=usePublicTopicDirectory(db.records);
   const source =
     typeof window === 'undefined'
       ? ''
@@ -1065,30 +929,36 @@ function Search({ state, go }: Props) {
       (state==='search-results'?'修复':state==='search-no-results'?'不存在的创作关键词':state==='idle'?'':old?.submitted) ??
       (['empty','error'].includes(state) ? '修复' : ''),
     scope =
-      chosen ?? (['作品','帖子','教程','AI 应用','专题','圈子','作者'].includes(old?.scope) ? old.scope : (source === 'community' ? '帖子' : '作品'));
+      chosen ?? (searchTypes.includes(old?.scope) ? old.scope : (source === 'community' ? '帖子' : '作品'));
   const persist = (q: string, term: string, sc: string) =>
     sessionStorage.setItem(
       'cp-search-' + source,
       JSON.stringify({ query: q, submitted: term, scope: sc }),
     );
-  const visiblePosts=samplePosts.filter(p=>(p.id!=='restore'||db.records.find(r=>r.id==='post-1')?.publicStatus==='公开'));
-  const visibleAuthors=Array.from(new Set([...visiblePosts.map(p=>p.author),...Object.entries(workAuthors).filter(([id])=>id!=='restore'||db.records.find(r=>r.id==='work-1')?.publicStatus==='公开').map(([,name])=>name)]));
-  const dynamicTypes=[...searchTypes.filter(x=>!['作品','帖子','教程','圈子','作者'].includes(x.label)),...Object.entries(workVariants).filter(([id])=>id!=='restore'||db.records.find(r=>r.id==='work-1')?.publicStatus==='公开').map(([id,w])=>({label:'作品',target:'work?item='+id,title:w.title,cover:id,summary:w.description})),...communityTutorials.filter(t=>t.id!=='restore'||db.records.find(r=>r.id==='tutorial-1')?.publicStatus==='公开').map(t=>({label:'教程',target:'tutorial?item='+t.id,title:t.title,cover:t.cover,summary:t.sections.flat().join(' ')})),...visiblePosts.map(p=>({label:'帖子',target:postTarget(p.id),title:p.title,cover:p.image,summary:p.summary})),...currentCircles().filter(c=>!closedCircle(c.id)).map(c=>({label:'圈子',target:circleTarget(c.id),title:c.name,cover:c.cover,summary:c.description})),...visibleAuthors.map(name=>({label:'作者',target:'author?name='+encodeURIComponent(name),title:name,cover:'girl',summary:''}))];
-  const matches = dynamicTypes.filter(
-    (x) =>
-      (x.target!=='work'||db.records.find(r=>r.id==='work-1')?.publicStatus==='公开')&&
-      (x.target!=='tutorial'||db.records.find(r=>r.id==='tutorial-1')?.publicStatus==='公开')&&
-      (x.target!=='topic?theme=restore'||db.records.find(r=>r.id==='tutorial-1')?.publicStatus==='公开')&&
-      (x.target!=='app?item=copy'||db.records.find(r=>r.id==='app-1')?.publicStatus==='公开')&&
-      !hiddenPublicTarget(x.target)&&(x.label === scope) &&
-      searchRank(x.title,'summary' in x?String(x.summary):'',submitted)<99,
-  );
-  matches.sort((a,b)=>searchRank(a.title,'summary' in a?String(a.summary):'',submitted)-searchRank(b.title,'summary' in b?String(b.summary):'',submitted)||a.target.localeCompare(b.target));
-  const types = ['作品', '帖子', '教程', 'AI 应用', '专题', '圈子', '作者'];
-  const ordered =
-    source === 'community'
-      ? ['帖子', '教程', '圈子', '作品', 'AI 应用', '专题', '作者']
-      : types;
+  const visiblePosts=publicPostRows(db.records).filter(post=>!hiddenPublicTarget(postTarget(post.id)));
+  const visibleWorks=discoverableWorks(db.records);
+  const visibleTutorials=publicTutorialRows(db.records,communityTutorials);
+  const visibleAuthors=Array.from(new Set([...visiblePosts.map(post=>post.author),...visibleWorks.map(work=>work.author)].filter(Boolean)));
+  const dynamicTypes=[
+    ...visibleThemes.map(([cover,title,summary,target])=>({label:'专题',target,title,cover,summary})),
+    ...visibleWorks.map(work=>({label:'作品',target:work.target||'work?item='+work.id,title:work.title,cover:work.image||'',summary:work.summary||''})),
+    ...visibleTutorials.map(t=>{
+      const published=db.records.find(r=>r.id===tutorialRecordId(t.id))?.public;
+      return {label:'教程',target:t.target||'tutorial?item='+t.id,title:t.title,cover:t.cover,
+        summary:[t.summary,...(published?published.body.map(b=>b.text):t.sections.flat())].filter(Boolean).join(' ')};
+    }),
+    ...visiblePosts.map(post=>({label:'帖子',target:postTarget(post.id),title:post.title,cover:post.image,summary:[post.summary,...post.body].filter(Boolean).join(' ')})),
+    ...currentCircles().filter(c=>!closedCircle(c.id)).map(c=>({label:'圈子',target:circleTarget(c.id),title:c.name,cover:c.cover,summary:c.description})),
+    ...visibleAuthors.map(name=>({label:'作者',target:'author?name='+encodeURIComponent(name),title:name,cover:publicAuthorPhoto(name,db.records),summary:''})),
+  ];
+  const rank=(result:{title:string;summary?:string})=>searchRank(result.title,result.summary||'',submitted);
+  const ranked = dynamicTypes.filter(x=>!hiddenPublicTarget(x.target)&&rank(x)<99)
+    .sort((a,b)=>rank(a)-rank(b)||a.target.localeCompare(b.target));
+  const matches = ranked.filter(x=>x.label===scope);
+  const ordered = source === 'community' ? ['帖子', '教程', '圈子', '作品', '专题', '作者'] : searchTypes;
+  const selectScope=(type:string)=>{setChosen(type);persist(query,submitted,type);};
+  const matchingScopes=ordered.filter(type=>type!==scope&&ranked.some(result=>result.label===type));
+  const resetSearch=()=>{setTyped('');setSent('');setSearchError('');persist('','',scope);};
   const searchForm=(<form
         className="reading-search"
         onSubmit={(e) => {
@@ -1116,14 +986,12 @@ function Search({ state, go }: Props) {
     <>
       {searchSlot?createPortal(searchForm,searchSlot):searchForm}{searchError&&<p role="alert" className="reading-feedback">{searchError}</p>}
       {submitted&&<div className="reading-tabs search-result-tabs" aria-label="搜索结果分类">
-        {types.map((t) => (
+        {searchTypes.map((t) => (
           <button
             key={t}
             className={t === scope ? 'active' : ''}
-            onClick={() => {
-              setChosen(t);
-              persist(query, submitted, t);
-            }}
+            aria-pressed={t===scope}
+            onClick={() => selectScope(t)}
           >
             {t}
           </button>
@@ -1134,7 +1002,14 @@ function Search({ state, go }: Props) {
       ) : state === 'error' && !retried ? (
         <section className="search-empty" role="status"><span className="search-empty-icon"><Icon name="search"/></span><h2>暂时无法搜索</h2><p>请稍后再试</p><button onClick={()=>setRetried(true)}>重新加载</button></section>
       ) : (state === 'empty'&&!retried) || !matches.length ? (
-        <section className="search-empty" role="status"><span className="search-empty-icon"><Icon name="search"/></span><h2>暂无相关结果</h2></section>
+        <section className="search-empty">
+          <span className="search-empty-icon"><Icon name="search"/></span>
+          <div role="status"><h2>「{scope}」暂无相关结果</h2><p>{matchingScopes.length&&!matches.length?'以下类别有相关内容。':'换个关键词，或清空后查看推荐搜索。'}</p></div>
+          <div className="search-empty-actions">
+            {!matches.length&&matchingScopes.map(type=><button key={type} onClick={()=>selectScope(type)}>查看{type}</button>)}
+            <button onClick={resetSearch}>清空搜索</button>
+          </div>
+        </section>
       ) : (
         <>
           {ordered.map((t) => {
@@ -1142,15 +1017,17 @@ function Search({ state, go }: Props) {
             return list.length ? (
               <section className="reading-result-group" key={t}>
                 
-                <div className={'search-native-list search-native-'+({'作品':'works','帖子':'posts','教程':'tutorials','AI 应用':'apps','专题':'topics','圈子':'circles','作者':'authors'}[t])}>
-                {t==='作品'?<WorkFeed searchQuery={submitted} items={list.slice(0,searchCounts[t]||4).map(x=>({id:x.cover,title:x.title,summary:searchSnippet('summary' in x?String(x.summary):'',submitted),author:workAuthors[x.cover]||'林间',target:x.target,image:img(x.cover),ratio:workRatios[searchWorkCovers[x.cover]||x.cover],likes:18+list.indexOf(x)*7,type:x.cover==='sea'?'视频':x.cover==='letter'?'文字':'图片'}))} go={go}/>:list.slice(0,searchCounts[t]||4).map(x=>{
- const post=samplePosts.find(p=>postTarget(p.id)===x.target);
- if(t==='帖子'&&post)return <article className="cl-post" key={x.target}><button className="cl-author" onClick={()=>go('author?name='+encodeURIComponent(post.author))}><img src={img('portrait')} alt=""/><span><strong>{post.author}</strong><small>{post.date}</small></span></button><button className="cl-post-copy" onClick={()=>go(x.target)}><p>{<SearchHighlight text={x.title} query={submitted}/>}</p><span>{<SearchHighlight text={searchSnippet(post.summary,submitted)} query={submitted}/>}</span></button><button className="cl-post-media" onClick={()=>go(x.target)}><img src={img(x.cover)} alt={x.title}/></button><ActionBar kind="post" target={x.target} title={x.title} go={go} onComment={()=>go(x.target+'&discussion=1')}/></article>;
- if(t==='教程')return <button className="cl-tutorial" key={x.target} onClick={()=>go(x.target)}><img className="cl-tutorial-cover" src={img(x.cover)} alt=""/><span><strong>{<SearchHighlight text={x.title} query={submitted}/>}</strong><small><SearchHighlight text={searchSnippet('summary' in x?String(x.summary):'',submitted)} query={submitted}/></small><small>教程 · {communityTutorials.find(item=>'tutorial?item='+item.id===x.target)?.topic||'创作技巧'}</small></span><Icon name="arrow-right-s"/></button>;
- if(t==='AI 应用')return <button className="cp-app-effect" key={x.target} onClick={()=>go(x.target)}><img src={img(x.cover)} alt=""/><span className="cp-app-caption"><strong>{<SearchHighlight text={x.title} query={submitted}/>}</strong>{x.target==='app?item=restore'&&<small>暂不可用</small>}</span></button>;
+                <div className={'search-native-list search-native-'+({'作品':'works','帖子':'posts','教程':'tutorials','专题':'topics','圈子':'circles','作者':'authors'}[t])}>
+                {t==='作品'?<WorkFeed searchQuery={submitted} items={list.slice(0,searchCounts[t]||4).flatMap(result=>{
+                  const work=visibleWorks.find(item=>item.target===result.target);
+                  return work?[{...work,summary:searchSnippet(result.summary||'',submitted)}]:[];
+                })} go={go}/>:list.slice(0,searchCounts[t]||4).map(x=>{
+ const post=t==='帖子'?visiblePosts.find(p=>postTarget(p.id)===x.target):undefined;
+ if(post)return <article className="cl-post" key={x.target}><button className="cl-author" onClick={()=>go('author?name='+encodeURIComponent(post.author))}><AuthorPortrait name={post.author} photo={publicAuthorPhoto(post.author,db.records)}/><span><strong>{post.author}</strong><small>{post.date}</small></span></button><button className="cl-post-copy" onClick={()=>go(x.target)}><p>{<SearchHighlight text={x.title} query={submitted}/>}</p><span>{<SearchHighlight text={searchSnippet(x.summary||'',submitted)} query={submitted}/>}</span></button>{x.cover&&<button className="cl-post-media" onClick={()=>go(x.target)}><img src={img(x.cover)} alt={x.title}/></button>}<ActionBar kind="post" target={x.target} title={x.title} go={go} onComment={()=>go(x.target+'&discussion=1')}/></article>;
+ if(t==='教程')return <button className="cl-tutorial" key={x.target} onClick={()=>go(x.target)}><TutorialMaterial className="cl-tutorial-cover" compact kind={visibleTutorials.find(item=>item.target===x.target)?.material} cover={x.cover}/><span><strong><SearchHighlight text={x.title} query={submitted}/></strong><small><SearchHighlight text={searchSnippet(x.summary||'',submitted)} query={submitted}/></small><small>教程 · {visibleTutorials.find(item=>item.target===x.target)?.topic||'创作技巧'}</small></span><Icon name="arrow-right-s"/></button>;
  if(t==='专题')return <button className="search-topic-native" key={x.target} onClick={()=>go(x.target)}><img src={img(x.cover)} alt=""/><strong>{<SearchHighlight text={x.title} query={submitted}/>}</strong></button>;
  if(t==='圈子')return <button className="circle-list-card" key={x.target} onClick={()=>go(x.target)}><img src={img(x.cover)} alt=""/><span className="circle-list-copy"><strong>{<SearchHighlight text={x.title} query={submitted}/>}</strong><span>{<SearchHighlight text={searchSnippet('summary' in x?String(x.summary):'',submitted)} query={submitted}/>}</span><small>{({repair:326,image:1286,visual:963,writing:742,film:618,life:525,character:409} as Record<string,number>)[currentCircles().find(c=>circleTarget(c.id)===x.target)?.id||'']?.toLocaleString()||128} 人加入</small></span><span className="circle-list-arrow">›</span></button>;
- return <button className="search-author-native" key={x.target} onClick={()=>go(x.target)}><img src={img(x.cover)} alt=""/><span><strong>{<SearchHighlight text={x.title} query={submitted}/>}</strong><small>查看作者主页</small></span><Icon name="arrow-right-s"/></button>;
+ return <button className="search-author-native" key={x.target} onClick={()=>go(x.target)}><AuthorPortrait name={x.title} photo={x.cover}/><span><strong>{<SearchHighlight text={x.title} query={submitted}/>}</strong><small>查看作者主页</small></span><Icon name="arrow-right-s"/></button>;
  })}</div>
  {list.length>(searchCounts[t]||4)&&<SearchContinuation key={t+':'+(searchCounts[t]||4)} load={()=>increase(t)}/>}
               </section>
@@ -1166,31 +1043,34 @@ function Author({ state, go }: Props) {
   const db=useB();
   const desktop=useSyncExternalStore(()=>()=>{},()=>new URLSearchParams(location.search).get('device')==='pc',()=>false);
   const query=new URLSearchParams(typeof window==='undefined'?'':location.search);
-  const ownProfile=query.get('account')===currentAccountId();
-  const name=ownProfile?(sessionStorage.getItem('cp-profile-name')||'林间'):(query.get('name')||'林间');
+  const byline=query.get('name')||'林间';
+  const account=canonicalAuthorId(byline,query.get('account'));
+  const ownProfile=Boolean(query.get('account')&&account===currentAccountId()&&signedIn());
+  const accountName=account?readAccountRecord(account)?.name:undefined;
+  const name=(ownProfile&&sessionStorage.getItem('cp-profile-name'))||accountName||query.get('name')||(account?'社区作者':'林间');
+  const originalSample=account===defaultAccountId;
+  const identity={account,name};
+  const avatar=ownProfile?sessionStorage.getItem('cp-profile-avatar')||(originalSample?img('portrait'):''):publicAuthorPhoto(name,db.records,account);
+  const managedPosts=useContentModel().records;
+  const visible=visibleAuthorContent(identity,db.records,managedPosts);
+  const {posts:publicPosts,works:authorWorks}=visible;
+  const receivedLikes=useReceivedLikes(identity,visible,managedPosts);
   const [tab, setTab] = useState('作品');
-  const [following, setFollowing] = useState(false);
-  useEffect(()=>{setFollowing(followedAuthor(name))},[name]);
+  const following=useSyncExternalStore(subscribeAuthorFollowing,()=>signedIn()&&followedAuthor(name),()=>false);
   const [notice, setNotice] = useState('');
   const cover = detailState({ page: 'author', state, go });
   if (cover) return cover;
-  const publicPosts = publicPostRows(db.records).filter(p=>p.author===name);
-  // Public post associations establish participation; private account memberships are never read here.
   const participatingCircles = currentCircles().filter(c=>!closedCircle(c.id)&&publicPosts.some(p=>p.circle===c.name));
-  const items: Record<
-    string,
-    { title: string; cover: string; target: string }[]
-  > = {
-    作品: Object.entries(workAuthors)
-      .filter(([id,author])=>(db.records.find(r=>r.id==='work-'+(id==='restore'?'1':id))?.public?.author||author)===name&&(!db.records.find(r=>r.id==='work-'+(id==='restore'?'1':id))||db.records.find(r=>r.id==='work-'+(id==='restore'?'1':id))?.publicStatus==='公开'))
-      .map(([id])=>({title:db.records.find(r=>r.id==='work-'+(id==='restore'?'1':id))?.public?.title||workVariants[id].title,cover:id==='letter'?'writing':id,target:'work?item='+id+(id==='sea'?'&state=video':'')})),
+  const bio=(ownProfile&&sessionStorage.getItem('cp-profile-bio'))||(originalSample?'记录影像与日常创作的练习，分享作品背后的提示词、参考素材与尝试过程。':'');
+  const items:Record<string,{title:string;cover:string;target:string}[]>={
+    作品:authorWorks.map(work=>({title:work.title,cover:work.image||'',target:work.target||'work?item='+work.id})),
     帖子: publicPosts.map(p=>({title:p.title,cover:p.image,target:postTarget(p.id)})),
   };
   return (
     <>
       <Head title="作者主页" go={go} back="community" />
       <section className="author-public-profile"><div className="reading-author">
-        {ownProfile?<MemberAvatar large badge src={sessionStorage.getItem('cp-profile-avatar')||'/home-prototype/portrait.png'}/>:<span className="reading-avatar large">{name.slice(0, 1)}</span>}
+        {ownProfile&&avatar?<MemberAvatar large badge src={avatar}/>:<span className="reading-avatar large"><AuthorPortrait name={name} photo={avatar}/></span>}
         <div>
           <h2>{name}</h2>
           <p>AI 创作分享者</p>
@@ -1201,7 +1081,6 @@ function Author({ state, go }: Props) {
                 loginFor(go);
                 return;
               }
-              setFollowing(!following);
               setAuthorFollowing(name,!following);
               setNotice('');
             }}
@@ -1209,8 +1088,8 @@ function Author({ state, go }: Props) {
             {following ? '已关注' : '关注'}
           </Button>}
       </div>
-      <p className="author-public-bio">{name==='林间'?'记录影像与日常创作的练习，分享作品背后的提示词、参考素材与尝试过程。':'分享 AI 创作中的作品、灵感与实践记录。'}</p>
-      <div className="author-public-stats" aria-label="作者公开数据"><div><strong>128</strong><span>获赞</span></div><div><strong>24</strong><span>关注</span></div><div><strong>{following?37:36}</strong><span>粉丝</span></div><div><strong>{Object.values(items).reduce((total,list)=>total+list.length,0)}</strong><span>公开内容</span></div></div>
+      {bio&&<p className="author-public-bio">{bio}</p>}
+      <div className="author-public-stats" aria-label="作者公开数据"><div><strong title={receivedLikesDescription(receivedLikes)}>{receivedLikes}</strong><span>获赞</span></div><div><strong>{ownProfile?followingCount():originalSample?24:0}</strong><span>关注</span></div><div><strong>{originalSample?(following&&!ownProfile?37:36):Number(following&&!ownProfile)}</strong><span>粉丝</span></div><div><strong>{Object.values(items).reduce((total,list)=>total+list.length,0)}</strong><span>公开内容</span></div></div>
       </section>
       {notice && <p className="reading-feedback">{notice}</p>}
       <div className="reading-tabs author-public-tabs">
@@ -1228,7 +1107,7 @@ function Author({ state, go }: Props) {
       {state === 'empty' || items[tab].length === 0 ? (
         <Panel title={`暂无公开${tab}`} body="可以查看作者的其他公开栏目。" />
       ) : (
-        tab==='作品'?<WorkFeed items={items[tab].map((x,index)=>({id:new URLSearchParams(x.target.split('?')[1]).get('item')||x.cover,title:x.title,author:name,image:img(x.cover),likes:[128,96,72,54][index%4],type:x.target.includes('item=letter')?'文字':x.cover==='sea'?'视频':'图片',target:x.target}))} go={go}/>:!desktop?<div className="author-content-feed is-posts">{items[tab].map(x=><button key={x.target} onClick={()=>go(x.target)}><strong>{x.title}</strong><img src={img(x.cover)} alt=""/></button>)}</div>:<div className="author-posts-layout"><div className="author-posts-reading">{publicPosts.map(post=><article className={'author-post-reading'+(post.image?' has-media':'')} key={post.id}><button className="author-post-copy" onClick={()=>go(postTarget(post.id))}><strong>{post.title}</strong><p>{post.summary}</p></button>{post.image&&<PostImageGallery compact images={postImages(post.id,post.image)} title={post.title}/>}<div className="author-post-context">{post.circle&&participatingCircles.some(c=>c.name===post.circle)&&<button onClick={()=>go(circleTarget(participatingCircles.find(c=>c.name===post.circle)!.id))}># {post.circle}</button>}<time>{post.date}</time></div><ActionBar kind="post" target={postTarget(post.id)} title={post.title} go={go} guest={state==='guest'} onComment={()=>go(postTarget(post.id)+'&discussion=1')} counts={{likes:36+samplePosts.indexOf(post)*17,favorites:8+samplePosts.indexOf(post)*3,comments:7}}/></article>)}</div><aside className="author-participating-circles" aria-label="参与的圈子"><h3>参与的圈子</h3>{participatingCircles.length?participatingCircles.map(circle=><button key={circle.id} onClick={()=>go(circleTarget(circle.id))}><img src={img(circle.cover)} alt=""/><span><strong>{circle.name}</strong><small>{circle.description}</small></span></button>):<p>暂无公开圈子记录</p>}</aside></div>
+        tab==='作品'?<WorkFeed items={authorWorks} go={go}/>:!desktop?<div className="author-content-feed is-posts">{items[tab].map(x=><button key={x.target} onClick={()=>go(x.target)}><strong>{x.title}</strong><img src={img(x.cover)} alt=""/></button>)}</div>:<div className="author-posts-layout"><div className="author-posts-reading">{publicPosts.map(post=><article className={'author-post-reading'+(post.image?' has-media':'')} key={post.id}><button className="author-post-copy" onClick={()=>go(postTarget(post.id))}><strong>{post.title}</strong><p>{post.summary}</p></button>{post.image&&<PostImageGallery compact images={postImages(post.image)} title={post.title}/>}<div className="author-post-context">{post.circle&&participatingCircles.some(c=>c.name===post.circle)&&<button onClick={()=>go(circleTarget(participatingCircles.find(c=>c.name===post.circle)!.id))}># {post.circle}</button>}<time>{post.date}</time></div><ActionBar kind="post" target={postTarget(post.id)} title={post.title} go={go} guest={state==='guest'} onComment={()=>go(postTarget(post.id)+'&discussion=1')} counts={{likes:36+samplePosts.indexOf(post)*17,favorites:8+samplePosts.indexOf(post)*3,comments:7}}/></article>)}</div><aside className="author-participating-circles" aria-label="参与的圈子"><h3>参与的圈子</h3>{participatingCircles.length?participatingCircles.map(circle=><button key={circle.id} onClick={()=>go(circleTarget(circle.id))}><img src={img(circle.cover)} alt=""/><span><strong>{circle.name}</strong><small>{circle.description}</small></span></button>):<p>暂无公开圈子记录</p>}</aside></div>
       )}
     </>
   );
@@ -1236,9 +1115,10 @@ function Author({ state, go }: Props) {
 
 function ManagedContentDetail({go}: {go:Props['go']}) {
   const id=typeof window==='undefined'?'':new URLSearchParams(window.location.search).get('owned');
+  if(!signedIn())return <Panel title="登录后查看本人内容" action="登录" onAction={()=>loginFor(go)}/>;
   let record:{id?:string;title?:string;body?:string;caseNote?:string;creationPrompt?:string;status?:string;reason?:string;media?:{url:string;type:string}[]}|null=null;
-  try{record=JSON.parse((typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('ownedScope')==='unscoped'?window.sessionStorage.getItem('cp-owned-detail'):sessionStorage.getItem('cp-owned-detail'))||'null');}catch{}
-  if(!record||record.id!==id)return <Panel title="内容暂不可访问" action="返回我的内容" onAction={()=>go('my-content')}/>;
+  try{record=JSON.parse(sessionStorage.getItem('cp-owned-detail:'+id)||sessionStorage.getItem('cp-owned-detail')||'null');}catch{}
+  if(!record||record.id!==id)return <Panel title="内容暂不可访问" action="返回我的内容" onAction={()=>go('mine?panel=content')}/>;
   if(new URLSearchParams(location.search).get('device')==='pc'&&new URLSearchParams(location.search).get('page')==='work')return <PCWorkLayout media={<>{record.media?.some(m=>m.type.startsWith('video'))?record.media.filter(m=>m.type.startsWith('video')).map((m,i)=><video key={i} src={m.url} controls className="cp-cover"/>):!!record.media?.length&&<WorkMedia image={record.media[0].url} images={record.media.map(m=>m.url)} title={record.title||'作品'}/>}{!record.media?.length&&<article className="pc-work-text"><p>{record.body}</p></article>}</>} info={<><h2 className="reading-title">{record.title||'未命名作品'}</h2><WorkAuthor name="我" go={go}/><ActionBar kind="work" go={go} onComment={()=>document.querySelector('.pc-work-discussion')?.scrollIntoView({behavior:'smooth'})}/><p className="reading-muted">{record.status==='public'?'已公开':record.status==='rejected'?'未通过':record.status==='removed'?'已下架':record.status==='banned'?'已封禁':'审核中'}</p>{!!record.media?.length&&record.body&&<p className="reading-prose">{record.body}</p>}<p className="reading-prose">{record.caseNote}</p><section className="wd-generation"><h3>提示词</h3><p>{record.creationPrompt||'提示词暂不可用'}</p>{record.creationPrompt&&<button onClick={()=>navigator.clipboard.writeText(record.creationPrompt!)}>复制</button>}</section>{record.reason&&['rejected','removed','banned'].includes(record.status||'')&&<p>{record.reason}</p>}</>} discussion={<Comments inline kind={'work-'+id} go={go}/>}/>;
   return <article className="reading-page"><h2 className="reading-title">{record.title||'未命名内容'}</h2><p className="reading-muted">{record.status==='public'?'已公开':record.status==='rejected'?'未通过':record.status==='removed'?'已下架':record.status==='banned'?'已封禁':'审核中'}</p>{record.media?.map((m,i)=>m.type.startsWith('video')?<video key={i} src={m.url} controls className="cp-cover"/>:<img key={i} src={m.url} className="cp-cover" alt=""/>)}<div className="reading-prose">{record.body&&<p>{record.body}</p>}{record.caseNote&&<p>{record.caseNote}</p>}{record.creationPrompt&&<><h3>创作提示词</h3><p>{record.creationPrompt}</p></>}{record.reason&&['rejected','removed','banned'].includes(record.status||'')&&<p>{record.reason}</p>}</div></article>;
 }

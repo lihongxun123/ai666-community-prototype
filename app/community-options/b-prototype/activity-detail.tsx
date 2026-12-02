@@ -41,6 +41,7 @@ type Props = {
   onEdit: () => void;
   onBack: () => void;
   readOnly?: boolean;
+  initialTab?: 'overview' | 'tasks';
   onDelete?: () => void;
   canDelete?: boolean;
 };
@@ -263,11 +264,12 @@ export function ActivityDetail({
   onEdit,
   onBack,
   readOnly = false,
+  initialTab = 'overview',
   onDelete,
   canDelete = false,
 }: Props) {
   const { message, modal } = App.useApp();
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useState<string>(initialTab);
   const [rows, setRows] = useState(() => readOperations());
   const [now] = useState(() => Date.now());
   const navigating = useRef(false);

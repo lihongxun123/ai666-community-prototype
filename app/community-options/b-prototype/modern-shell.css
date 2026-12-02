@@ -1,3 +1,139 @@
 .bp-modern{background:#f5f5f5;color:#262626}.bp-modern .bp-header{background:#ffffff;border-color:#e8e8e8;color:#262626;height:56px}.bp-modern .bp-crumb{margin:0 12px;color:#666}.bp-modern .bp-main>main{max-width:none;padding:24px;min-width:0}.bp-modern .bp-main h1{font-size:20px;color:#262626;margin:0}.bp-modern .bp-nav button,.bp-modern .bp-location button{font:inherit;cursor:pointer;border-radius:4px}.bp-modern .bp-nav button{border:0;background:transparent}.bp-modern .bp-location button{border:1px solid #91caff}.bp-shell.bp-nav-layout .bp-nav button.active{background:#e6f4ff;color:#1677ff}.bp-shell.bp-nav-layout .bp-nav button:hover{background:#fafafa;color:#0958d9}.bp-modern .ant-table-wrapper{min-width:0}.bp-modern .bp-nav{scrollbar-color:#d9d9d9 transparent}@media(max-width:1280px){.bp-modern .bp-main>main{padding:20px}}
 
-.bp-shell .bp-nav nav button[aria-current="page"]{background:#edf3fc;color:#254f8c;box-shadow:inset 3px 0 #3e72b9}.bp-shell .bp-nav button:focus-visible,.bp-shell .bp-location button:focus-visible{outline:2px solid #567dac;outline-offset:-2px}.um-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.bp-modern .ant-table-cell{font-variant-numeric:tabular-nums}
+.um-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+.bp-shell.bp-nav-layout {
+  --bp-workspace: #f5f6f8;
+  --bp-hairline: #e4e7ec;
+  --bp-muted: #596579;
+  --bp-accent: #0b59bd;
+  --bp-current: #eaf0f8;
+  background: var(--bp-workspace);
+}
+.bp-shell.bp-nav-layout .bp-nav,
+.bp-shell.bp-nav-layout .bp-header,
+.bp-shell.bp-nav-layout .bp-location {
+  border-color: var(--bp-hairline);
+}
+.bp-shell.bp-nav-layout .bp-brand {
+  font-size: 19px;
+  font-weight: 600;
+  padding-bottom: 20px;
+}
+.bp-shell.bp-nav-layout .bp-brand span {
+  color: var(--bp-muted);
+}
+.bp-shell.bp-nav-layout .bp-nav section {
+  margin: 0 0 8px;
+}
+.bp-shell.bp-nav-layout .bp-nav nav button {
+  margin: 0;
+  padding: 6px 12px 6px 16px;
+  color: #404957;
+}
+.bp-shell.bp-nav-layout .bp-nav nav .bp-nav-group {
+  padding-inline: 12px;
+  font-weight: 600;
+  color: #262c35;
+}
+.bp-shell.bp-nav-layout .bp-nav nav .bp-nav-group span:last-child {
+  color: var(--bp-muted);
+}
+.bp-shell.bp-nav-layout .bp-nav nav button:hover {
+  background: #f1f3f6;
+}
+.bp-shell.bp-nav-layout .bp-nav nav button[aria-current="page"] {
+  background: var(--bp-current);
+  color: #244875;
+  font-weight: 600;
+}
+.bp-shell .bp-nav button:focus-visible,
+.bp-shell .bp-location button:focus-visible {
+  outline: 2px solid var(--bp-accent, #0b59bd);
+  outline-offset: -2px;
+}
+.bp-shell.bp-nav-layout .bp-identity i {
+  background: #f0f2f5;
+  color: var(--bp-muted);
+}
+.bp-shell.bp-nav-layout .bp-location button {
+  align-self: stretch;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 4px 4px 2px;
+  color: var(--bp-muted);
+}
+.bp-shell.bp-nav-layout .bp-location button:hover,
+.bp-shell.bp-nav-layout .bp-location button[aria-current="page"] {
+  color: #244875;
+}
+.bp-shell.bp-nav-layout .bp-location button[aria-current="page"] {
+  border-bottom-color: var(--bp-accent);
+  font-weight: 600;
+}
+.bp-shell .ant-table-cell {
+  font-variant-numeric: tabular-nums;
+}
+.bp-modern .ant-table-thead > tr > th {
+  background: #f5f7fa;
+  color: #404957;
+}
+.bp-modern .ant-table-tbody > tr > td.ant-table-cell-row-hover {
+  background: #f5f8fc;
+}
+/* Ant uses shade 7 for text on filled and outlined preset tags. Scope it to
+   tags, including portaled drawers, so disabled and solid states keep their own tokens. */
+body:has(.bp-shell) .ant-tag.ant-tag-green { --ant-green-7: #246522; }
+body:has(.bp-shell) .ant-tag.ant-tag-red { --ant-red-7: #a72429; }
+body:has(.bp-shell) .ant-tag.ant-tag-orange { --ant-orange-7: #93451f; }
+body:has(.bp-shell) .ant-tag.ant-tag-gold { --ant-gold-7: #775405; }
+body:has(.bp-shell) .ant-tag.ant-tag-blue { --ant-blue-7: #174f99; }
+.bp-shell .ant-typography-secondary,
+.bp-shell .am-muted,
+.bp-shell .cm-muted,
+.bp-shell .us-sub,
+.bp-shell .pm-muted {
+  color: #596579;
+}
+.bp-shell .ant-btn-link.ant-btn-dangerous,
+.bp-shell .wm .wm-link.wm-danger {
+  color: #a72429;
+}
+
+.bp-analytics-source {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  color: #49586d;
+  font-size: 12px;
+}
+.bp-analytics-frame {
+  position: relative;
+  min-height: 600px;
+}
+.bp-analytics-frame iframe {
+  display: block;
+  width: 100%;
+  height: calc(100vh - 165px);
+  min-height: 600px;
+  border: 0;
+}
+.bp-analytics-frame iframe.bp-analytics-frame-pending {
+  position: absolute;
+  inset: 0 auto auto 0;
+  visibility: hidden;
+}
+.bp-analytics-placeholder {
+  min-height: 320px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #49586d;
+  background: #fff;
+  border: 1px solid #e5eaf0;
+  border-radius: 4px;
+}

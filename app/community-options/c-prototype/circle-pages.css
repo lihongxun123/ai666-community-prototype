@@ -8,7 +8,7 @@
 .circle-list-section{margin-top:28px}
 .circle-section-heading,.circle-feed-heading{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:13px}
 .cp-root .circle-pages h2{margin:0;font-size:17px;font-weight:600}
-.circle-section-heading>span,.circle-feed-heading>span{font-size:12px;color:#999;white-space:nowrap}
+.circle-section-heading>span,.circle-feed-heading>span{font-size:12px;color:var(--cp-content-secondary);white-space:nowrap}
 .circle-card-grid{display:grid;grid-template-columns:1fr;gap:10px}
 .circle-list-card{display:flex;align-items:center;gap:13px;width:100%;padding:11px 0;text-align:left;background:#fff;border:0;border-radius:4px;color:inherit;min-height:105px;transition:background .15s}
 .circle-list-card:hover,.circle-list-card:focus-visible{background:#fcfcfc}
@@ -16,17 +16,17 @@
 .circle-list-copy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
 .circle-list-copy>strong{font-size:15px;font-weight:600;line-height:1.4}
 .circle-list-copy>span{font-size:12px;color:#666;line-height:1.45}
-.circle-list-copy>small{font-size:11px;color:#999}
+.circle-list-copy>small{font-size:11px;color:var(--cp-content-secondary)}
 .circle-list-arrow{color:#888;font-size:23px;line-height:1;white-space:nowrap}
 .circle-list-card:has(.circle-list-arrow:not(:empty)) .circle-list-arrow{font-size:12px}
-.circle-list-empty,.circle-state{padding:20px;background:#f7f7f7;border-radius:4px;color:#777;font-size:13px}
+.circle-list-empty,.circle-state{padding:20px;background:#f7f7f7;border-radius:4px;color:var(--cp-content-secondary, #625d58);font-size:13px}
 .circle-state{margin:16px 0}.circle-state strong{display:block;color:#222;font-size:15px}.circle-state p{margin:6px 0 0}.circle-state button{margin-top:12px;padding:9px 14px;border:0;background:#222;color:white;border-radius:4px}
 .circle-detail-intro{display:flex;align-items:flex-start;gap:12px;padding:4px 0 14px;border-bottom:1px solid #eaeaea}
 .circle-detail-avatar{display:block;width:64px;height:64px;object-fit:cover;border-radius:4px;flex:none;background:#eee}
 .circle-detail-copy{min-width:0;flex:1}
 .cp-root .circle-detail-copy h1{font-size:18px;line-height:1.35}
 .circle-detail-intro p{margin:3px 0;color:#646464;line-height:1.45;font-size:12px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.circle-member-count{font-size:12px;color:#999}
+.circle-member-count{font-size:12px;color:var(--cp-content-secondary)}
 .circle-join{flex:none;min-width:54px;padding:5px 8px;border-radius:4px;font-size:12px;min-height:30px}
 .circle-primary{background:#222;color:#fff;border:1px solid #222}
 .circle-secondary{background:#fff;color:#333;border:1px solid #dedede}
@@ -45,12 +45,12 @@
 .circle-feed-byline{display:flex;align-items:center;gap:9px;margin-bottom:10px}
 .circle-feed-avatar{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:#eee;color:#555;font-size:12px}
 .circle-feed-byline>span:last-child{display:flex;align-items:baseline;gap:8px}
-.circle-feed-byline strong{font-size:12px;font-weight:600}.circle-feed-byline small{font-size:11px;color:#999}
+.circle-feed-byline strong{font-size:12px;font-weight:600}.circle-feed-byline small{font-size:11px;color:var(--cp-content-secondary)}
 .circle-feed-open{display:block;width:100%;padding:0;text-align:left;background:none;border:0;color:inherit}
 .circle-feed-open>strong{display:block;font-size:16px;font-weight:600;line-height:1.45;margin-bottom:5px}
 .circle-feed-open>span{display:block;color:#666;font-size:13px;line-height:1.7}
 .circle-feed-open>img{display:block;width:100%;height:auto;object-fit:contain;border-radius:4px;margin-top:12px;background:#f3f3f3}
-.circle-feed-foot{display:flex;align-items:center;justify-content:space-between;margin-top:11px;font-size:11px;color:#999}
+.circle-feed-foot{display:flex;align-items:center;justify-content:space-between;margin-top:11px;font-size:11px;color:var(--cp-content-secondary)}
 .circle-feed-foot button{border:0;background:none;padding:3px 0;color:#666;font-size:12px}
 .circle-feed-foot button span{margin-left:3px}
 .circle-skeleton{height:260px;border-radius:4px;background:linear-gradient(90deg,#f3f3f3,#e9e9e9,#f3f3f3);background-size:200% 100%;animation:circle-shimmer 1.5s infinite}

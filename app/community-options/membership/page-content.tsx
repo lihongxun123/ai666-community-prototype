@@ -39,7 +39,7 @@ export function membershipDestination(source:string,returnTo:string,required?:nu
   return 'membership?'+query;
 }
 
-export function MembershipIdentity({go,editable=false}:{go:(target:string)=>void;editable?:boolean}){
+export function MembershipIdentity({go,avatarSrc,avatarInitial,growthLevel,editable=false}:{go:(target:string)=>void;avatarSrc:string;avatarInitial:string;growthLevel:string;editable?:boolean}){
   const [,refresh]=useState(0);
   const avatar=useRef<HTMLSpanElement>(null);
   useEffect(()=>{
@@ -53,8 +53,8 @@ export function MembershipIdentity({go,editable=false}:{go:(target:string)=>void
   const plan=plans.find((p:{id:string})=>p.id===tier);
   useEffect(()=>{if(avatar.current&&plan)memberArt.dress(avatar.current,plan.appearance||plan.id,user.wearFrame,user.wear,true);},[plan?.id,plan?.appearance,user.wear,user.wearFrame]);
   return <section className="member-identity">
-    <span ref={avatar} className="member-art-avatar"><img src="/home-prototype/portrait.png" alt=""/></span>
-    <div><strong>{plan?plan.name+'会员':'社区会员'}</strong><small>{plan?'有效期至 '+String(user.expiresAt).slice(0,10):'查看会员权益与装扮'}</small></div>
+    <span ref={avatar} className="member-art-avatar" aria-hidden="true">{avatarSrc?<img src={avatarSrc} alt=""/>:<span className="member-identity-initial">{avatarInitial}</span>}</span>
+    <div><strong>{plan?plan.name+'会员':'社区会员'}</strong><small>{plan?'有效期至 '+String(user.expiresAt).slice(0,10):'查看会员权益与装扮'}</small><small className="member-identity-level">成长等级 · {growthLevel||'暂未同步'}</small></div>
     <button onClick={()=>go(membershipDestination('profile','mine'))}>{plan?'管理会员':'查看权益'} ›</button>
     {editable&&plan&&<fieldset><legend>佩戴装扮</legend><label><input type="checkbox" checked={user.wearFrame} onChange={()=>membership.toggleFrame()}/>头像框</label><label><input type="checkbox" checked={user.wear} onChange={()=>membership.toggleWear()}/>动态挂件</label></fieldset>}
   </section>;

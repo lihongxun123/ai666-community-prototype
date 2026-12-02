@@ -27,7 +27,7 @@
 .cp-root.cp-desktop[data-page=author] .author-public-profile .reading-avatar.large{width:104px;height:104px;border-radius:50%;background:#ededed;color:#555;font-size:36px;flex:none}
 .cp-root.cp-desktop[data-page=author] .author-public-profile .reading-author h2{font-size:28px;margin:0 0 6px}
 .cp-root.cp-desktop[data-page=author] .author-public-profile .reading-button{background:#191919;color:#fff;border-color:#191919;border-radius:24px;padding:9px 24px}
-.cp-root.cp-desktop[data-page=author] .author-public-bio{padding-left:128px;max-width:720px;font-size:14px;color:#888;line-height:1.7}
+.cp-root.cp-desktop[data-page=author] .author-public-bio{padding-left:128px;max-width:720px;font-size:14px;color:var(--cp-content-secondary, #625d58);line-height:1.7}
 .cp-root.cp-desktop[data-page=author] .author-public-stats{position:absolute;right:0;bottom:28px;display:flex;width:auto;padding:0;border:0;background:none;gap:0}
 .cp-root.cp-desktop[data-page=author] .author-public-stats>div{min-width:84px;padding:0 18px;border-left:1px solid #e6e6e6}
 .cp-root.cp-desktop[data-page=author] .author-public-stats strong{font-size:22px;color:#222}
@@ -50,3 +50,20 @@
 .cp-root.cp-desktop[data-page=author] .author-participating-circles{border-left:1px solid #eee;border-top:0;padding:28px 0 0 30px}
 @media(max-width:1100px){.cp-root.cp-desktop[data-page=author] .author-posts-layout{grid-template-columns:minmax(0,1fr) 220px;gap:24px}.cp-root.cp-desktop[data-page=author] .author-post-reading{grid-template-columns:minmax(0,1fr) 200px;gap:14px 18px}.cp-root.cp-desktop[data-page=author] .author-post-media{width:200px}.cp-root.cp-desktop[data-page=author] .author-public-stats{position:static;margin-top:24px;justify-content:flex-end}.cp-root.cp-desktop[data-page=author] .author-post-copy strong{font-size:20px}.cp-root.cp-desktop[data-page=author] .author-post-reading .reading-actions{gap:10px}}
 .cp-root.cp-desktop[data-page=author] .author-post-copy{align-self:start;display:block}.cp-root.cp-desktop[data-page=author] .author-participating-circles h3{font-size:20px;font-weight:650}
+
+.cp-root .author-public-stats > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+
+.cp-root .author-public-stats > div > span {
+  color: #5f5750;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.cp-root .author-public-stats > div > strong {
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}

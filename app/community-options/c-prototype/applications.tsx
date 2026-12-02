@@ -10,6 +10,7 @@ import './app-latest.css';
 import './apps-pc-concept.css';
 import { ActionBar, Comments } from './reading';
 import {useB} from '../b-prototype/store';
+import {applicationTasks} from '../application-tasks';
 import {contentMediaSrc} from './content-data';
 import {AppIntroduction,appSummaries} from './app-introduction';
 import {useFeatured} from './featured';
@@ -27,7 +28,7 @@ export const applicationPages = [
     states: ['normal', 'pc', 'paused', 'removed', 'error'],
   },
 ];
-const applicationCategories = [{id:'all',label:'全部'},{id:'writing',label:'写文案'},{id:'product-image',label:'做商品图'},{id:'photo',label:'修照片'},{id:'video',label:'做视频'}];
+const applicationCategories=[{id:'all',label:'全部'},...applicationTasks];
 // Prototype first-publication fixtures; production uses the content publication timestamp.
 // Independent editorial fixtures; backend mapping remains an R&D handoff.
 const firstPublished:Record<string,string>={background:'2026-09-30',video:'2026-09-29','repair-color':'2026-09-28',copy:'2026-09-27',restore:'2026-09-26'};
@@ -77,8 +78,8 @@ const apps = [
     image: 'restore',
     mobile: true,
     available: false,
-    input: '待修复照片',
-    output: '图片',
+    input: '一张有权处理的旧照片。优先备份原图，再用清晰扫描件或翻拍副本。',
+    output: '一张处理后的示例图。用相同比例核对划痕、五官和衣物纹理。',
     purpose: '影像处理',
     place: 'MakeNow',
   },
@@ -149,9 +150,14 @@ export function ApplicationsPage({
     };
 
     const managedApps=contentDB.records.filter(r=>r.kind==='app'&&r.managed);
-    const publicApps=[...apps.filter(a=>!managedApps.some(r=>r.id===(a.id==='copy'?'app-1':'app-'+a.id))),...managedApps.filter(r=>r.publicStatus==='公开'&&r.public).map(r=>({id:r.id==='app-1'?'copy':r.id,category:/视频/.test(r.public!.outputs)?'video':/图片/.test(r.public!.outputs)?'product-image':'writing',name:r.public!.title,summary:r.public!.summary,image:r.public!.cover||'writing',mobile:r.public!.device==='手机与电脑',available:r.runtime==='可用',input:r.public!.inputs,output:r.public!.outputs,purpose:r.category||'创作',place:'MakeNow'}))];
+    const featuredIds=new Set(placements.appBanner.map(slot=>slot.targetId));
+    const publicApps=[...apps.filter(a=>!managedApps.some(r=>r.id===(a.id==='copy'?'app-1':'app-'+a.id))),...managedApps.filter(r=>r.publicStatus==='公开'&&r.public&&(!r.samplePlaceholder||featuredIds.has(r.id))).map(r=>({id:r.id==='app-1'?'copy':r.id,category:applicationTasks.find(task=>task.label===r.category)?.id||'',name:r.public!.title,summary:r.public!.summary,image:r.public!.cover,mobile:r.public!.device==='手机与电脑',available:r.runtime==='可用',input:r.public!.inputs,output:r.public!.outputs,purpose:r.category||'创作',place:'MakeNow'}))];
     const publishedDate=(id:string)=>contentDB.records.find(r=>r.id===(id==='copy'?'app-1':id))?.firstPublishedAt||firstPublished[id]||'';
-    const latest=desktop?placements.appBanner.flatMap(slot=>{const id=typeof slot.targetId==='string'?slot.targetId:'',app=publicApps.find(a=>(a.id===id||(a.id==='copy'?'app-1':'app-'+a.id)===id)&&a.available);return app?[{...app,name:slot.name||app.name,image:typeof slot.cover==='string'&&slot.cover?slot.cover:app.image}]:[]}):publicApps.filter(a=>a.available).sort((a,b)=>publishedDate(b.id).localeCompare(publishedDate(a.id))||a.id.localeCompare(b.id)).slice(0,5);
+    const latest=desktop?placements.appBanner.flatMap(slot=>{const id=typeof slot.targetId==='string'?slot.targetId:'',app=publicApps.find(a=>(a.id===id||(a.id==='copy'?'app-1':'app-'+a.id)===id)&&a.available);return app?[{...app,name:slot.name||app.name,image:typeof slot.cover==='string'&&slot.cover?slot.cover:app.image}]:[]}):publicApps
+      .filter(a=>a.available)
+      .sort((a,b)=>publishedDate(b.id).localeCompare(publishedDate(a.id))||a.id.localeCompare(b.id))
+      .slice(0,5);
+    const heading=desktop?'精选应用':'最新上线';
     const openApp=(id:string)=>{const activity=query?.get('activity');go((id.startsWith('app-')?'app?id='+id:'app?item='+id)+(activity?'&activity='+encodeURIComponent(activity):''));};
     const moveLatest=(direction:number)=>{const track=latestTrack.current;const card=track?.firstElementChild;if(track&&card)track.scrollBy({left:direction*(card.getBoundingClientRect().width+16),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});};
     const list=publicApps
@@ -159,11 +165,11 @@ export function ApplicationsPage({
       .sort((a,b)=>desktop?(publishedDate(b.id).localeCompare(publishedDate(a.id))||a.id.localeCompare(b.id)):(Number(b.mobile&&b.available)-Number(a.mobile&&a.available)||publishedDate(b.id).localeCompare(publishedDate(a.id))||a.id.localeCompare(b.id)));
     return (
       <section className="cp-app-discovery" aria-label="应用列表">
-        {desktop&&<p className="app-discovery-intro">将想法变成作品。</p>}
-        {latest.length>0&&<section className="app-latest" aria-label={desktop?"精选应用":"最新上线"}>
-          <header><h2>{desktop?'精选应用':'最新上线'}</h2><div className="app-latest-controls"><button aria-label={desktop?"上一组精选应用":"上一组新应用"} disabled={latestPosition.start} onClick={()=>moveLatest(-1)}><img src="/home-prototype/icons/arrow-left-s-line.svg" alt=""/></button><button aria-label={desktop?"下一组精选应用":"下一组新应用"} disabled={latestPosition.end||latest.length<2} onClick={()=>moveLatest(1)}><img src="/home-prototype/icons/arrow-right-s-line.svg" alt=""/></button></div></header>
+        <p className="app-discovery-intro">二期预览 · 查看应用的素材要求和产出示例。</p>
+        {latest.length>0&&<section className="app-latest" aria-label={heading}>
+          <header><h2>{heading}</h2><div className="app-latest-controls"><button aria-label={'上一组'+heading} disabled={latestPosition.start} onClick={()=>moveLatest(-1)}><img src="/home-prototype/icons/arrow-left-s-line.svg" alt=""/></button><button aria-label={'下一组'+heading} disabled={latestPosition.end||latest.length<2} onClick={()=>moveLatest(1)}><img src="/home-prototype/icons/arrow-right-s-line.svg" alt=""/></button></div></header>
           <div className="app-latest-track" ref={latestTrack} onScroll={e=>{const t=e.currentTarget;setLatestPosition({start:t.scrollLeft<2,end:t.scrollLeft+t.clientWidth>=t.scrollWidth-2});}}>
-            {latest.map(a=><button className="app-latest-card" key={a.id} onClick={()=>openApp(a.id)} aria-label={(desktop?'查看精选应用：':'查看新应用：')+a.name}><img src={contentMediaSrc(a.image)} alt=""/><span>{desktop&&<em>精选应用</em>}<strong>{a.name}</strong><small>{('summary' in a?String(a.summary):undefined)||appSummaries[a.id]}</small>{desktop&&<b className="app-banner-explore">探索应用<img src="/home-prototype/icons/arrow-right-line.svg" alt=""/></b>}</span></button>)}
+            {latest.map(a=><button className="app-latest-card" key={a.id} onClick={()=>openApp(a.id)} aria-label={(desktop?'查看精选应用：':'查看新应用：')+a.name}>{a.image&&<img src={contentMediaSrc(a.image)} alt=""/>}<span><strong>{a.name}</strong><small>{('summary' in a?String(a.summary):undefined)||appSummaries[a.id]}</small>{desktop&&<b className="app-banner-explore">查看详情<img src="/home-prototype/icons/arrow-right-line.svg" alt=""/></b>}</span></button>)}
           </div>
         </section>}
         <h2 className="app-directory-heading">全部应用</h2>
@@ -171,10 +177,13 @@ export function ApplicationsPage({
           <nav aria-label="应用任务分类">{applicationCategories.map(({id,label})=><button key={id} aria-pressed={category===id} onClick={()=>updateCategory(id)}>{label}</button>)}</nav>
         </div>
         {list.length===0?<div className="cp-state"><h2>暂无符合条件的应用</h2><button className="cp-button" onClick={()=>updateCategory('all')}>清除筛选</button></div>:<>
-          <div className="cp-app-gallery">{list.map(a=><button className="cp-app-effect" key={a.id} aria-label={a.name} onClick={()=>{const activity=query?.get('activity');go((a.id.startsWith('app-')?'app?id='+a.id:'app?item='+a.id)+(activity?'&activity='+encodeURIComponent(activity):''));}}>
-            <img src={contentMediaSrc(a.image)} alt=""/>
-            <span className="cp-app-caption"><strong>{a.name}{desktop&&<em>官方</em>}</strong>{desktop&&<span className="app-summary">{('summary' in a?String(a.summary):undefined)||appSummaries[a.id]}</span>}{!a.available&&<small>暂不可用</small>}</span>
-          </button>)}</div>
+          <div className="cp-app-gallery">{list.map(a=>{
+            const textPreview=!a.image;
+            return <button className={'cp-app-effect'+(textPreview?' has-text-example':'')} key={a.id} aria-label={a.name} onClick={()=>openApp(a.id)}>
+              {textPreview?<span className="app-text-example"><span>输入</span><span>{a.input||'需要改写的文字'}</span><span>产出</span><span>{a.output||'可继续编辑的文字'}</span></span>:<img src={contentMediaSrc(a.image)} alt=""/>}
+              <span className="cp-app-caption"><strong>{a.name}</strong>{desktop&&!textPreview&&<span className="app-summary">{('summary' in a?String(a.summary):undefined)||appSummaries[a.id]}</span>}{!a.available&&<small>暂不可用</small>}</span>
+            </button>;
+          })}</div>
           <p className="cp-end">没有更多了</p>
         </>}
       </section>
@@ -200,26 +209,35 @@ export function ApplicationsPage({
     const destination=sample?.destination||configuredApp?.public?.entry;
     const entry=appEntryState({destination,paused,mobile:!pc,device:query?.get('device')==='pc'?'pc':'mobile'});
     const open=()=>{if(entry.status==='available')window.location.assign(entry.href)};
-    if(query?.get('device')==='pc')return <DesktopAppDetail presentation={presentation} title={app.name} summary={sample?.summary||appSummaries[app.id]} item={app.id} cover={app.image} input={app.input} output={app.output} provider="多元拾光" destination={destination} unavailable={paused?'暂不可用':undefined} onUse={open} go={go}/>;
+    const restoreTutorial=item==='restore'&&!configuredApp&&entry.status==='missing'
+      ? contentDB.records.find(record=>record.kind==='tutorial'&&record.id==='tutorial-1'&&record.publicStatus==='公开'&&record.public)
+      : undefined;
+    const related=restoreTutorial&&<aside className="app-practice-link">
+      <div><strong>准备自己试一次？</strong><p>先看怎样备份原图、检查划痕和核对修复结果。</p></div>
+      <button type="button" onClick={()=>go('tutorial?id='+restoreTutorial.id)}>看修复步骤 <span aria-hidden="true">→</span></button>
+    </aside>;
+    if(query?.get('device')==='pc')return <DesktopAppDetail presentation={presentation} title={app.name} summary={sample?.summary||appSummaries[app.id]} item={app.id} cover={app.image} input={app.input} output={app.output} provider="多元拾光" destination={destination} unavailable={paused?'暂不可用':undefined} onUse={open} go={go} related={related}/>;
     return (
       <article className="cp-app-detail">
-        <div className="cp-app-detail-heading"><h2>{app.name}</h2><p>{sample?.summary||appSummaries[app.id]}</p></div>
-        {sample?<AppSampleContent sample={presentation!}/>:<img
+        <div className="cp-app-detail-heading"><h2>{app.name}</h2>
+          {['missing','paused'].includes(entry.status)&&<p className="cp-app-availability" role="status">{entry.status==='missing'?'二期预览 · 暂未开放使用':'应用已暂停使用，介绍与讨论仍可查看。'}</p>}
+          <p>{sample?.summary||appSummaries[app.id]}</p>
+        </div>
+        {sample?<AppSampleContent sample={presentation!}/>:item==='restore'&&!configuredApp?<figure className="cp-app-compare-preview">
+          <figcaption><span>修复前</span><span>修复后</span></figcaption>
+          <img src="/home-prototype/restore.png" alt="同一张旧照片的损伤原图和恢复后的示例"/>
+        </figure>:<img
           className="cp-app-detail-cover"
           src={'/home-prototype/' + app.image + '.png'}
           alt={app.name}
         />}
 
-        {['missing','paused'].includes(entry.status) && (
-          <div className="cp-alert">
-            {entry.status==='missing'?'暂未开放使用':'应用已暂停使用，介绍与讨论仍可查看。'}
-          </div>
-        )}
         {['available','desktop'].includes(entry.status) && <div className="cp-app-dock" aria-label="应用操作">
           {entry.status==='desktop' ? <DesktopContinuation item={item} id={configuredApp?.id}/> : <button className="cp-button" onClick={open}>在 MakeNow 中使用</button>}
         </div>}
         {['available','desktop'].includes(entry.status)&&<p className="cp-app-account-note">在 MakeNow 中准备材料并使用应用。</p>}
         <AppIntroduction input={app.input} output={app.output} provider={sample?'MakeNow':'多元拾光'}/>
+        {related}
 
         <ActionBar kind="app" go={go}/>
         <Comments go={go} kind="app"/>

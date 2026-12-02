@@ -1,3 +1,4 @@
+import {coastScript,type GenerationOutput} from '../c-prototype/generation-output';
 import { normalizeModelSeriesCode } from './model-series-management';
 import {
   appendSystemLog,
@@ -230,6 +231,9 @@ function normalizeGeneration(row: SystemRow, models: AigcModel[]): Generation {
   const elapsed = recordedStatus==='0'&&Number(safe.demoStartedAt)>0&&Date.now()-Number(safe.demoStartedAt)>=4000;
   const status=elapsed?(safe.demoFailure?'2':'1'):recordedStatus;
   const modelCode = stringValue(safe.model_code || safe.model);
+  const legacyDemo=Number(safe.demoStartedAt)>0 && safe.outputSource!=='task' && /^(?:light-|pc-generation-)\d+$/.test(stringValue(safe.generation_no||safe.id));
+  const images=stringList(safe.result_images);
+  const videos=stringList(safe.result_videos);
   return {
     ...safe,
     generation_no: stringValue(safe.generation_no || safe.id),
@@ -249,13 +253,13 @@ function normalizeGeneration(row: SystemRow, models: AigcModel[]): Generation {
     update_time: stringValue(safe.update_time || safe.date),
     fail_reason: stringValue(safe.fail_reason || safe.reason || (elapsed&&status==='2'?'演示任务未能生成结果。':'')),
     settlement: elapsed?(status==='2'?'已返还':'已扣减'):safe.settlement,
-    result_text: stringValue(
+    result_text: legacyDemo&&safe.result_text===coastScript?'':stringValue(
       safe.result_text ||
         (safe.kind === '文本' && status === '1' ? safe.result : ''),
     ),
     input_images: stringList(safe.input_images),
-    result_images: stringList(safe.result_images),
-    result_videos: stringList(safe.result_videos),
+    result_images: legacyDemo&&images.length===1&&images[0]==='/home-prototype/sea.png'?[]:images,
+    result_videos: legacyDemo&&videos.length===1&&videos[0]==='/home-prototype/sea-sample.mp4'?[]:videos,
     raw_request: safe.raw_request ?? { prompt: safe.prompt },
     raw_response: safe.raw_response ?? {},
   };
@@ -264,7 +268,7 @@ function normalizeGeneration(row: SystemRow, models: AigcModel[]): Generation {
 type DemoGeneration = {
   id:string;userId:string;modelCode:string;modelName:string;kind:string;points:number;prompt:string;
   ratio?:string;resolution?:string;duration?:string;referenceVideoName?:string;activityCode?:string;
-  createdAt:number;status:string;demoFailure?:boolean;resultText?:string;
+  createdAt:number;status:string;demoFailure?:boolean;output?:GenerationOutput;
 };
 export function saveDemoGeneration(task:DemoGeneration){
   const state=readAigcStore();
@@ -282,7 +286,10 @@ export function saveDemoGeneration(task:DemoGeneration){
     activity_code:task.activityCode,aspect_ratio:task.ratio,resolution:task.resolution,duration:task.duration,
     reference_video_name:task.referenceVideoName,
     demoStartedAt:task.createdAt,demoFailure:task.demoFailure,
-    ...(task.kind==='image'?{result_images:['/home-prototype/sea.png']}:task.kind==='video'?{result_videos:['/home-prototype/sea-sample.mp4']}:{result_text:task.resultText}),
+    outputSource:'task',
+    result_images:task.output?.kind==='image'?[task.output.src]:[],
+    result_videos:task.output?.kind==='video'?[task.output.src]:[],
+    result_text:task.output?.kind==='text'?task.output.text:'',
     fail_reason:status==='2'?'演示任务未能生成结果。':'',
     settlement:status==='0'?'预扣处理中':status==='2'?'已返还':'已扣减',
   },state.models);
@@ -351,7 +358,7 @@ function seedModel(): SystemRow[] {
 function seedGeneration(): SystemRow[] {
   return Array.from({ length: 24 }, (_, i) => ({
     id: `GEN-DEMO-${1000 + i}`,
-    name: ['海岸日落', '产品静物', '海风来信'][i % 3],
+    name: ['海岸日落', '海岸空镜', '海风来信'][i % 3],
     status: ['成功', '处理中', '失败', '失败'][i % 4],
     kind: ['图片', '视频', '文本'][i % 3],
     date: '2026-10-05 10:20:00',
@@ -359,8 +366,9 @@ function seedGeneration(): SystemRow[] {
     user: `U-DEMO-${100 + (i % 8)}`,
     model: ['image-standard', 'video-standard', 'text-standard'][i % 3],
     cost: i % 3 === 1 ? 20 : 10,
-    prompt: '沿海岸缓慢推进镜头，海面泛起暖色微光。',
-    result: '海风穿过窗前，把日落写进信里。',
+    prompt: ['画一张日落时的海岸照片，金色倒影落在沙滩上。','沿海岸缓慢推进镜头，海面泛起暖色微光。','以海风的口吻，给夏天写一句短笺。'][i%3],
+    ...(i===0?{result_images:['/home-prototype/sea.png']}:i===4?{result_videos:['/home-prototype/sea-sample.mp4']}:{}),
+    result_text: i%4===0 && i%3===2?'海风穿过窗前，把日落写进信里。':'',
     reason:
       i % 4 === 2
         ? '服务响应超时；结算结果待核对。'

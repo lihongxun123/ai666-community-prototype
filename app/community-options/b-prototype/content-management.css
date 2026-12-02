@@ -5,3 +5,101 @@
 .cm-post-filters .ant-form{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px}.cm-post-filters .cm-advanced{display:contents}.cm-post-filters .ant-form-item{margin-inline-end:0;min-width:0;flex:1 1 145px}.cm-post-filters .ant-form-item:first-child{flex-basis:220px}.cm-post-filters .cm-advanced .ant-form-item:last-child{flex:1.5 1 280px}.cm-post-filters .ant-form-item-control{min-width:0}.cm-post-filters .ant-input-affix-wrapper,.cm-post-filters .ant-select,.cm-post-filters .ant-picker{width:100%;min-width:0}.cm-post-filters .ant-input{width:100%;min-width:0}.cm-post-filters .cm-filter-actions{order:1;flex:0 0 auto}.cm-post-filters .ant-picker-input>input{min-width:60px}
 
 .cm-engagement{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.cm-app-editor-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-block: 16px;
+  border-top: 1px solid #e6e9ee;
+  padding-block-start: 16px;
+}
+.cm-app-editor-section h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.cm-comment-target {
+  display: grid;
+  align-items: start;
+  justify-items: start;
+  gap: 3px;
+  min-width: 0;
+}
+.cm-comment-target .ant-btn-link,
+.cm-title-cell .ant-btn-link {
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.cm-queue-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.cm-queue-label > span {
+  min-width: 20px;
+  padding-inline: 4px;
+  border-radius: 4px;
+  background: #edf2f8;
+  color: #3a5877;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.cm-modal .cm-review-evidence,
+.cm-modal .cm-review-previous {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #e4e8ed;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+.cm-modal .cm-review-evidence > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.cm-modal .cm-review-evidence h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.cm-modal .cm-review-evidence header > span {
+  color: #596579;
+  overflow-wrap: anywhere;
+}
+.cm-modal .cm-review-version-title {
+  margin: 0 0 4px;
+  color: #263241;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.cm-modal .cm-review-evidence .cm-post-body,
+.cm-modal .cm-review-previous .cm-post-body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cm-modal .cm-review-previous summary {
+  margin-bottom: 6px;
+  cursor: pointer;
+  color: #19538b;
+}
+.cm-modal .cm-review-choice {
+  min-width: 0;
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+.cm-modal .cm-review-choice legend {
+  margin: 0 0 8px;
+  padding: 0;
+  font-weight: 600;
+}

@@ -601,7 +601,8 @@ export function UserManagement({
   const columns: ColumnsType<User> = [
     {
       title: '用户',
-      width: 220,
+      width: 190,
+      fixed: 'left',
       render: (_, u) => (
         <UserIdentity
           id={u.id}
@@ -611,18 +612,30 @@ export function UserManagement({
         />
       ),
     },
-    { title: '账号类型', dataIndex: 'kind', width: 110 },
-    { title: '注册来源', dataIndex: 'source', width: 130 },
     {
       title: '状态',
       dataIndex: 'status',
-      width: 180,
+      width: 142,
+      fixed: 'left',
       render: (s,u) => (
         <Tag color={s === '正常' ? 'green' : s === '删除' ? 'default' : 'red'}>
           {u.mergedInto?"已合并至 "+u.mergedInto:s}
         </Tag>
       ),
     },
+    { title: '可用积分', dataIndex: 'points', width: 105, fixed: 'left', sorter:(x,y)=>x.points-y.points||x.id.localeCompare(y.id) },
+    {
+      title: '时间',
+      width: 181,
+      render: (_, user) => (
+        <div className="um-user-times">
+          <span><small>注册</small>{user.date || '—'}</span>
+          <span><small>最后登录</small>{user.lastLogin || '—'}</span>
+        </div>
+      ),
+    },
+    { title: '账号类型', dataIndex: 'kind', width: 110 },
+    { title: '注册来源', dataIndex: 'source', width: 130 },
     {
       title: '白名单',
       dataIndex: 'whitelist',
@@ -631,20 +644,17 @@ export function UserManagement({
         <Tag color={v ? 'green' : 'default'}>{v ? '是' : '否'}</Tag>
       ),
     },
-    { title: '可用积分', dataIndex: 'points', width: 105, sorter:(x,y)=>x.points-y.points||x.id.localeCompare(y.id) },
-    { title: '注册时间', dataIndex: 'date', width: 170 },
-    { title: '最后登录', dataIndex: 'lastLogin', width: 170 },
     {
       title: '操作',
       fixed: 'right',
-      width: 190,
+      width: 150,
       render: (_, u) => (
-        <Space size={0} wrap>
+        <Space size={2} className="um-row-actions">
           <Button type="link" size="small" onClick={() => view(u)}>
             查看
           </Button>
           {canSend&&eligible(u)&&<Button type="link" size="small" onClick={()=>setBatchAction({mode:"send",ids:[u.id]})}>发通知</Button>}
-          {actions(u).length>0&&<Dropdown trigger={["click"]} menu={{items:actions(u).map(key=>({key,label:key,danger:key==="封禁"})),onClick:({key})=>open(u,key as Action)}}><Button size="small" type="text" aria-label={"更多操作 "+u.id}>更多 ▾</Button></Dropdown>}
+          {actions(u).length>0&&<Dropdown trigger={["click"]} menu={{items:actions(u).map(key=>({key,label:key,danger:key==="封禁",disabled:busy})),onClick:({key})=>open(u,key as Action)}}><Button size="small" type="text" aria-label={"更多操作 "+u.id}>更多 ▾</Button></Dropdown>}
         </Space>
       ),
     },
@@ -699,7 +709,7 @@ export function UserManagement({
   const profilesEditable = !editing?.user || editing.user.kind === '官方账号';
   return (
     <section className="um-root">{batchAction&&<UserDeliveryActions action={batchAction} state={localState} users={data.users} reload={readManagedUsers} merge={commitMerge} close={()=>{setBatchAction(null);setSelectedIds([]);}}/>}
-      <div className="um-toolbar"><Space wrap>{canMerge&&<Button onClick={()=>setBatchAction({mode:"merge",ids:selectedIds})}>合并账号</Button>}{canSend&&<Button disabled={!selectedIds.length} onClick={()=>setBatchAction({mode:"send",ids:selectedIds})}>批量发通知{selectedIds.length?"（"+selectedIds.length+"）":""}</Button>}{canViewHistory&&<Button onClick={()=>setBatchAction({mode:"history",ids:[]})}>通知发送记录</Button>}</Space>
+      <div className="um-toolbar"><Space wrap>{canMerge&&<Button type={selectedIds.length?'default':'text'} onClick={()=>setBatchAction({mode:"merge",ids:selectedIds})}>合并账号</Button>}{canSend&&<Button type={selectedIds.length?'default':'text'} disabled={!selectedIds.length} onClick={()=>setBatchAction({mode:"send",ids:selectedIds})}>批量发通知{selectedIds.length?"（"+selectedIds.length+"）":""}</Button>}{canViewHistory&&<Button type="link" onClick={()=>setBatchAction({mode:"history",ids:[]})}>通知发送记录</Button>}</Space>
         <Button type="primary" onClick={() => open(null, '创建官方账号')}>
           创建官方账号
         </Button>
@@ -838,10 +848,10 @@ export function UserManagement({
         rowKey="id"
         size="small"
         loading={localState === 'loading'}
-        rowSelection={{selectedRowKeys:selectedIds,preserveSelectedRowKeys:true,onChange:keys=>setSelectedIds(keys.map(String)),getCheckboxProps:u=>({disabled:!eligible(u),"aria-label":"选择 "+u.id})}}
+        rowSelection={{fixed:true,selectedRowKeys:selectedIds,preserveSelectedRowKeys:true,onChange:keys=>setSelectedIds(keys.map(String)),getCheckboxProps:u=>({disabled:!eligible(u),"aria-label":"选择 "+u.id})}}
         dataSource={rows}
         columns={columns}
-        scroll={{ x: 1510 }}
+        scroll={{ x: 1125 }}
         pagination={{
           current: Math.min(
             page,

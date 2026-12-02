@@ -1,6 +1,43 @@
 import type {Content} from '../b-prototype/store';
+import {contentMediaSrc} from './content-data';
 import type {FeedWork} from './work-feed';
+
+function publicRow(record:Content,fallback?:FeedWork):FeedWork {
+  const draft=record.public!;
+  const work=record.adminWork;
+  return {
+    ...fallback,
+    id:fallback?.id||record.id,
+    title:draft.title,
+    author:draft.author,
+    image:draft.cover?contentMediaSrc(draft.cover):(work?'':fallback?.image),
+    target:'work?id='+encodeURIComponent(record.id),
+    type:work?.mediaType==='文本'?'文字':work?.mediaType||fallback?.type,
+    ratio:work?.coverRatio?.replace(':','/')||fallback?.ratio,
+    summary:work?.textBody||draft.summary||fallback?.summary,
+    likes:work?work.metrics?.likes:fallback?.likes,
+  };
+}
+
 export function publicWorkRows(records:Content[],items:FeedWork[],includeNew=true):FeedWork[]{
- const ids=new Set<string>();const result=items.flatMap(item=>{const q=new URLSearchParams(item.target?.split('?')[1]||'');const id=q.get('id')||'work-'+(item.id==='restore'?'1':item.id);ids.add(id);const r=records.find(x=>x.kind==='work'&&x.id===id);if(!r)return [item];if(r.publicStatus!=='公开'||!r.public)return [];const w=r.adminWork;return [{...item,title:r.public.title,author:r.public.author,image:r.public.cover||item.image,target:'work?id='+encodeURIComponent(r.id),type:w?.mediaType==='文本'?'文字':w?.mediaType||item.type,summary:w?.textBody||r.public.summary,likes:w?.metrics?.likes??item.likes}];});
- if(includeNew)for(const r of records)if(r.kind==='work'&&r.publicStatus==='公开'&&r.public&&r.adminWork&&!ids.has(r.id))result.push({id:r.id,title:r.public.title,author:r.public.author,image:r.public.cover,type:r.adminWork.mediaType==='文本'?'文字':r.adminWork.mediaType,target:'work?id='+encodeURIComponent(r.id),summary:r.adminWork.textBody||r.public.summary,likes:r.adminWork.metrics?.likes||0});if(includeNew){const time=(item:FeedWork)=>{const id=new URLSearchParams(item.target?.split('?')[1]||'').get('id');return Date.parse(records.find(r=>r.id===id)?.firstPublishedAt||'')||0;};result.sort((a,b)=>time(b)-time(a));}return result;
+  const works=new Map(records.filter(record=>record.kind==='work').map(record=>[record.id,record]));
+  const included=new Set<string>();
+  const result:FeedWork[]=[];
+  for(const item of items){
+    const params=new URLSearchParams(item.target?.split('?')[1]||'');
+    const id=params.get('id')||'work-'+(item.id==='restore'?'1':item.id);
+    included.add(id);
+    const record=works.get(id);
+    if(!record)result.push(item);
+    else if(record.publicStatus==='公开'&&record.public)result.push(publicRow(record,item));
+  }
+  if(!includeNew)return result;
+  for(const record of works.values()){
+    if(!included.has(record.id)&&record.publicStatus==='公开'&&record.public&&record.adminWork)result.push(publicRow(record));
+  }
+  const publicationTime=(item:FeedWork)=>{
+    const id=new URLSearchParams(item.target?.split('?')[1]||'').get('id');
+    return id?Date.parse(works.get(id)?.firstPublishedAt||'')||0:0;
+  };
+  return result.sort((a,b)=>publicationTime(b)-publicationTime(a));
 }

@@ -25,7 +25,7 @@ const referenceVideo=fileURLToPath(new URL('../public/home-prototype/sea-sample.
  try{
   await open(c,cUrl('create','pc'));
   const composer=c.locator('.pg-generate');const prompt=c.getByRole('textbox',{name:'创作提示词'});
-  await prompt.fill('原报价任务');assert.equal(await composer.innerText(),'10 积分');
+  await prompt.fill('原报价任务');assert.equal(await composer.innerText(),'生成 · 10 积分');
   await composer.click();await c.waitForFunction(()=>JSON.parse(sessionStorage.getItem('cp-tasks')||'[]').some(x=>x.input==='原报价任务'&&x.status==='completed'),undefined,{timeout:10000});
   await prompt.fill('重开后保留的输入');
   await open(b,bUrl('aigc-models'));
@@ -33,7 +33,7 @@ const referenceVideo=fileURLToPath(new URL('../public/home-prototype/sea-sample.
   await c.getByText('原模型已停用，请重新选择。',{exact:true}).waitFor({timeout:8000});
   assert.equal(await composer.isDisabled(),true);assert.equal(await prompt.inputValue(),'重开后保留的输入');
   await editor(67,true);
-  await c.getByText('67 积分',{exact:true}).waitFor({timeout:8000});
+  await c.getByText('生成 · 67 积分',{exact:true}).waitFor({timeout:8000});
   assert.equal(await composer.isDisabled(),false);
   await composer.click();await c.waitForFunction(()=>JSON.parse(sessionStorage.getItem('cp-tasks')||'[]').some(x=>x.input==='重开后保留的输入'&&x.status==='completed'),undefined,{timeout:10000});
   const snapshots=await c.evaluate(()=>JSON.parse(sessionStorage.getItem('cp-tasks')).map(x=>[x.input,x.modelCode,x.points]));
@@ -55,7 +55,7 @@ const referenceVideo=fileURLToPath(new URL('../public/home-prototype/sea-sample.
   assert.equal(await c.getByText('sea-sample.mp4',{exact:true}).count(),1);
   await c.getByRole('button',{name:'视频时长'}).click();await c.getByRole('option',{name:'10秒',exact:true}).click();
   await c.getByRole('textbox',{name:'创作描述'}).fill('视频带参考');
-  assert.equal(await c.locator('.lw-submit button').innerText(),'20 积分 ↑');
+  assert.equal(await c.locator('.lw-submit button').innerText(),'生成 · 20 积分');
   await c.locator('.lw-submit button').click();
   await c.waitForFunction(()=>JSON.parse(sessionStorage.getItem('cp-tasks')||'[]').some(x=>x.input==='视频带参考'&&x.status==='completed'),undefined,{timeout:11000});
   const video=await c.evaluate(()=>JSON.parse(sessionStorage.getItem('cp-tasks')).find(x=>x.input==='视频带参考'));

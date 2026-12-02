@@ -33,7 +33,7 @@ let noticeTimer;
 
 function returnUrl() {
   const dest = options.get("returnTo") || sourcePages[memberSource][1];
-  return /^[a-z][a-z0-9-]*(?:\\?[^#]*)?$/.test(dest) ? dest : sourcePages[memberSource][1];
+  return /^[a-z][a-z0-9-]*(?:\?[^#]*)?$/.test(dest) ? dest : sourcePages[memberSource][1];
 }
 
 function returnToSource(target = "source") {
@@ -123,7 +123,7 @@ function tierTag(plan, clickable = false) {
 function offerLabel(value) {
   if (!value || value === "常规价") return "";
   if (typeof value === "string") return value;
-  if (value.kind === "first" || value.type === "first") return "首充优惠";
+  if (value.kind === "first" || value.type === "first") return "首购优惠";
   return value.name || value.label || "限时优惠";
 }
 
@@ -144,7 +144,7 @@ function planCard(plan, snapshot, active) {
     ? `${campaign.actions.map((action) => ({ open: "开通", renew: "续费", upgrade: "升档" })[action]).join("、")}可用 · 至 ${dateText(campaign.end)}`
     : offer ? "限首次购买会员" : "";
   const label = quote.allowed ? `${purchaseText[quote.action]}${plan.name}` : "到期后可购买";
-  return `<article class="plan tier-${tierSkin(plan.id)}" id="plan-${plan.id}" data-selected="${selectedTier === plan.id}" tabindex="-1">
+  return `<article class="plan tier-${tierSkin(plan.id)}" id="plan-${plan.id}" data-selected="${selectedTier === plan.id}">
     <div class="plan-title"><h3>${memberName(plan)}</h3>
       ${active === plan.id ? '<span class="status-chip">当前档位</span>' : ""}
       <button class="plain preview-control" type="button" data-action="preview-style" data-value="${plan.id}">${memberArt.portrait(tierSkin(plan.id))}预览装扮</button>
@@ -157,7 +157,7 @@ function planCard(plan, snapshot, active) {
     <dl class="perk-list">
       <div><dt>商城积分兑换</dt><dd>${discount(plan.discount)}</dd></div>
       <div><dt>每日签到</dt><dd>${plan.signRate} 倍积分</dd></div>
-      <div><dt>活动奖励</dt><dd>${plan.activityRate} 倍积分</dd></div>
+      <div><dt>标注会员加成的任务</dt><dd>${plan.activityRate} 倍积分</dd></div>
       ${plan.gift ? `<div><dt>会员赠礼</dt><dd>${escapeHtml(plan.gift)}</dd></div>` : ""}
     </dl>
     ${button(label, "buy", plan.id, "", !quote.allowed)}
@@ -177,6 +177,7 @@ function memberPage() {
       <div class="section-title"><h2 id="plans-title">选择会员</h2>
         ${generationIntent ? `<small>本次生成需 ${generationIntent.required} 积分 · 当前 ${communityBalance()} 积分</small>` : ""}</div>
       <div class="plans">${snapshot.plans.map((plan) => planCard(plan, snapshot, active)).join("")}</div>
+      ${snapshot.plans.some(plan => plan.gift) ? '<p class="payment-note">年卡赠礼的订阅档位、适用账号和兑换期限以开售说明为准。偶发缺码可在原订单查询和补发。</p>' : ""}
       ${generationIntent ? `${button("返回继续编辑","return-source","","plain edit-return")}` : ""}
     </section>`;
 }
@@ -189,12 +190,14 @@ function orderCard(order) {
     ({pending:"待付款",confirming:"正在确认支付结果",expired:"订单已超时",invalid:"购买资格已变化",cancelled:"已取消"})[order.status] || "已关闭";
   const payments = paid ? `<p>${order.memberStatus === "done" ? "会员已生效 · 到期 " + dateText(order.expiry) : "会员开通异常，正在处理"}</p>
     <p>${order.pointsStatus === "done" ? `${order.points} 永久积分已到账` : "积分到账异常，正在处理"}</p>` : "";
-  const reselect = ["invalid","expired"].includes(order.status) || (order.status === "pending" && !state.allowed);
+  const reselect = ["invalid","expired"].includes(order.status);
   return `<article class="order">
     <div class="section-title"><h3>${escapeHtml(order.planName)} · ${({open:"开通",renew:"续费",upgrade:"升档"})[order.action]}</h3><span class="status-chip">${status}</span></div>
     <p>${dateText(order.createdAt)} · ${term(order)} · ${paid ? "实付" : "订单金额"} ${money(order.amount)}</p>
+    <p>订单号 ${escapeHtml(order.id)}${order.status === "pending" ? ` · 保价至 ${dateText(order.payBy)}` : ""}</p>
     ${payments}
     ${reselect ? `<p>${escapeHtml(state.reason || "请重新选择会员档位。")}</p>` : ""}
+    ${state.confirming ? `<p>请先确认原订单 ${escapeHtml(state.confirming.id)} 的支付结果。</p>` : ""}
     ${paid && order.giftStatus === "pending" ? '<p>MakeNow 兑换码待补发，可联系客服。</p>' : ""}
     ${paid && order.giftStatus === "sent" && order.code ? `<p>MakeNow 兑换码 <code>${escapeHtml(order.code)}</code> · 请前往 MakeNow 兑换</p>` : ""}
     ${order.request?.text ? `<p>已提交客服 · ${escapeHtml(order.request.text)}</p>` : ""}
@@ -233,11 +236,13 @@ function renderCheckout(order, requestedTier = order.planId) {
   const state = membership.orderState(order.id);
   if (!state.allowed) {
     currentOrder = null;
-    showDialog(order.status === "confirming" ? "正在确认支付结果" : "当前订单无法继续付款",
-      `<p>${escapeHtml(state.reason || "可在会员订单查看处理进度。")}</p><div class="section-actions">${button("查看订单", "back-from-order", "orders", "secondary")}${order.status === "confirming" ? "" : button("重新选档", "membership", memberSource)}</div>`);
+    const confirming = order.status === "confirming" ? order : state.confirming;
+    const message = confirming ? `订单 ${confirming.id} 正在确认付款。请在原订单查看结果。` : state.reason;
+    showDialog(confirming ? "正在确认支付结果" : "当前订单无法继续付款",
+      `<p>${escapeHtml(message || "可在会员订单查看处理进度。")}</p><div class="section-actions">${button("查看订单", "back-from-order", "orders", "secondary")}${confirming ? "" : button("重新选档", "membership", memberSource)}</div>`);
     return;
   }
-  const rows = [["会员档位", order.planName], ["购买时长", term(order)], ["本次实付", money(order.amount)], ["到账积分", `${order.points} 永久积分`], ["预计到期", dateText(order.expiry)], ["付款有效期", dateText(order.payBy)]];
+  const rows = [["会员档位", order.planName], ["购买时长", term(order)], ["本次实付", money(order.amount)], ["到账积分", `${order.points} 永久积分`], ["预计到期", dateText(order.expiry)], ["保价截止", dateText(order.payBy)]];
   const offer = offerLabel(order.offer);
   if (offer) rows.splice(1, 0, ["优惠", offer]);
   currentOrder = order.id;
@@ -246,8 +251,8 @@ function renderCheckout(order, requestedTier = order.planId) {
     <dl class="summary-list">${rows.map(([term, description]) => `<div><dt>${term}</dt><dd>${escapeHtml(description)}</dd></div>`).join("")}</dl>
     ${remainingAfter(order.points) ? `<p class="callout" data-gap>${remainingAfter(order.points)}</p>` : ""}
     ${order.gift ? `<p class="callout">${annualUnavailable()
-      ? "MakeNow 兑换码暂缺，购买后保留领取资格，可联系客服补发。"
-      : "付款后可在会员订单查看 MakeNow 兑换码。"}</p>` : ""}
+      ? "兑换码暂缺，会员和永久积分照常到账。可从原订单联系客服补发。"
+      : `付款后可在会员订单查看${escapeHtml(order.gift)}。`}</p>` : ""}
     <p class="payment-note">演示订单，无需付款。会员到期后可手动续费。</p>
     <div class="section-actions">
       ${button("取消订单", "cancel-order", order.id, "secondary")}

@@ -23,3 +23,74 @@
 .cp-root .af-handoff .af-app-context{margin-bottom:18px}
 .cp-root .af-handoff>label{gap:6px;margin-bottom:14px}
 .cp-root .af-handoff input{min-width:0;width:100%;box-sizing:border-box}
+
+.cp-root .cp-app-availability,
+.cp-root .cp-app-detail-heading .cp-app-availability {
+  display: table;
+  margin: 8px 0 12px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: #fbf2e6;
+  color: #604126;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.cp-root .app-practice-link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 16px 0 0;
+  padding: 12px;
+  border: 1px solid #dfe7e1;
+  border-radius: 8px;
+  background: #f6f8f6;
+}
+.cp-root .app-practice-link strong {
+  color: #283b31;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cp-root .app-practice-link p {
+  margin: 4px 0 0;
+  color: #4c5d52;
+  font-size: 13px;
+}
+.cp-root .app-practice-link button {
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #29513b;
+  cursor: pointer;
+  font-weight: 600;
+}
+.cp-root .app-practice-link button:focus-visible {
+  outline: 2px solid #426d55;
+  outline-offset: 2px;
+}
+.cp-root .cp-app-compare-preview {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #e2e5e1;
+  border-radius: 8px;
+}
+.cp-root .cp-app-compare-preview figcaption {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  padding: 8px 0;
+  background: #f3f5f2;
+  color: #47594e;
+  text-align: center;
+  font-size: 12px;
+}
+.cp-root .cp-app-compare-preview img {
+  display: block;
+  width: 100%;
+  border-radius: 0;
+}
+
+.cp-app-detail-heading .cp-app-task { display: inline-block; margin-top: 4px; color: #685e54; font-size: 12px; line-height: 18px; }

@@ -16,9 +16,10 @@ import {
   Table,
   Tabs,
   Tag,
+  Typography,
 } from 'antd';
 import { MediaUpload } from './media-upload';
-import { resolveSlotTarget } from '../c-prototype/slots';
+import { resolveSlotTarget, summerPrint } from '../c-prototype/slots';
 import {
   appendLog,
   readOperations,
@@ -61,7 +62,7 @@ const isVideo = (url: string) =>
   /^data:video\//i.test(url) ||
   /\.(mp4|webm|avi|mkv|mov|flv|wmv)(?:[?#]|$)/i.test(url);
 const imageUrl = (url: string) =>
-  url === 'banner' ? '/home-prototype/banner.png' : url;
+  url === 'banner' ? summerPrint : url;
 // Old prototype seeds contain a target label instead of a URL. Represent only
 // targets resolved by the existing C prototype; these are local prototype paths,
 // never inferred production routes. No storage or C snapshot migration occurs.
@@ -516,9 +517,15 @@ function ExistingDisplaySlots({
           {
             title: '跳转链接',
             width: 210,
-            render: (_, r) =>
-              slotJump(r).jump_url ||
-              (r.jump_type === 'platform' ? '无备用链接' : '—'),
+            render: (_, r) => {
+              const jump=slotJump(r);
+              const type=jump.jump_type==='platform'?'平台互通':/^https?:\/\//i.test(jump.jump_url)?'站外':'站内';
+              const target=text(r.target);
+              const name=jump.target_platform||(!/^https?:|^\//i.test(target)?target:'');
+              return jump.jump_url
+                ? <Typography.Text copyable={{text:jump.jump_url}} title={jump.jump_url}>{name?type+' · '+name:type+'链接'}</Typography.Text>
+                : jump.jump_type==='platform'?'平台互通 · 无备用链接':'无跳转';
+            },
           },
           {
             title: '背景素材',
@@ -526,15 +533,15 @@ function ExistingDisplaySlots({
             render: (_, r) => {
               const url = text(r.image_url || r.cover);
               return !url ? (
-                '—'
+                <span className="om-slot-empty">无素材</span>
               ) : r.media_type === 'video' || isVideo(url) ? (
                 <button
                   type="button"
                   aria-label={`预览 ${r.name} 视频`}
                   onClick={() => setVideoPreview(url)}
                   style={{
-                    width: 72,
-                    height: 40,
+                    width: 88,
+                    height: 50,
                     position: 'relative',
                     border: 0,
                     padding: 0,
@@ -546,7 +553,7 @@ function ExistingDisplaySlots({
                     src={url}
                     muted
                     preload="metadata"
-                    style={{ width: 72, height: 40, objectFit: 'cover' }}
+                    style={{ width: 88, height: 50, objectFit: 'cover' }}
                   >
                     <track kind="captions" />
                   </video>
@@ -567,8 +574,8 @@ function ExistingDisplaySlots({
                 <Image
                   src={imageUrl(url)}
                   alt={r.name}
-                  width={72}
-                  height={40}
+                  width={88}
+                  height={50}
                   style={{ objectFit: 'cover', borderRadius: 4 }}
                 />
               );

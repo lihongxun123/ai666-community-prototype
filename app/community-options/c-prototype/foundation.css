@@ -1,6 +1,6 @@
 
 /* Shared page rhythm; page content owns no second outer gutter. */
-.cp-root{--page-gutter:12px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.6}
+.cp-root{--cp-content-secondary:#68686e;--page-gutter:12px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.6}
 .cp-root .cp-body{padding:16px var(--page-gutter) 24px;min-width:0;overflow-wrap:break-word}
 .cp-root .reading-page{padding:0;font:inherit;min-width:0}
 .cp-root .cp-body>*{min-width:0}
@@ -14,7 +14,7 @@
 .cp-root .reading-search input{margin:0;line-height:22px;align-self:center;width:0;min-width:0;flex:1;height:44px;border:0;background:transparent;padding:0;font-size:14px;box-shadow:none;outline-offset:-3px}
 .cp-root .reading-search>button{flex:none;white-space:nowrap;width:44px;height:44px;font-size:14px;font-weight:500;padding:0}.cp-root .reading-search>.reading-icon{flex:none}
 .cp-root .search-result-tabs{display:flex;flex-wrap:nowrap;overflow:auto;gap:20px;scrollbar-width:none;margin:0 0 24px;padding-bottom:4px}
-.cp-root .search-result-tabs>button{flex:none;padding:0 0 8px;background:none;border:0;border-radius:0;font-size:14px;color:#777;white-space:nowrap}.cp-root .search-result-tabs>button.active{color:#222;border-bottom:2px solid #222;background:none}
+.cp-root .search-result-tabs>button{flex:none;padding:0 0 8px;background:none;border:0;border-radius:0;font-size:14px;color:var(--cp-content-secondary);white-space:nowrap}.cp-root .search-result-tabs>button.active{color:#222;border-bottom:2px solid #222;background:none}
 .cp-root .search-suggestions h2{margin-bottom:12px}.cp-root .search-keywords button,.cp-root .search-history button{padding:7px 12px}.cp-root .search-history button+button{padding-left:0}.cp-root .search-suggestions-heading>button{padding:4px 0}.cp-root .search-topic-grid button{padding:0}
 .cp-root[data-page="search"] .cp-section{margin-top:28px}.cp-root[data-page="search"] .cp-section h2{margin-bottom:12px}
 .cp-root.cp-desktop .cp-desktop-heading{width:100%;max-width:1800px;padding:24px 32px 12px;box-sizing:border-box;gap:12px}
@@ -52,7 +52,7 @@
 .cp-discovery-filters nav{display:flex;align-items:center;gap:18px;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none}
 .cp-discovery-filters nav::-webkit-scrollbar{display:none}
 .cp-discovery-filters nav button{flex:none}
-.cp-root .cp-discovery-filters nav button{padding:6px 0 9px;border:0;border-radius:0;background:none;color:#888;font-size:14px;position:relative;white-space:nowrap}
+.cp-root .cp-discovery-filters nav button{padding:6px 0 9px;border:0;border-radius:0;background:none;color:var(--cp-content-secondary, #68686e);font-size:14px;position:relative;white-space:nowrap}
 .cp-root .cp-discovery-filters nav button[aria-pressed=true]{color:#161616;font-weight:600}
 .cp-discovery-filters nav button[aria-pressed=true]:after{content:"";position:absolute;bottom:2px;left:0;right:0;height:2px;background:#222}
 .cp-app-gallery{display:block;columns:2;column-gap:6px}.cp-app-gallery>.cp-app-effect{width:100%;break-inside:avoid;margin-bottom:6px}
@@ -119,18 +119,18 @@
 
 /* Shared content actions and comments across works, posts, tutorials, apps and resources. */
 .cp-root .reading-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;padding:8px 0;overflow:visible}
-.cp-root .reading-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:8px 0;min-height:40px;background:transparent;border:0;border-radius:4px;font-size:12px;color:#777;white-space:nowrap}
+.cp-root .reading-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:8px 0;min-height:40px;background:transparent;border:0;border-radius:4px;font-size:12px;color:var(--cp-content-secondary);white-space:nowrap}
 .cp-root .reading-actions button[aria-pressed=true]{color:#222;font-weight:600}
 .cp-root .reading-actions .reading-icon{width:18px;height:18px;opacity:.75}
 .cp-root .reading-comments{margin-top:24px;scroll-margin-top:64px}
 .cp-root .reading-comments h2{font-size:16px;margin:0 0 20px;padding:0;border:0}
-.cp-root .reading-comments h2 span{margin-left:6px;font-size:12px;font-weight:400;color:#999}
+.cp-root .reading-comments h2 span{margin-left:6px;font-size:12px;font-weight:400;color:var(--cp-content-secondary)}
 .cp-root .reading-comment{gap:10px;margin:0 0 22px;align-items:flex-start}
 .cp-root .reading-comment>div{min-width:0;flex:1}
 .cp-root .reading-comment .reading-avatar.mini{width:30px;height:30px;min-width:30px;font-size:12px;background:#f2f2f2;color:#666;border-radius:50%}
-.cp-root .reading-comment strong{font-size:12px;font-weight:500;color:#777}
+.cp-root .reading-comment strong{font-size:12px;font-weight:500;color:var(--cp-content-secondary)}
 .cp-root .reading-comment p{font-size:14px;line-height:1.7;margin:5px 0 8px;color:#333;overflow-wrap:anywhere}
-.cp-root .reading-comment .reading-link{border:0;background:none;padding:4px 0;margin-right:16px;min-height:28px;font-size:12px;color:#888;border-radius:0}
+.cp-root .reading-comment .reading-link{border:0;background:none;padding:4px 0;margin-right:16px;min-height:28px;font-size:12px;color:var(--cp-content-secondary);border-radius:0}
 .cp-root .reading-comment .reading-expand-replies{color:#555}
 .cp-root .reading-reply{border:0;background:#f7f7f7;padding:12px;border-radius:4px;margin:10px 0 0}
 .cp-root .reading-reply strong span{font-weight:400;color:#aaa}
@@ -166,7 +166,7 @@
 .app-introduction-grid p{font-size:14px;line-height:1.8;margin:0;color:#555}
 .cp-root .app-introduction-condition{font-size:13px;line-height:1.7;margin:18px 0 0;color:#666}
 .cp-root .app-introduction-platform{font-size:12px;line-height:1.7;color:#888;margin:22px 0 0}
-.cp-root .app-introduction-provider{font-size:12px;color:#999;margin:6px 0 0}
+.cp-root .app-introduction-provider{font-size:12px;color:var(--cp-content-secondary, #68686e);margin:6px 0 0}
 @media(max-width:359px){.app-introduction-grid{grid-template-columns:1fr;gap:20px}}
 /* PC page alignment contract: local title and workspace share one outer container.
    The global navigation keeps the stable 1800px browsing shell. */

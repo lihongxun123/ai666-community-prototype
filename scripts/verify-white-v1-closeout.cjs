@@ -224,8 +224,8 @@ const tests = {
  '19': async(p)=>{
    for(const device of ['pc','mobile']){
     await visit(p,c('activities','&device='+device));
-    const card=p.locator('.cp-ra-card').filter({hasText:'每周任务'});
-    const src=await card.locator('.cp-ra-cover img').getAttribute('src');
+    const card=p.locator('.cp-ra-card,.cp-ra-pc-featured').filter({hasText:'每周任务'});
+    const src=await card.locator('.cp-ra-cover img,.cp-ra-pc-featured-art img').getAttribute('src');
     await visit(p,c('activity','&device='+device+'&item=meizhourenwu'));
     assert.equal(await p.locator('.cp-national-cover').getAttribute('src'),src);
    }
@@ -258,6 +258,7 @@ const tests = {
  },
  '22': async(p)=>{
    await visit(p,b('works'));
+   await button(p,'全部作品（含演示样例）').click();
    await button(p,'第2页').click();
    const id=await p.locator('tr[data-work-row]').nth(3).getAttribute('data-work-row');
    await p.locator('tr[data-work-row="'+id+'"] .wm-work-cell').click();
@@ -275,6 +276,7 @@ const tests = {
  },
  '23': async(p)=>{
    await visit(p,b('works'));
+   await button(p,'全部作品（含演示样例）').click();
    await p.getByRole('button',{name:/^预览封面 /}).last().click();
    const dlg=p.getByRole('dialog',{name:'封面大图'});
    const initial=await dlg.locator('img').getAttribute('alt');
